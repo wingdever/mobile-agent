@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mobile Agent</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app-shell">
+  <header id="topbar">
+    <button id="menu-btn" class="icon-btn" aria-label="会话列表">☰</button>
+    <span id="brand" class="brand">Mobile Agent</span>
+    <span id="connection-status" class="status">连接中…</span>
+    <button id="file-btn" class="icon-btn" aria-label="文件">📁</button>
+    <button id="settings-btn" class="icon-btn" aria-label="设置">⚙</button>
+  </header>
+
+  <aside id="sidebar">
+    <div id="sidebar-header">
+      <span class="sidebar-title">会话</span>
+      <button id="new-session-btn" class="primary small">＋ 新会话</button>
+      <button id="sidebar-close-btn" class="icon-btn" aria-label="收起会话栏">✕</button>
+    </div>
+    <div id="session-list"></div>
+  </aside>
+
+  <main id="chat-view">
+    <div id="message-list">
+      <p id="empty-state" class="empty-state">还没有会话，发送一条消息开始。</p>
+    </div>
+    <div id="composer">
+      <textarea id="input-textarea" rows="1" placeholder="发消息给本地 Agent…"></textarea>
+      <button id="send-btn" class="primary">发送</button>
+    </div>
+  </main>
+
+  <div id="panel-overlay" class="hidden">
+    <section id="panel">
+      <h3 id="panel-title"></h3>
+      <button id="panel-close-btn" class="icon-btn close" aria-label="关闭">✕</button>
+      <div id="settings-panel" class="hidden">
+        <label for="providers-input">Provider 配置（JSON）</label>
+        <textarea id="providers-input" class="field json"></textarea>
+        <div class="row"><button id="save-config-btn" class="primary">保存</button></div>
+        <div id="serving-row">
+          <label for="serving-enabled">对外提供运行时</label>
+          <input id="serving-enabled" type="checkbox">
+          <span id="serving-base-url" class="hint-text"></span>
+          <span id="serving-token" class="token-text"></span>
+        </div>
+      </div>
+      <div id="files-panel" class="hidden">
+        <label for="file-path-input">路径（相对 workspace）</label>
+        <input id="file-path-input" class="field" value="" placeholder="文件名">
+        <div class="row"><button id="file-read-btn" class="ghost">读取</button></div>
+        <label for="file-content">内容</label>
+        <textarea id="file-content" class="field" rows="6"></textarea>
+        <label for="file-import-input">导入本地文件</label>
+        <input id="file-import-input" type="file">
+      </div>
+    </section>
+  </div>
+
+  <div id="permission-modal" class="hidden">
+    <section class="panel">
+      <h3>工具权限确认</h3>
+      <p id="permission-text"></p>
+      <div class="row">
+        <button id="perm-deny-btn" class="ghost">拒绝</button>
+        <button id="perm-allow-btn" class="primary">允许</button>
+      </div>
+    </section>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

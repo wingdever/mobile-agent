@@ -1,0 +1,139 @@
+package com.wing.mobileagent.data
+
+import android.content.Context
+import androidx.room.*
+
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val model: String?,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
+    tableName = "turns",
+    foreignKeys = [ForeignKey(
+        entity = SessionEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["sessionId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("sessionId")],
+)
+data class TurnEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val status: String,
+    val startedAt: Long,
+    val endedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "steps",
+    foreignKeys = [ForeignKey(
+        entity = TurnEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["turnId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("turnId")],
+)
+data class StepEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val turnId: Long,
+    val seq: Int = 0,
+    val status: String = "running",
+    val startedAt: Long,
+    val endedAt: Long? = null,
+)
+
+@Entity(
+    tableName = "messages",
+    foreignKeys = [
+        ForeignKey(
+            entity = StepEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["stepId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("stepId")],
+)
+data class MessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val stepId: Long,
+    val role: String,
+    val content: String,
+    val toolCallId: String? = null,
+    val createdAt: Long,
+)
+
+@Dao
+interface AgentDao {
+    @Insert
+    suspend fun insertSession(session: SessionEntity): Long
+
+    @Query("SELECT * FROM sessions ORDER BY updatedAt DESC")
+    suspend fun listSessions(): List<SessionEntity>
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun getSession(id: Long): SessionEntity?
+
+    @Update
+    suspend fun updateSession(session: SessionEntity)
+
+    @Query("DELETE FROM sessions WHERE id = :id")
+    suspend fun deleteSession(id: Long)
+
+    @Insert
+    suspend fun insertTurn(turn: TurnEntity): Long
+
+    @Query("UPDATE turns SET status = :status, endedAt = :endedAt WHERE id = :id")
+    suspend fun finishTurn(id: Long, status: String, endedAt: Long)
+
+    @Insert
+    suspend fun insertStep(step: StepEntity): Long
+
+    @Query("UPDATE steps SET status = :status, endedAt = :endedAt WHERE id = :id")
+    suspend fun finishStep(id: Long, status: String, endedAt: Long)
+
+    @Query("SELECT id FROM steps WHERE turnId = :turnId ORDER BY seq ASC")
+    suspend fun listStepIdsByTurn(turnId: Long): List<Long>
+
+    @Query(
+        "SELECT s.id FROM steps s JOIN turns t ON s.turnId = t.id " +
+            "WHERE t.sessionId = :sessionId ORDER BY s.id ASC",
+    )
+    suspend fun listStepIdsBySession(sessionId: Long): List<Long>
+
+    @Insert
+    suspend fun insertMessage(message: MessageEntity): Long
+
+    @Query("SELECT * FROM messages WHERE stepId = :stepId ORDER BY id ASC")
+    suspend fun listMessagesByStep(stepId: Long): List<MessageEntity>
+}
+
+@Database(
+    entities = [SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class],
+    version = 2,
+    exportSchema = false,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun dao(): AgentDao
+
+    companion object {
+        @Volatile
+        private var instance: AppDatabase? = null
+
+        fun get(context: Context): AppDatabase =
+            instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    AppDatabase::class.java,
+                    "agent.db",
+                ).fallbackToDestructiveMigration().build().also { instance = it }
+            }
+    }
+}

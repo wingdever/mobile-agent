@@ -1,0 +1,28 @@
+package com.wing.mobileagent.config
+
+import android.content.Context
+import java.io.File
+
+object AppConfig {
+    const val HOST = "127.0.0.1"
+    const val PORT = 18766
+    const val BASE_URL = "http://$HOST:$PORT"
+
+    const val CMD_CHAT_SEND = "chat.send"
+    const val CMD_SESSION_LIST = "session.list"
+    const val CMD_MESSAGE_LIST = "message.list"
+    const val CMD_MODELS_CAPABILITIES = "models.capabilities"
+    const val CMD_FS_READ = "fs.read"
+    const val CMD_CONFIG_GET = "config.get"
+    const val CMD_CONFIG_SET = "config.set"
+    const val CMD_CONFIG_PROVIDERS_GET = "config.providers.get"
+    const val CMD_CONFIG_PROVIDERS_UPSERT = "config.providers.upsert"
+    const val CMD_CONTROL_CONFIRM = "control.confirm"
+}
+
+class AppPaths(context: Context) {
+    val files: File = context.filesDir
+    val providersFile: File = File(files, "providers.json")
+    val permissionsFile: File = File(files, "permissions.json")
+    val workspaceRoot: File = File(files, "workspace")
+}

@@ -1,0 +1,102 @@
+package com.wing.mobileagent.model
+
+import com.wing.mobileagent.config.JsonCodec
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.util.concurrent.TimeUnit
+
+data class ToolCall(val id: String, val name: String, val arguments: String)
+data class AssistantReply(val text: String, val toolCalls: List<ToolCall>)
+
+private class PendingCall {
+    var id: String = ""
+    var name: String = ""
+    var arguments: StringBuilder = StringBuilder()
+}
+
+class LlmClient {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(0, TimeUnit.MILLISECONDS)
+        .build()
+    private val json = JsonCodec.json
+
+    suspend fun streamChat(
+        target: ModelTarget,
+        messages: List<JsonObject>,
+        tools: List<JsonObject>,
+        onDelta: (String) -> Unit,
+    ): AssistantReply {
+        val messageArray = buildJsonArray { messages.forEach { add(it) } }
+        val toolArray = buildJsonArray { tools.forEach { add(it) } }
+        val body = buildJsonObject {
+            put("model", target.model)
+            put("messages", messageArray)
+            put("stream", true)
+            if (tools.isNotEmpty()) put("tools", toolArray)
+        }
+
+        val request = Request.Builder()
+            .url("${target.baseUrl}/chat/completions")
+            .header("Authorization", "Bearer ${target.apiKey}")
+            .header("Content-Type", "application/json")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        val text = StringBuilder()
+        val calls = LinkedHashMap<Int, PendingCall>()
+
+        withContext(Dispatchers.IO) {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val detail = response.body?.string().orEmpty().take(500)
+                    throw IllegalStateException("模型请求失败 ${response.code}: $detail")
+                }
+                val source = response.body?.source() ?: throw IllegalStateException("模型响应为空")
+                while (true) {
+                    val line = source.readUtf8Line() ?: break
+                    if (!line.startsWith("data:")) continue
+                    val data = line.removePrefix("data:").trim()
+                    if (data.isEmpty() || data == "[DONE]") break
+                    val event = json.parseToJsonElement(data) as? JsonObject ?: continue
+                    val choices = event["choices"] as? JsonArray ?: continue
+                    val delta = (choices.firstOrNull() as? JsonObject)?.get("delta") as? JsonObject ?: continue
+                    delta.string("content")?.let { chunk ->
+                        text.append(chunk)
+                        onDelta(chunk)
+                    }
+                    val toolDeltas = delta["tool_calls"] as? JsonArray ?: continue
+                    for (element in toolDeltas) {
+                        val item = element as? JsonObject ?: continue
+                        val index = item.string("index")?.toIntOrNull() ?: 0
+                        val pending = calls.getOrPut(index) { PendingCall() }
+                        item.string("id")?.let { pending.id = it }
+                        val function = item["function"] as? JsonObject ?: continue
+                        function.string("name")?.let { pending.name += it }
+                        function.string("arguments")?.let { pending.arguments.append(it) }
+                    }
+                }
+            }
+        }
+
+        return AssistantReply(
+            text = text.toString(),
+            toolCalls = calls.values.map { ToolCall(it.id, it.name, it.arguments.toString()) }
+                .filter { it.name.isNotBlank() },
+        )
+    }
+}
+
+private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.content

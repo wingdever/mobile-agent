@@ -1,0 +1,33 @@
+# Gradle
+.gradle/
+build/
+local.properties
+
+# Kotlin / IDE
+.kotlin/
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.cxx/
+.navigation/
+
+# Android 构建产物
+*.apk
+*.aab
+*.ap_
+*.dex
+captures/
+.externalNativeBuild/
+
+# 签名材料
+*.jks
+*.keystore
+keystore.properties
+
+# 日志与系统文件
+*.log
+hs_err_pid*
+.DS_Store
+Thumbs.db
