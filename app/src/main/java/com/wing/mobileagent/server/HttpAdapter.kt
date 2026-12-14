@@ -115,6 +115,17 @@ class HttpAdapter(
                     serveAsset(output, "web/app.js", "application/javascript; charset=utf-8")
                 method == "GET" && path == "/styles.css" ->
                     serveAsset(output, "web/styles.css", "text/css; charset=utf-8")
+                method == "GET" && path.startsWith("/vendor/") -> {
+                    val name = path.removePrefix("/vendor/")
+                    if (name.isNotBlank() && !name.contains('/') && !name.contains("..")) {
+                        serveAsset(output, "web/vendor/$name", "application/javascript; charset=utf-8")
+                    } else {
+                        writeResponse(
+                            output, "404 Not Found", "text/plain; charset=utf-8",
+                            "not found".toByteArray(),
+                        )
+                    }
+                }
                 method == "POST" && path == "/api/call" -> {
                     if (!authorized) {
                         writeResponse(output, "401 Unauthorized", "text/plain; charset=utf-8", "unauthorized".toByteArray())

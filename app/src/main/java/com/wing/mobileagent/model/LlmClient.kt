@@ -37,6 +37,7 @@ class LlmClient {
         target: ModelTarget,
         messages: List<JsonObject>,
         tools: List<JsonObject>,
+        effort: String? = null,
         onReasoning: (String) -> Unit = {},
         onDelta: (String) -> Unit,
     ): AssistantReply {
@@ -47,6 +48,18 @@ class LlmClient {
             put("messages", messageArray)
             put("stream", true)
             if (tools.isNotEmpty()) put("tools", toolArray)
+            if (!effort.isNullOrBlank()) {
+                val rp = target.reasoningParam
+                if (effort == "none" || effort == "off") {
+                    if (rp == "thinking") {
+                        put("thinking", buildJsonObject { put("type", "disabled") })
+                    } else if (rp != "none") {
+                        put("reasoning_effort", "none")
+                    }
+                } else if (rp != "none") {
+                    put("reasoning_effort", effort)
+                }
+            }
         }
 
         val request = Request.Builder()

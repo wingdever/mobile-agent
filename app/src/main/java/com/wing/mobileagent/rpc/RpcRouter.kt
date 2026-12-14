@@ -9,7 +9,9 @@ import com.wing.mobileagent.model.ProviderConfig
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.policy.ApprovalBus
 import com.wing.mobileagent.policy.PermissionGate
+import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.workspace.Workspace
+import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -21,6 +23,8 @@ class RpcRouter(
     private val core: AgentCore,
     private val providers: ProviderRegistry,
     private val workspace: Workspace,
+    private val externalStorage: StorageAccess,
+    private val filesDir: File,
     private val approvals: ApprovalBus,
     private val permissions: PermissionGate,
 ) {
@@ -30,11 +34,13 @@ class RpcRouter(
         private const val MAX_READ = 200000
 
         private val ALLOWED_PARAMS = mapOf(
-            "chat.send" to setOf("messages", "sessionId", "model"),
+            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search"),
             "session.list" to setOf("workspace_id", "includeDeleted"),
             "message.list" to setOf("step_id"),
             "models.capabilities" to setOf("provider", "model"),
             "fs.read" to setOf("path"),
+            "storage.access" to setOf("op", "path"),
+            "app.storage" to setOf("op", "path"),
             "config.get" to emptySet(),
             "config.set" to setOf("payload"),
             "config.providers.get" to emptySet(),
@@ -54,6 +60,8 @@ class RpcRouter(
             AppConfig.CMD_MODELS_CAPABILITIES ->
                 core.modelCapabilities(params.string("provider"), params.string("model")!!)
             AppConfig.CMD_FS_READ -> fsRead(params, emit)
+            AppConfig.CMD_STORAGE_ACCESS -> storageAccess(params)
+            AppConfig.CMD_APP_STORAGE -> appStorage(params)
             AppConfig.CMD_CONFIG_GET -> buildJsonObject {}
             AppConfig.CMD_CONFIG_SET -> ok()
             AppConfig.CMD_CONFIG_PROVIDERS_GET -> buildJsonObject {
@@ -84,6 +92,8 @@ class RpcRouter(
             "message.list" -> require(params["step_id"] != null) { "step_id 不能为空" }
             "models.capabilities" -> require(params["model"] != null) { "model 不能为空" }
             "fs.read" -> require(params["path"] != null) { "path 不能为空" }
+            "storage.access" -> require(params["op"] != null) { "op 不能为空" }
+            "app.storage" -> require(params["op"] != null) { "op 不能为空" }
             "config.providers.upsert" -> require(params["payload"] is JsonArray) { "payload 必须是 provider 数组" }
             "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
         }
@@ -100,12 +110,91 @@ class RpcRouter(
             if (target.isDirectory) {
                 put("truncated", false)
                 put("content", "")
+                val entries = workspace.list(path).map { entry ->
+                    buildJsonObject {
+                        put("name", entry.name)
+                        put("isDirectory", entry.isDir)
+                        put("size", entry.size)
+                    }
+                }
+                put("entries", json.encodeToJsonElement(entries))
             } else {
                 val size = target.length()
                 val text = target.readText()
                 put("truncated", size > MAX_READ)
                 put("content", if (text.length > MAX_READ) text.substring(0, MAX_READ) else text)
             }
+        }
+    }
+
+    private fun storageAccess(params: JsonObject): JsonObject {
+        val op = params.string("op").orEmpty()
+        val path = params.string("path").orEmpty()
+        return when (op) {
+            "status" -> buildJsonObject {
+                put("authorized", externalStorage.isAuthorized())
+                put("rootName", externalStorage.rootName())
+            }
+            "list" -> buildJsonObject {
+                val entries = externalStorage.list(path).map { entry ->
+                    buildJsonObject {
+                        put("name", entry.name)
+                        put("isDirectory", entry.isDir)
+                        put("size", entry.size)
+                    }
+                }
+                put("entries", json.encodeToJsonElement(entries))
+            }
+            "read" -> buildJsonObject {
+                val content = externalStorage.readText(path)
+                put("content", content)
+                put("truncated", externalStorage.truncated)
+            }
+            "import" -> {
+                val name = path.substringAfterLast('/').substringAfterLast('\\')
+                require(name.isNotBlank()) { "文件名不能为空" }
+                workspace.import(name, externalStorage.readBytes(path))
+                ok()
+            }
+            else -> throw IllegalArgumentException("未知 op: $op")
+        }
+    }
+
+    private fun appStorage(params: JsonObject): JsonObject {
+        val op = params.string("op").orEmpty()
+        val relative = params.string("path").orEmpty()
+        val root = filesDir.canonicalFile
+        fun resolve(): File {
+            val clean = relative.trim().trimStart('/').replace('\\', '/')
+            val target = if (clean.isEmpty()) root else File(root, clean).canonicalFile
+            if (target.path != root.path && !target.path.startsWith(root.path + File.separator)) {
+                throw SecurityException("路径越界: $relative")
+            }
+            return target
+        }
+        return when (op) {
+            "list" -> buildJsonObject {
+                val target = resolve()
+                val entries = (target.listFiles() ?: emptyArray())
+                    .sortedWith(compareBy({ !it.isDirectory }, { it.name }))
+                    .map { entry ->
+                        buildJsonObject {
+                            put("name", entry.name)
+                            put("isDirectory", entry.isDirectory)
+                            put("size", if (entry.isFile) entry.length() else 0L)
+                        }
+                    }
+                put("entries", json.encodeToJsonElement(entries))
+            }
+            "read" -> buildJsonObject {
+                val target = resolve()
+                if (!target.isFile) throw IllegalArgumentException("不是文件: $relative")
+                val size = target.length()
+                val text = target.readText()
+                put("content", if (text.length > MAX_READ) text.substring(0, MAX_READ) else text)
+                put("truncated", size > MAX_READ)
+            }
+            else -> throw IllegalArgumentException("未知 op: $op")
         }
     }
 

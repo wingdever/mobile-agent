@@ -30,6 +30,7 @@ data class ModelTarget(
     val baseUrl: String,
     val apiKey: String,
     val contextWindow: Int?,
+    val reasoningParam: String = "reasoning_effort",
 )
 
 class ProviderRegistry(private val file: File) {
@@ -86,6 +87,7 @@ class ProviderRegistry(private val file: File) {
             baseUrl = baseUrl,
             apiKey = apiKey,
             contextWindow = model.context_window,
+            reasoningParam = provider.reasoning_param?.takeIf { it.isNotBlank() } ?: "reasoning_effort",
         )
     }
 

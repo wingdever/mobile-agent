@@ -13,6 +13,8 @@ object AppConfig {
     const val CMD_MESSAGE_LIST = "message.list"
     const val CMD_MODELS_CAPABILITIES = "models.capabilities"
     const val CMD_FS_READ = "fs.read"
+    const val CMD_STORAGE_ACCESS = "storage.access"
+    const val CMD_APP_STORAGE = "app.storage"
     const val CMD_CONFIG_GET = "config.get"
     const val CMD_CONFIG_SET = "config.set"
     const val CMD_CONFIG_PROVIDERS_GET = "config.providers.get"

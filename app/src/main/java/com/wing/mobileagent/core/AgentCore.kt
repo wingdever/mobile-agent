@@ -45,12 +45,13 @@ class AgentCore(
         dao.insertMessage(MessageEntity(stepId = stepId, role = "user", content = text, createdAt = now))
 
         val target = providers.resolve(params.string("provider"), params.string("model"))
+        val effort = params.string("effort")
         val specs = tools.specs()
         fun onReasoning(chunk: String) {
             emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
         }
 
-        var reply = llm.streamChat(target, requestMessages, specs, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
+        var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
         var stepSeq = 0
 
         while (reply.toolCalls.isNotEmpty()) {
@@ -73,7 +74,7 @@ class AgentCore(
             stepId = dao.insertStep(
                 StepEntity(turnId = turnId, seq = stepSeq, startedAt = System.currentTimeMillis()),
             )
-            reply = llm.streamChat(target, requestMessages, emptyList(), onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
+            reply = llm.streamChat(target, requestMessages, emptyList(), effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
         }
 
         dao.insertMessage(

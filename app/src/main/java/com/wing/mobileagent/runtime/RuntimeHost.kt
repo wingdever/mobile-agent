@@ -11,6 +11,7 @@ import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.RpcRouter
+import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.workspace.Workspace
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,7 @@ class RuntimeHost(context: Context) {
     val paths = AppPaths(context)
     val permissions = PermissionGate(paths.permissionsFile, approvals)
     val workspace = Workspace(context, paths.workspaceRoot)
+    val externalStorage = StorageAccess(context)
     val providers = ProviderRegistry(paths.providersFile)
     val tools = ToolRegistry(workspace, permissions)
     val router = RpcRouter(
@@ -35,6 +37,8 @@ class RuntimeHost(context: Context) {
         ),
         providers,
         workspace,
+        externalStorage,
+        context.filesDir,
         approvals,
         permissions,
     )

@@ -2,64 +2,390 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Mobile Agent</title>
+<script>
+(function () {
+  var setting = "system";
+  try { setting = localStorage.getItem("theme") || "system"; } catch (e) {}
+  var dark = setting === "dark" || (setting === "system" && window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+})();
+</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 16l5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5z" fill="currentColor"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 18 18z" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M17 8a5 5 0 0 1 0 8" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 20V4M6 10l6-6 6 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M8 16h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M10 19a2 2 0 0 0 4 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M8 14a7 7 0 1 1 8 0c-1 1-1 2-1 3H9c0-1 0-2-1-3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3z" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2-5.5-2.9-5.5 2.9 1-6.2L3 9.6l6.2-.9z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6" cy="12" r="2.5" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="18" cy="19" r="2.5" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-regenerate" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-like" viewBox="0 0 24 24"><path d="M7 10v10H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1h3zM7 10l4-7a2 2 0 0 1 3 2l-1 5h5a2 2 0 0 1 2 2l-1 6a2 2 0 0 1-2 2H7" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-dislike" viewBox="0 0 24 24"><path d="M7 14V4H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h3zM7 14l4 7a2 2 0 0 0 3-2l-1-5h5a2 2 0 0 0 2-2l-1-6a2 2 0 0 0-2-2H7" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-token" viewBox="0 0 24 24"><ellipse cx="12" cy="7" rx="8" ry="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 7v5c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12v5c0 1.7 3.6 3 8 3s8-1.3 8-3v-5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5M20 12a8 8 0 0 1-14 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 3v4h-4M6 21v-4h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M8 21h8M12 17v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+</svg>
+
 <div id="app-shell">
-  <header id="topbar">
-    <button id="menu-btn" class="icon-btn" aria-label="会话列表">☰</button>
-    <span id="brand" class="brand">Mobile Agent</span>
-    <span id="connection-status" class="status">连接中…</span>
-    <button id="file-btn" class="icon-btn" aria-label="文件">📁</button>
-    <button id="settings-btn" class="icon-btn" aria-label="设置">⚙</button>
-  </header>
 
   <aside id="sidebar">
-    <div id="sidebar-header">
-      <span class="sidebar-title">会话</span>
-      <button id="new-session-btn" class="primary small">＋ 新会话</button>
-      <button id="sidebar-close-btn" class="icon-btn" aria-label="收起会话栏">✕</button>
+    <div id="sidebar-actions">
+      <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
+      <button id="new-chat-btn" class="new-chat-btn"><svg class="icon"><use href="#i-plus"/></svg> 新对话</button>
+      <button id="temp-chat-btn">临时对话</button>
+      <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
     </div>
-    <div id="session-list"></div>
+    <div id="sidebar-sections">
+      <div id="sidebar-conversation-list" class="conversation-list"></div>
+    </div>
+    <div id="sidebar-footer">
+      <span id="account-avatar">A</span>
+      <span id="account-name">用户</span>
+      <button id="footer-scan-btn" class="scan-btn icon-btn" aria-label="扫码"><svg class="icon"><use href="#i-scan"/></svg></button>
+      <button id="notification-btn" class="icon-btn" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
+      <button id="sidebar-settings-btn" class="settings-btn icon-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
+    </div>
   </aside>
 
-  <main id="chat-view">
-    <div id="message-list">
-      <p id="empty-state" class="empty-state">还没有会话，发送一条消息开始。</p>
-    </div>
-    <div id="composer">
-      <textarea id="input-textarea" rows="1" placeholder="发消息给本地 Agent…"></textarea>
-      <button id="send-btn" class="primary">发送</button>
-    </div>
-  </main>
+  <div id="main-stage">
+    <div id="sidebar-scrim" class="hidden"></div>
+    <button id="edge-toggle-btn" class="hidden" aria-label="收起侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+    <div id="statusbar-spacer"></div>
 
-  <div id="panel-overlay" class="hidden">
-    <section id="panel">
-      <h3 id="panel-title"></h3>
-      <button id="panel-close-btn" class="icon-btn close" aria-label="关闭">✕</button>
-      <div id="settings-panel" class="hidden">
-        <label for="providers-input">Provider 配置（JSON）</label>
-        <textarea id="providers-input" class="field json"></textarea>
-        <div class="row"><button id="save-config-btn" class="primary">保存</button></div>
-        <div id="serving-row">
-          <label for="serving-enabled">对外提供运行时</label>
-          <input id="serving-enabled" type="checkbox">
-          <span id="serving-base-url" class="hint-text"></span>
-          <span id="serving-token" class="token-text"></span>
+    <div id="page-stack">
+
+      <section id="chat-tab" class="tab-page">
+        <header id="chat-list-topbar">
+          <button id="fold-btn" class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button id="scan-btn" class="icon-btn" aria-label="扫一扫"><svg class="icon"><use href="#i-scan"/></svg></button>
+          <span id="chat-list-title">对话</span>
+          <button id="list-search-btn" class="search-btn icon-btn" aria-label="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
+          <button id="list-new-chat-btn" class="new-chat-btn icon-btn" aria-label="新建对话"><svg class="icon"><use href="#i-plus"/></svg></button>
+        </header>
+        <div id="main-conversation-list" class="conversation-list"></div>
+      </section>
+
+      <section id="agents-tab" class="tab-page hidden">
+        <div class="placeholder-page">
+          <div class="agents-search"><svg class="icon"><use href="#i-search"/></svg> 搜索智能体</div>
+          <button id="create-agent-btn"><svg class="icon"><use href="#i-plus"/></svg> 创建智能体</button>
+          <div class="agent-category-tabs">
+            <button class="agent-category active">工作</button>
+            <button class="agent-category">学习</button>
+            <button class="agent-category">生活</button>
+            <button class="agent-category">情感</button>
+          </div>
+          <p class="placeholder-note">智能体广场（结构占位，未开放）</p>
         </div>
+      </section>
+
+      <section id="create-tab" class="tab-page hidden">
+        <div class="placeholder-page">
+          <p class="slogan">把想象变成作品</p>
+          <div class="create-grid">
+            <button class="create-entry">mermaid</button>
+            <button class="create-entry">svg</button>
+            <button class="create-entry">markdown</button>
+            <button class="create-entry">html</button>
+          </div>
+          <p class="placeholder-note">创作工作台（结构占位，未开放）</p>
+        </div>
+      </section>
+
+      <section id="cloud-tab" class="tab-page hidden">
+        <div id="cloud-subtabs">
+          <button class="cloud-subtab active" data-sub="storage">应用内存储</button>
+          <button class="cloud-subtab" data-sub="local">本机存储</button>
+          <button class="cloud-subtab" data-sub="ssh">SSH</button>
+          <button class="cloud-subtab" data-sub="adb">ADB</button>
+        </div>
+        <div id="cloud-storage" class="cloud-subpage">
+          <div id="cloud-path-bar">
+            <button id="cloud-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
+            <span id="cloud-path-label">/</span>
+          </div>
+          <div id="cloud-file-list"></div>
+          <div id="cloud-content-wrap" class="hidden">
+            <div id="cloud-content-head">
+              <span id="cloud-content-name"></span>
+              <button id="cloud-content-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+            </div>
+            <pre id="cloud-content"></pre>
+          </div>
+          <div id="cloud-storage-actions">
+            <button id="cloud-import-btn" class="primary"><svg class="icon"><use href="#i-plus"/></svg> 导入文件</button>
+          </div>
+        </div>
+        <div id="cloud-local" class="cloud-subpage hidden">
+          <div id="local-auth-bar">
+            <span id="local-status">未授权</span>
+            <button id="local-pick-btn" class="primary"><svg class="icon"><use href="#i-folder"/></svg> 选择目录</button>
+          </div>
+          <div id="local-browser" class="hidden">
+            <div id="local-path-bar">
+              <button id="local-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
+              <span id="local-path-label">/</span>
+            </div>
+            <div id="local-file-list"></div>
+            <div id="local-content-wrap" class="hidden">
+              <div id="local-content-head">
+                <span id="local-content-name"></span>
+                <button id="local-content-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+              </div>
+              <pre id="local-content"></pre>
+            </div>
+          </div>
+        </div>
+        <div id="cloud-ssh" class="cloud-subpage hidden">
+          <p class="placeholder-note">SSH 远程访问（待实现）。后续将支持连接远程主机浏览与传输文件。</p>
+        </div>
+        <div id="cloud-adb" class="cloud-subpage hidden">
+          <p class="placeholder-note">ADB 设备访问（待实现）。后续将支持通过 ADB 浏览设备文件。</p>
+        </div>
+      </section>
+
+      <section id="profile-tab" class="tab-page hidden">
+        <div id="profile-header">
+          <span id="profile-avatar">A</span>
+          <span id="profile-name">用户</span>
+          <span id="profile-number">用户号：—</span>
+          <button id="edit-profile-btn">编辑资料</button>
+          <button id="profile-settings-btn" class="settings-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
+        </div>
+        <div id="profile-menu">
+          <button class="profile-menu-item">我的智能体</button>
+          <button class="profile-menu-item">我的收藏</button>
+          <button class="profile-menu-item">创作历史</button>
+          <button class="profile-menu-item">对话历史</button>
+          <button class="profile-menu-item">使用额度</button>
+        </div>
+      </section>
+
+      <section id="chat-page" class="down-page hidden">
+        <header id="chat-topbar">
+          <button id="chat-fold-btn" class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button id="chat-new-btn" class="new-chat-btn icon-btn" aria-label="新建对话"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <div class="chat-heading">
+            <span id="chat-title">Mobile Agent</span>
+            <div id="session-menu" class="hidden">
+              <button class="session-menu-item">重命名</button>
+              <button class="session-menu-item">复制</button>
+              <button class="session-menu-item">归档</button>
+              <button class="session-menu-item danger">删除</button>
+            </div>
+          </div>
+          <button id="speak-toggle" class="icon-btn" aria-label="语音播报"><svg class="icon"><use href="#i-speaker"/></svg></button>
+          <button id="chat-more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+        </header>
+        <div id="mode-bar">
+          <div class="mode-switches">
+            <button id="deep-think-toggle" class="feature-toggle" aria-pressed="false">
+              <svg class="icon"><use href="#i-bulb"/></svg><span>深度思考</span>
+            </button>
+            <button id="smart-search-toggle" class="feature-toggle" aria-pressed="false">
+              <svg class="icon"><use href="#i-globe"/></svg><span>智能搜索</span>
+            </button>
+          </div>
+        </div>
+        <div id="message-list">
+          <div id="welcome-state">
+            <div id="welcome-avatar">A</div>
+            <div id="welcome-title">聊聊新话题</div>
+            <div id="suggestions">
+              <button class="suggestion-chip">帮我写一段周报</button>
+              <button class="suggestion-chip">解释一个概念</button>
+              <button class="suggestion-chip">整理一份计划</button>
+            </div>
+          </div>
+        </div>
+        <button id="stop-btn" class="hidden">停止生成</button>
+        <div id="skill-bar">
+          <button id="workstation-btn" class="entry-btn">
+            <svg class="icon"><use href="#i-desktop"/></svg><span>工作站</span>
+          </button>
+          <button id="project-btn" class="entry-btn">
+            <svg class="icon"><use href="#i-folder"/></svg><span>项目</span>
+          </button>
+          <div id="workstation-menu" class="hidden">
+            <button class="workstation-option active" data-env="local">移动端</button>
+            <button class="workstation-option" data-env="cloud">云端</button>
+          </div>
+        </div>
+        <div id="composer" class="mode-normal">
+          <div id="attachment-tags"></div>
+          <div id="input-wrap">
+            <textarea id="input-textarea" rows="1" placeholder="发消息或按住说话…"></textarea>
+            <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
+          </div>
+          <button id="voice-btn" class="icon-btn" aria-label="语音输入"><svg class="icon"><use href="#i-mic"/></svg></button>
+          <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button id="hold-to-talk-btn">按住说话</button>
+          <button id="keyboard-btn" class="icon-btn" aria-label="切换键盘"><svg class="icon"><use href="#i-keyboard"/></svg></button>
+        </div>
+      </section>
+
+      <section id="settings-page" class="down-page hidden">
+        <header id="settings-topbar">
+          <button id="settings-fold-btn" class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <span id="settings-title">设置</span>
+        </header>
+        <div id="settings-groups">
+          <div id="status-row">连接中…</div>
+          <div class="settings-group">
+            <button class="settings-row" data-item="形象">形象 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="声音">声音 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="语言">语言 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="字号">字号 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="背景">背景 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+          </div>
+          <div class="settings-group">
+            <button class="settings-row" data-item="provider">Provider 配置 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="serving">对外服务 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+          </div>
+          <div class="settings-group">
+            <button class="settings-row" data-item="账号与安全">账号与安全 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="隐私">隐私 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="通知">通知 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="帮助与反馈">帮助与反馈 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="roadmap">开发路线图 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings-item-page" class="down-page hidden">
+        <header id="settings-item-topbar">
+          <button id="back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="settings-item-title"></span>
+          <button id="more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+        </header>
+        <div id="settings-item-body"></div>
+        <div id="danger-menu" class="hidden">
+          <button class="danger-action">清空该项数据</button>
+          <button class="danger-action">恢复默认设置</button>
+        </div>
+      </section>
+
+      <section id="call-page" class="down-page hidden">
+        <header class="page-topbar">
+          <button id="call-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+        </header>
+        <div id="call-avatar">A</div>
+        <div id="call-status">正在通话…</div>
+        <div class="call-controls">
+          <button id="video-toggle">视频通话</button>
+          <button id="mic-toggle">麦克风</button>
+          <button id="end-call-btn">挂断</button>
+        </div>
+      </section>
+
+      <section id="create-agent-page" class="down-page hidden">
+        <header class="page-topbar">
+          <button id="agent-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+        </header>
+        <p class="placeholder-note">智能体创建页（结构占位，未开放）</p>
+      </section>
+
+    </div>
+
+    <nav id="bottom-nav">
+      <button class="nav-item active" data-tab="chat"><svg class="icon nav-icon"><use href="#i-chat"/></svg><span class="nav-label">对话</span></button>
+      <button class="nav-item" data-tab="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
+      <button class="nav-item" data-tab="create"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">创作</span></button>
+      <button class="nav-item" data-tab="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
+      <button class="nav-item" data-tab="profile"><svg class="icon nav-icon"><use href="#i-user"/></svg><span class="nav-label">我的</span></button>
+    </nav>
+  </div>
+
+  <div id="overlay" class="hidden">
+    <div id="attachment-menu" class="hidden">
+      <button class="attachment-item" data-kind="image">上传图片</button>
+      <button class="attachment-item" data-kind="file">上传文件</button>
+      <button class="attachment-item" data-kind="camera">拍照</button>
+      <button class="attachment-item" data-kind="voice">语音输入</button>
+      <button class="attachment-item" data-kind="video">视频输入</button>
+    </div>
+    <div id="more-menu" class="hidden">
+      <button class="more-menu-item">重命名</button>
+      <button class="more-menu-item">删除</button>
+      <button class="more-menu-item">分享</button>
+      <button class="more-menu-item">导出</button>
+    </div>
+    <div id="settings-panel" class="hidden">
+      <h3>Provider 配置</h3>
+      <label for="providers-input">Provider 配置（JSON）</label>
+      <textarea id="providers-input" class="field json"></textarea>
+      <div class="row"><button id="save-config-btn" class="primary">保存</button></div>
+      <div id="serving-row">
+        <label for="serving-enabled">对外提供运行时</label>
+        <input id="serving-enabled" type="checkbox">
+        <span id="serving-base-url" class="hint-text"></span>
+        <span id="serving-token" class="token-text"></span>
       </div>
-      <div id="files-panel" class="hidden">
-        <label for="file-path-input">路径（相对 workspace）</label>
-        <input id="file-path-input" class="field" value="" placeholder="文件名">
-        <div class="row"><button id="file-read-btn" class="ghost">读取</button></div>
-        <label for="file-content">内容</label>
-        <textarea id="file-content" class="field" rows="6"></textarea>
-        <label for="file-import-input">导入本地文件</label>
-        <input id="file-import-input" type="file">
+    </div>
+    <div id="files-panel" class="hidden">
+      <h3>Workspace 文件</h3>
+      <label for="file-path-input">路径（相对 workspace）</label>
+      <input id="file-path-input" class="field" value="" placeholder="文件名">
+      <div class="row"><button id="file-read-btn" class="ghost">读取</button></div>
+      <label for="file-content">内容</label>
+      <textarea id="file-content" class="field" rows="6"></textarea>
+      <label for="file-import-input">导入本地文件</label>
+      <input id="file-import-input" type="file">
+    </div>
+  </div>
+
+  <div id="project-sheet" class="hidden">
+    <div id="project-sheet-panel">
+      <div class="sheet-header">
+        <span id="project-sheet-title">项目</span>
+        <button id="project-sheet-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
       </div>
-    </section>
+      <div id="project-list">
+        <p class="placeholder-note">暂无项目</p>
+      </div>
+      <button id="create-project-btn" class="primary">创建新项目</button>
+    </div>
+  </div>
+
+  <div id="mermaid-viewer" class="hidden">
+    <header id="mermaid-viewer-topbar">
+      <button id="mermaid-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+      <span id="mermaid-viewer-title">图表查看</span>
+      <button id="mermaid-copy-btn" class="icon-btn" aria-label="复制源码"><svg class="icon"><use href="#i-copy"/></svg></button>
+      <button id="mermaid-source-btn" class="icon-btn" aria-label="切换源码/图表"><svg class="icon"><use href="#i-code"/></svg></button>
+      <button id="mermaid-rotate-btn" class="icon-btn" aria-label="旋转图表"><svg class="icon"><use href="#i-rotate"/></svg></button>
+    </header>
+    <div id="mermaid-viewer-body">
+      <div id="mermaid-viewer-content"></div>
+    </div>
   </div>
 
   <div id="permission-modal" class="hidden">
@@ -72,7 +398,11 @@
       </div>
     </section>
   </div>
+
 </div>
+<script src="vendor/marked.umd.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="vendor/mermaid.min.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -8,9 +8,10 @@ Android 端离线自足的 agent 客户端：本地运行 core，云端只提供
 flowchart TB
     subgraph P["表现层"]
         H5["H5 界面<br/>index.html / styles.css / app.js"]
+        VD["vendor 第三方库<br/>marked / DOMPurify / mermaid"]
     end
     subgraph S["壳层"]
-        ACT["MainActivity<br/>WebView + JS Bridge"]
+        ACT["MainActivity<br/>WebView + JS Bridge + SAF 目录选择器"]
         SVC["AgentService<br/>仅对外服务时启动"]
     end
     subgraph TR["渲染端传输"]
@@ -37,8 +38,10 @@ flowchart TB
         ROOM[("Room")]
         FS["Workspace 文件"]
         CFG["providers.json / permissions.json"]
+        SA["StorageAccess<br/>SAF 授权目录树"]
     end
 
+    H5 --> VD
     H5 --> BT
     H5 --> HT
     BT -->|进程内| DIR
@@ -48,6 +51,8 @@ flowchart TB
     RR --> CORE
     RR --> REG
     RR --> FS
+    RR -->|app.storage| CFG
+    RR -->|storage.access| SA
     ACT -->|注册| DIR
     SVC -->|持有| HTTP
     CORE --> LLM
@@ -64,6 +69,7 @@ flowchart TB
 - 契约层只有 `RpcRequest`、`RpcRouter.handle()`、`RpcEvent`，`RpcRouter` 是纯 Kotlin 函数，不依赖传输。
 - 默认无服务器、无前台服务；对外提供运行时是显式开启的可选能力。
 - 不用 Compose、JS Bridge 之外的内置浏览器、PTY、MCP stdio。
+- `StorageAccess` 通过 SAF 授权目录树访问应用外文件，URI 权限持久化，不申请所有文件访问等危险权限。
 
 ## 2. 默认模式启动
 
@@ -100,15 +106,15 @@ sequenceDiagram
     participant T as ToolRegistry
     participant DB as Room
 
-    H->>B: call(chat.send, params)
+    H->>B: call(chat.send, params with effort/search)
     B->>G: window.Agent.call
     G->>C: handle(request, emit)
     C->>DB: 建 session/turn/step，落 user 消息
-    C->>M: streamChat(target, messages, tools)
+    C->>M: streamChat(target, messages, tools, effort)
     M->>Cloud: POST /chat/completions (stream)
     Cloud-->>M: SSE 分片
     M-->>C: reasoning / text + toolCalls
-    C-->>H: reasoning 事件 → 思考区
+    C-->>H: reasoning 事件 → 思考区（深度思考关闭时不产生）
     C-->>H: token 事件 → delta
     opt 模型返回 tool_calls
         C->>T: execute(call) + 权限判定
@@ -118,7 +124,7 @@ sequenceDiagram
     C-->>H: result 事件 = assistant 消息对象
 ```
 
-调用方只提交本轮输入；历史由 core 从 Room 回放，assistant 的工具调用从 `calls` 表还原。每次模型请求另起 step。
+调用方只提交本轮输入；历史由 core 从 Room 回放，assistant 的工具调用从 `calls` 表还原。每次模型请求另起 step。`effort` 由深度思考开关决定，关闭时为 `none`；模型层按 provider 的 `reasoning_param` 转成 `thinking:{type:disabled}` 或 `reasoning_effort:"none"`，从而不产生思维链。
 
 ## 4. 对外服务模式
 
@@ -132,6 +138,7 @@ flowchart LR
 ```
 
 - 默认 H5 由 assets 提供；其它前端用同一命令面接入。
+- HttpAdapter 提供只读静态路由：`/`、`/index.html`、`/app.js`、`/styles.css`，以及 `/vendor/<file>`（限定单文件名、拒绝 `..` 与子路径）供第三方库加载。
 - `/api/*` 需 `Authorization: Bearer <token>`；入口页可用 `?token=` 引导。
 - 入口页注入 `window.__AGENT_CONFIG__` 供 H5 选择 HttpTransport。
 - 前台 Service 仅在该模式存在，作为生命周期壳。
@@ -151,15 +158,17 @@ flowchart LR
 
 | 命令 | 职责 |
 |---|---|
-| `chat.send` | 对话 + 工具循环 |
+| `chat.send` | 对话 + 工具循环；参数含 `messages`、可选 `sessionId`/`model`/`effort`/`search` |
 | `session.list` / `message.list` | 会话列表 / step 历史消息 |
 | `models.capabilities` | 按 provider/model 查能力 |
-| `fs.read` | 读 workspace 文件 |
+| `fs.read` | 读 workspace 文件；传目录时返回 `entries`（name/isDirectory/size） |
+| `app.storage` | 浏览应用私有目录 `filesDir`；`op` 为 `list`/`read`，供应用内存储子页使用 |
+| `storage.access` | 浏览 SAF 授权的本机目录；`op` 为 `status`/`list`/`read`/`import` |
 | `config.get` / `config.set` | 配置占位 |
 | `config.providers.get` / `.upsert` | provider 配置读写 |
 | `control.confirm` | 审批确认（扩展 `approved:false` 拒绝） |
 
-约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面，故 H5 文件面板只保留读取与导入。
+约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面。`fs.read` 限定 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问用户授权的目录树，三者权限逐级放开。H5 的「文件面板」负责 workspace 读写与导入，云盘的「应用内存储」「本机存储」子页分别基于 `app.storage` 与 `storage.access`。
 
 ## 7. 数据模型
 
@@ -212,16 +221,18 @@ flowchart LR
     FD --> MJ["permissions.json"]
     FD --> SS["serving 设置"]
     FD --> WS["workspace/"]
+    SP["SharedPreferences external_storage"] --> SAUTH["SAF 目录树授权 URI"]
 ```
 
-Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档选择器按需导入；目录树授权持久化尚未实现。
+Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档选择器按需导入。SAF 授权的目录树 URI 通过 `takePersistableUriPermission` 持久化到 SharedPreferences（`external_storage`），重开后无需重新授权。`app.storage` 对 `filesDir` 内的相对路径同样做规范化与越界校验。
 
 ## 9. 关键约束
 
-- H5 默认经 JS Bridge 与运行时通信，不经 HTTP；WebView 导航被限制在内置资源，避免 Bridge 暴露给外部页面。
-- 静态资源仅 3 个：`index.html`、`styles.css`、`app.js`，改相对路径以兼容 file:// 与 HTTP 两种宿主。
-- 模型输出以事件对象回调，Bridge 与 SSE 共用 `token / approval-request / result / error` 形状。
+- H5 默认经 JS Bridge 与运行时通信，不经 HTTP；WebView 导航被限制在内置资源，避免 Bridge 暴露给外部页面。页面缩放被禁用，图表查看由 H5 自行处理局部缩放。
+- 自有静态资源为 `index.html`、`styles.css`、`app.js`，用相对路径兼容 file:// 与 HTTP 两种宿主。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并 gitignore，不占仓库空间；HttpAdapter 提供 `/vendor/<file>` 只读路由供 HTTP 宿主加载。
+- 模型输出以事件对象回调，Bridge 与 SSE 共用 `reasoning / token / approval-request / result / error` 形状。
 - provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。
+- 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树；路径均做规范化校验，越界拒绝。
 
 ## 10. 路线
 

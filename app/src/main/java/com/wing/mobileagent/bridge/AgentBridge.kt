@@ -81,6 +81,21 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     }
 
     @JavascriptInterface
+    fun pickStorageDir(callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法打开目录选择器") }))
+            return
+        }
+        activity.pickStorageDir { uri ->
+            if (uri != null) host.externalStorage.authorize(uri)
+            emit(callbackId, RpcEvent("result", buildJsonObject {
+                put("result", buildJsonObject { put("ok", uri != null) })
+            }))
+        }
+    }
+
+    @JavascriptInterface
     fun importFile(name: String, base64: String, callbackId: String) {
         host.scope.launch {
             val result = runCatching {

@@ -21,6 +21,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var filePicker: ActivityResultLauncher<Intent>
+    private var dirPickerCallback: ((Uri?) -> Unit)? = null
+    private lateinit var dirPicker: ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,6 +35,12 @@ class MainActivity : AppCompatActivity() {
             } else null
             filePathCallback?.onReceiveValue(uris)
             filePathCallback = null
+        }
+
+        dirPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            val uri = if (result.resultCode == RESULT_OK) result.data?.data else null
+            dirPickerCallback?.invoke(uri)
+            dirPickerCallback = null
         }
 
         val runtime = (application as MobileAgentApp).runtime
@@ -53,6 +61,9 @@ class MainActivity : AppCompatActivity() {
                 domStorageEnabled = true
                 mediaPlaybackRequiresUserGesture = false
                 cacheMode = WebSettings.LOAD_NO_CACHE
+                setSupportZoom(false)
+                setBuiltInZoomControls(false)
+                setDisplayZoomControls(false)
             }
             addJavascriptInterface(AgentBridge(context, runtime, this), "Agent")
             webChromeClient = object : WebChromeClient() {
@@ -83,8 +94,14 @@ class MainActivity : AppCompatActivity() {
         webView.loadUrl("file:///android_asset/web/index.html")
     }
 
+    fun pickStorageDir(callback: (Uri?) -> Unit) {
+        dirPickerCallback = callback
+        dirPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+    }
+
     override fun onDestroy() {
         filePathCallback?.onReceiveValue(null)
+        dirPickerCallback?.invoke(null)
         super.onDestroy()
     }
 }
