@@ -1,12 +1,14 @@
 package com.wing.mobileagent.core
 
 import com.wing.mobileagent.data.AgentDao
+import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.MessageEntity
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.data.StepEntity
 import com.wing.mobileagent.data.TurnEntity
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
+import com.wing.mobileagent.model.ToolCall
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.tools.ToolRegistry
 import kotlinx.serialization.json.JsonArray
@@ -25,55 +27,33 @@ class AgentCore(
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
         val incoming = (params["messages"] as? JsonArray)
             ?.mapNotNull { it as? JsonObject }
-            ?.toMutableList()
-            ?.takeIf { it.isNotEmpty() }
             ?: throw IllegalArgumentException("messages 不能为空")
+        val opening = incoming.lastOrNull()
+            ?.takeIf { it.string("role") == "user" }
+            ?: throw IllegalArgumentException("最后一条消息必须是 user")
+        val text = opening.string("content").orEmpty()
 
-        val sessionId = params.long("sessionId") ?: createSession(incoming)
         val now = System.currentTimeMillis()
-        val turnId = dao.insertTurn(
-            TurnEntity(sessionId = sessionId, status = "running", startedAt = now),
-        )
-        val stepId = dao.insertStep(StepEntity(turnId = turnId, seq = 0, startedAt = now))
+        val sessionId = params.long("sessionId") ?: createSession(text, now)
+        val turnId = dao.insertTurn(TurnEntity(sessionId = sessionId, status = "running", startedAt = now))
 
-        incoming.filter { it.string("role") == "user" }.forEach { message ->
-            dao.insertMessage(
-                MessageEntity(
-                    stepId = stepId,
-                    role = "user",
-                    content = message.string("content").orEmpty(),
-                    createdAt = now,
-                ),
-            )
-        }
+        // 历史从本地 surface 回放；调用方只提供本轮输入。
+        val requestMessages = surface(sessionId).toMutableList()
+        requestMessages.add(userMessage(text))
+
+        var stepId = dao.insertStep(StepEntity(turnId = turnId, seq = 0, startedAt = now))
+        dao.insertMessage(MessageEntity(stepId = stepId, role = "user", content = text, createdAt = now))
 
         val target = providers.resolve(params.string("provider"), params.string("model"))
-        var reply = llm.streamChat(target, incoming, tools.specs()) { chunk -> emitDelta(emit, chunk) }
+        var reply = llm.streamChat(target, requestMessages, tools.specs()) { chunk -> emitDelta(emit, chunk) }
+        var stepSeq = 0
 
-        if (reply.toolCalls.isNotEmpty()) {
-            incoming.add(buildJsonObject {
-                put("role", "assistant")
-                put("content", reply.text)
-                put("tool_calls", buildJsonArray {
-                    reply.toolCalls.forEach { call ->
-                        add(buildJsonObject {
-                            put("id", call.id)
-                            put("type", "function")
-                            put("function", buildJsonObject {
-                                put("name", call.name)
-                                put("arguments", call.arguments)
-                            })
-                        })
-                    }
-                })
-            })
+        while (reply.toolCalls.isNotEmpty()) {
+            persistAssistant(stepId, reply.text, reply.toolCalls, now)
+            requestMessages.add(assistantMessage(reply.text, reply.toolCalls))
             reply.toolCalls.forEach { call ->
                 val result = tools.execute(call, emit)
-                incoming.add(buildJsonObject {
-                    put("role", "tool")
-                    put("tool_call_id", call.id)
-                    put("content", result)
-                })
+                requestMessages.add(toolMessage(call.id, result))
                 dao.insertMessage(
                     MessageEntity(
                         stepId = stepId,
@@ -84,27 +64,24 @@ class AgentCore(
                     ),
                 )
             }
-            val followUp = llm.streamChat(target, incoming, emptyList()) { chunk -> emitDelta(emit, chunk) }
-            reply = reply.copy(text = reply.text + followUp.text)
+            stepSeq += 1
+            stepId = dao.insertStep(
+                StepEntity(turnId = turnId, seq = stepSeq, startedAt = System.currentTimeMillis()),
+            )
+            reply = llm.streamChat(target, requestMessages, emptyList()) { chunk -> emitDelta(emit, chunk) }
         }
 
-        val messageId = dao.insertMessage(
-            MessageEntity(
-                stepId = stepId,
-                role = "assistant",
-                content = reply.text,
-                createdAt = System.currentTimeMillis(),
-            ),
+        dao.insertMessage(
+            MessageEntity(stepId = stepId, role = "assistant", content = reply.text, createdAt = System.currentTimeMillis()),
         )
-        dao.finishStep(stepId, "done", System.currentTimeMillis())
-        dao.finishTurn(turnId, "done", System.currentTimeMillis())
-        dao.getSession(sessionId)?.copy(updatedAt = System.currentTimeMillis())?.let { dao.updateSession(it) }
+        val endedAt = System.currentTimeMillis()
+        dao.finishSteps(turnId, "done", endedAt)
+        dao.finishTurn(turnId, "done", endedAt)
+        dao.getSession(sessionId)?.copy(updatedAt = endedAt)?.let { dao.updateSession(it) }
 
         return buildJsonObject {
-            put("sessionId", sessionId)
-            put("stepId", stepId)
-            put("messageId", messageId)
-            put("text", reply.text)
+            put("role", "assistant")
+            put("content", reply.text)
         }
     }
 
@@ -158,10 +135,79 @@ class AgentCore(
         }
     }
 
-    private suspend fun createSession(messages: List<JsonObject>): Long {
-        val title = messages.firstOrNull { it.string("role") == "user" }
-            ?.string("content").orEmpty().take(40).ifEmpty { "新会话" }
-        val now = System.currentTimeMillis()
+    // 本地 surface：按 step / message 自增 id 顺序回放，assistant 调用从 calls 表还原。
+    private suspend fun surface(sessionId: Long): List<JsonObject> {
+        val result = mutableListOf<JsonObject>()
+        for (stepId in dao.listStepIdsBySession(sessionId)) {
+            for (message in dao.listMessagesByStep(stepId)) {
+                val calls = if (message.role == "assistant") dao.listCallsByReply(message.id) else emptyList()
+                result.add(buildJsonObject {
+                    put("role", message.role)
+                    put("content", message.content)
+                    if (calls.isNotEmpty()) put("tool_calls", storedToolCalls(calls))
+                    if (message.toolCallId != null) put("tool_call_id", message.toolCallId)
+                })
+            }
+        }
+        return result
+    }
+
+    private suspend fun persistAssistant(stepId: Long, text: String, calls: List<ToolCall>, createdAt: Long) {
+        val messageId = dao.insertMessage(
+            MessageEntity(stepId = stepId, role = "assistant", content = text, createdAt = createdAt),
+        )
+        calls.forEachIndexed { seq, call ->
+            dao.insertCall(
+                CallEntity(replyId = messageId, seq = seq, callId = call.id, name = call.name, arguments = call.arguments),
+            )
+        }
+    }
+
+    private fun assistantMessage(text: String, calls: List<ToolCall>): JsonObject = buildJsonObject {
+        put("role", "assistant")
+        put("content", text)
+        if (calls.isNotEmpty()) put("tool_calls", modelToolCalls(calls))
+    }
+
+    private fun modelToolCalls(calls: List<ToolCall>): JsonArray = buildJsonArray {
+        calls.forEach { call ->
+            add(buildJsonObject {
+                put("id", call.id)
+                put("type", "function")
+                put("function", buildJsonObject {
+                    put("name", call.name)
+                    put("arguments", call.arguments)
+                })
+            })
+        }
+    }
+
+    private fun storedToolCalls(calls: List<CallEntity>): JsonArray = buildJsonArray {
+        calls.forEach { call ->
+            add(buildJsonObject {
+                put("id", call.callId.orEmpty())
+                put("type", "function")
+                put("function", buildJsonObject {
+                    put("name", call.name)
+                    put("arguments", call.arguments)
+                })
+            })
+        }
+    }
+
+    private fun toolMessage(callId: String, content: String): JsonObject = buildJsonObject {
+        put("role", "tool")
+        put("tool_call_id", callId)
+        put("content", content)
+    }
+
+    private fun userMessage(text: String): JsonObject = buildJsonObject {
+        put("role", "user")
+        put("content", text)
+    }
+
+    private suspend fun createSession(text: String, now: Long): Long {
+        val title = text.take(40).ifEmpty { "新会话" }
         return dao.insertSession(SessionEntity(title = title, model = null, createdAt = now, updatedAt = now))
     }
 

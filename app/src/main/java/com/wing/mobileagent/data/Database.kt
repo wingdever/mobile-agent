@@ -70,6 +70,25 @@ data class MessageEntity(
     val createdAt: Long,
 )
 
+@Entity(
+    tableName = "calls",
+    foreignKeys = [ForeignKey(
+        entity = MessageEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["replyId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("replyId")],
+)
+data class CallEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val replyId: Long,
+    val seq: Int,
+    val callId: String? = null,
+    val name: String,
+    val arguments: String,
+)
+
 @Dao
 interface AgentDao {
     @Insert
@@ -113,11 +132,20 @@ interface AgentDao {
 
     @Query("SELECT * FROM messages WHERE stepId = :stepId ORDER BY id ASC")
     suspend fun listMessagesByStep(stepId: Long): List<MessageEntity>
+
+    @Insert
+    suspend fun insertCall(call: CallEntity): Long
+
+    @Query("SELECT * FROM calls WHERE replyId = :replyId ORDER BY seq ASC")
+    suspend fun listCallsByReply(replyId: Long): List<CallEntity>
+
+    @Query("UPDATE steps SET status = :status, endedAt = :endedAt WHERE turnId = :turnId")
+    suspend fun finishSteps(turnId: Long, status: String, endedAt: Long)
 }
 
 @Database(
-    entities = [SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class],
-    version = 2,
+    entities = [SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

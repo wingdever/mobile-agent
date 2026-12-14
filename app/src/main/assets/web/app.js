@@ -240,19 +240,24 @@
     state.messages.push(assistant);
     renderMessages();
 
-    var params = { messages: state.messages.slice(0, -1) };
+    // 历史由服务端从本地 surface 重建；H5 只提交本轮输入。
+    var params = { messages: [{ role: "user", content: text }] };
     if (state.sessionId) params.sessionId = state.sessionId;
 
     call("chat.send", params, function (event) {
       assistant.content += event.delta || "";
       renderMessages();
     }).then(function (result) {
-      if (result) {
-        state.sessionId = result.sessionId;
-        assistant.content = result.text || assistant.content;
-        renderMessages();
-        loadSessions();
-      }
+      if (result && typeof result.content === "string") assistant.content = result.content;
+      renderMessages();
+      if (state.sessionId) return null;
+      return call("session.list").then(function (list) {
+        var items = (list && list.sessions) || [];
+        if (items.length) state.sessionId = items[0].sessionId;
+      });
+    }).then(function () {
+      return loadSessions();
+    }).then(function () {
       setStatus("就绪", true);
     }).catch(function (error) {
       assistant.content = "[调用失败] " + error.message;

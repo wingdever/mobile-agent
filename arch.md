@@ -114,8 +114,10 @@ sequenceDiagram
         C->>M: streamChat (follow-up)
     end
     C->>DB: 落 assistant 消息，收尾 turn/step
-    C-->>H: result 事件 {sessionId, stepId, text}
+    C-->>H: result 事件 = assistant 消息对象
 ```
+
+调用方只提交本轮输入；历史由 core 从 Room 回放，assistant 的工具调用从 `calls` 表还原。每次模型请求另起 step。
 
 ## 4. 对外服务模式
 
