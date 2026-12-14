@@ -107,7 +107,8 @@ sequenceDiagram
     C->>M: streamChat(target, messages, tools)
     M->>Cloud: POST /chat/completions (stream)
     Cloud-->>M: SSE 分片
-    M-->>C: text + toolCalls
+    M-->>C: reasoning / text + toolCalls
+    C-->>H: reasoning 事件 → 思考区
     C-->>H: token 事件 → delta
     opt 模型返回 tool_calls
         C->>T: execute(call) + 权限判定

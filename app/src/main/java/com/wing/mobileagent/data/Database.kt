@@ -67,6 +67,7 @@ data class MessageEntity(
     val role: String,
     val content: String,
     val toolCallId: String? = null,
+    val thought: String? = null,
     val createdAt: Long,
 )
 
@@ -145,7 +146,7 @@ interface AgentDao {
 
 @Database(
     entities = [SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

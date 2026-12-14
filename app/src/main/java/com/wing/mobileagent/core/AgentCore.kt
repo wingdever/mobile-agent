@@ -45,11 +45,16 @@ class AgentCore(
         dao.insertMessage(MessageEntity(stepId = stepId, role = "user", content = text, createdAt = now))
 
         val target = providers.resolve(params.string("provider"), params.string("model"))
-        var reply = llm.streamChat(target, requestMessages, tools.specs()) { chunk -> emitDelta(emit, chunk) }
+        val specs = tools.specs()
+        fun onReasoning(chunk: String) {
+            emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
+        }
+
+        var reply = llm.streamChat(target, requestMessages, specs, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
         var stepSeq = 0
 
         while (reply.toolCalls.isNotEmpty()) {
-            persistAssistant(stepId, reply.text, reply.toolCalls, now)
+            persistAssistant(stepId, reply.text, reply.toolCalls, reply.reasoning, now)
             requestMessages.add(assistantMessage(reply.text, reply.toolCalls))
             reply.toolCalls.forEach { call ->
                 val result = tools.execute(call, emit)
@@ -68,11 +73,17 @@ class AgentCore(
             stepId = dao.insertStep(
                 StepEntity(turnId = turnId, seq = stepSeq, startedAt = System.currentTimeMillis()),
             )
-            reply = llm.streamChat(target, requestMessages, emptyList()) { chunk -> emitDelta(emit, chunk) }
+            reply = llm.streamChat(target, requestMessages, emptyList(), onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
         }
 
         dao.insertMessage(
-            MessageEntity(stepId = stepId, role = "assistant", content = reply.text, createdAt = System.currentTimeMillis()),
+            MessageEntity(
+                stepId = stepId,
+                role = "assistant",
+                content = reply.text,
+                thought = reply.reasoning,
+                createdAt = System.currentTimeMillis(),
+            ),
         )
         val endedAt = System.currentTimeMillis()
         dao.finishSteps(turnId, "done", endedAt)
@@ -110,6 +121,7 @@ class AgentCore(
                     put("role", message.role)
                     put("content", message.content)
                     put("toolCallId", message.toolCallId.orEmpty())
+                    put("thought", message.thought.orEmpty())
                 })
             }
         }
@@ -152,9 +164,9 @@ class AgentCore(
         return result
     }
 
-    private suspend fun persistAssistant(stepId: Long, text: String, calls: List<ToolCall>, createdAt: Long) {
+    private suspend fun persistAssistant(stepId: Long, text: String, calls: List<ToolCall>, thought: String, createdAt: Long) {
         val messageId = dao.insertMessage(
-            MessageEntity(stepId = stepId, role = "assistant", content = text, createdAt = createdAt),
+            MessageEntity(stepId = stepId, role = "assistant", content = text, thought = thought, createdAt = createdAt),
         )
         calls.forEachIndexed { seq, call ->
             dao.insertCall(

@@ -9,6 +9,10 @@
 
   function makeId() { return Math.random().toString(36).slice(2); }
 
+  function deltaText(value) {
+    return typeof value === "string" ? value : "";
+  }
+
   function setStatus(text, ok) {
     var node = $("connection-status");
     node.textContent = text;
@@ -20,6 +24,19 @@
     $("empty-state").classList.toggle("hidden", state.messages.length > 0);
     box.querySelectorAll(".message").forEach(function (node) { node.remove(); });
     state.messages.forEach(function (m) {
+      if (m.role === "assistant" && m.thought && m.thought !== "null") {
+        var thought = document.createElement("div");
+        thought.className = "message thought";
+        var thoughtRole = document.createElement("div");
+        thoughtRole.className = "message-role";
+        thoughtRole.textContent = "思考";
+        var thoughtContent = document.createElement("div");
+        thoughtContent.className = "message-content";
+        thoughtContent.textContent = m.thought;
+        thought.appendChild(thoughtRole);
+        thought.appendChild(thoughtContent);
+        box.appendChild(thought);
+      }
       var row = document.createElement("div");
       row.className = "message " + (m.role === "user" ? "user" : "assistant");
       var role = document.createElement("div");
@@ -33,6 +50,16 @@
       box.appendChild(row);
     });
     box.scrollTop = box.scrollHeight;
+  }
+
+  var renderTimer = null;
+  function scheduleRender() {
+    if (renderTimer) return;
+    renderTimer = window.setTimeout(function () { renderTimer = null; renderMessages(); }, 80);
+  }
+  function flushRender() {
+    if (renderTimer) { window.clearTimeout(renderTimer); renderTimer = null; }
+    renderMessages();
   }
 
   window.__agentEmit = function (id, event) {
@@ -213,7 +240,7 @@
       groups.forEach(function (group) { all = all.concat(group); });
       state.messages = all.filter(function (m) {
         return m.role === "user" || m.role === "assistant";
-      }).map(function (m) { return { role: m.role, content: m.content }; });
+      }).map(function (m) { return { role: m.role, content: m.content, thought: m.thought || "" }; });
       renderMessages();
       $("sidebar").classList.remove("open");
     }).catch(showError);
@@ -236,7 +263,7 @@
     $("input-textarea").value = "";
 
     state.messages.push({ role: "user", content: text });
-    var assistant = { role: "assistant", content: "" };
+    var assistant = { role: "assistant", content: "", thought: "" };
     state.messages.push(assistant);
     renderMessages();
 
@@ -245,11 +272,16 @@
     if (state.sessionId) params.sessionId = state.sessionId;
 
     call("chat.send", params, function (event) {
-      assistant.content += event.delta || "";
-      renderMessages();
+      if (event.type === "reasoning") {
+        assistant.thought += deltaText(event.delta);
+        scheduleRender();
+        return;
+      }
+      assistant.content += deltaText(event.delta);
+      scheduleRender();
     }).then(function (result) {
       if (result && typeof result.content === "string") assistant.content = result.content;
-      renderMessages();
+      flushRender();
       if (state.sessionId) return null;
       return call("session.list").then(function (list) {
         var items = (list && list.sessions) || [];
@@ -261,7 +293,7 @@
       setStatus("就绪", true);
     }).catch(function (error) {
       assistant.content = "[调用失败] " + error.message;
-      renderMessages();
+      flushRender();
       showError(error);
     }).finally(function () {
       state.busy = false;

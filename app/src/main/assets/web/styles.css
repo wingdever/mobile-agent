@@ -66,6 +66,7 @@ body {
 .message-role { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
 .message.user { background: #1d2733; border-radius: 10px; padding: 8px 10px; }
 .message.assistant { border-left: 2px solid var(--accent); padding-left: 10px; }
+.message.thought { border-left: 2px solid var(--muted); padding-left: 10px; opacity: 0.75; }
 .message-content { display: block; }
 #composer {
   display: flex; gap: 8px; align-items: flex-end; flex: none;

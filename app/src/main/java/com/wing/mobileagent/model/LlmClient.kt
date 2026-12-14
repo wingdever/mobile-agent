@@ -18,7 +18,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.concurrent.TimeUnit
 
 data class ToolCall(val id: String, val name: String, val arguments: String)
-data class AssistantReply(val text: String, val toolCalls: List<ToolCall>)
+data class AssistantReply(val text: String, val toolCalls: List<ToolCall>, val reasoning: String = "")
 
 private class PendingCall {
     var id: String = ""
@@ -37,6 +37,7 @@ class LlmClient {
         target: ModelTarget,
         messages: List<JsonObject>,
         tools: List<JsonObject>,
+        onReasoning: (String) -> Unit = {},
         onDelta: (String) -> Unit,
     ): AssistantReply {
         val messageArray = buildJsonArray { messages.forEach { add(it) } }
@@ -56,6 +57,7 @@ class LlmClient {
             .build()
 
         val text = StringBuilder()
+        val reasoning = StringBuilder()
         val calls = LinkedHashMap<Int, PendingCall>()
 
         withContext(Dispatchers.IO) {
@@ -73,6 +75,13 @@ class LlmClient {
                     val event = json.parseToJsonElement(data) as? JsonObject ?: continue
                     val choices = event["choices"] as? JsonArray ?: continue
                     val delta = (choices.firstOrNull() as? JsonObject)?.get("delta") as? JsonObject ?: continue
+                    delta.string("reasoning_content")?.let { chunk ->
+                        val trimmed = chunk.trim()
+                        if (trimmed == "null" || trimmed == "undefined") return@let
+                        if (chunk.isEmpty()) return@let
+                        reasoning.append(chunk)
+                        onReasoning(chunk)
+                    }
                     delta.string("content")?.let { chunk ->
                         text.append(chunk)
                         onDelta(chunk)
@@ -90,11 +99,11 @@ class LlmClient {
                 }
             }
         }
-
         return AssistantReply(
             text = text.toString(),
             toolCalls = calls.values.map { ToolCall(it.id, it.name, it.arguments.toString()) }
                 .filter { it.name.isNotBlank() },
+            reasoning = reasoning.toString(),
         )
     }
 }

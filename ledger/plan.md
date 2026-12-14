@@ -16,7 +16,7 @@
 
 `RuntimeHost` 在 Application 作用域持有 core 依赖图，对外暴露 `handle(request, emit)`。`DirectAdapter` 把 JS Bridge 调用接入该入口。`HttpAdapter` 为可选模块，按需创建，提供 RPC 与默认 H5 静态资源；其它前端经同一命令面接入，需 token 鉴权与 CORS 来源限制。前台 Service 仅在开启对外服务时启动，作为生命周期壳。
 
-`AgentCore` 按 step / message 顺序回放本地 surface 作为模型历史，assistant 的工具调用从 `calls` 表还原；一次模型请求对应一个 step，工具循环中的后续请求另起 step。Room 表为 `sessions` / `turns` / `steps` / `messages` / `calls`。
+`AgentCore` 按 step / message 顺序回放本地 surface 作为模型历史，assistant 的工具调用从 `calls` 表还原；一次模型请求对应一个 step，工具循环中的后续请求另起 step。Room 表为 `sessions` / `turns` / `steps` / `messages` / `calls`；assistant 的思考正文存 `messages.thought`，`message.list` 返回该字段供历史渲染，不进入模型请求。
 
 ### 渲染侧
 
