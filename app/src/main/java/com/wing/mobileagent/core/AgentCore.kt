@@ -12,6 +12,7 @@ import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.model.ToolCall
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
+import com.wing.mobileagent.tools.NoteTools
 import com.wing.mobileagent.tools.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -26,6 +27,7 @@ class AgentCore(
     private val providers: ProviderRegistry,
     private val llm: LlmClient,
     private val tools: ToolRegistry,
+    private val noteTools: NoteTools,
     private val deviceStorage: DeviceStorage,
 ) {
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
@@ -38,9 +40,11 @@ class AgentCore(
         val text = opening.string("content").orEmpty()
 
         val now = System.currentTimeMillis()
-        val sessionId = params.long("sessionId") ?: createSession(text, now, params.string("workspacePath"))
+        val sessionId = params.long("sessionId")
+            ?: createSession(text, now, params.string("workspacePath"), params.string("agent"))
         val session = dao.getSession(sessionId)
         val binding = resolveBinding(session)
+        val noteMode = session?.agentKind == "note"
 
         // 会话绑定的目录已从设备目录移除：保留历史，提示重新绑定，不调用模型。
         if (binding != null && !binding.valid) {
@@ -62,13 +66,18 @@ class AgentCore(
 
         var stepId = dao.insertStep(StepEntity(turnId = turnId, seq = 0, startedAt = now))
         // 系统提示词随会话持久化（取第一条），UI 回放能读到；模型请求也从 surface 回放它。
+        if (noteMode && dao.getSystemPrompt(sessionId) == null) {
+            dao.insertMessage(
+                MessageEntity(stepId = stepId, role = "system", content = noteSystemText(), createdAt = now),
+            )
+        }
         if (binding != null && dao.getSystemPrompt(sessionId) == null) {
             dao.insertMessage(
                 MessageEntity(stepId = stepId, role = "system", content = workspaceSystemText(binding.name), createdAt = now),
             )
         }
         // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
-        if (binding != null) {
+        if (noteMode || binding != null) {
             dao.getSystemPrompt(sessionId)?.let { prompt ->
                 emit(RpcEvent("system", buildJsonObject { put("content", prompt) }))
             }
@@ -80,7 +89,7 @@ class AgentCore(
 
         val target = providers.resolve(params.string("provider"), params.string("model"))
         val effort = params.string("effort")
-        val specs = tools.specs(binding?.root)
+        val specs = if (noteMode) noteTools.specs() else tools.specs(binding?.root)
         fun onReasoning(chunk: String) {
             emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
         }
@@ -100,7 +109,11 @@ class AgentCore(
             reply.toolCalls.forEach { call ->
                 // on：标记该工具开始执行，其余仍保持 wait。
                 emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
-                val result = tools.execute(call, binding?.root, emit)
+                val result = if (noteMode) {
+                    noteTools.execute(call, emit)
+                } else {
+                    tools.execute(call, binding?.root, emit)
+                }
                 // over：标记该工具执行完成，附带结果。
                 emit(RpcEvent("tool_end", buildJsonObject {
                     put("id", call.id)
@@ -167,6 +180,13 @@ class AgentCore(
             "那会指向根下名为「$name」的子目录。" +
             "删除只能删文件或空目录，非空目录须先清空；删除永久不可恢复。移动/重命名不允许覆盖已存在项。"
 
+    private fun noteSystemText(): String =
+        "你在帮用户记录灵感记忆。用户会告诉你想要记住的内容，把它整理成一条标题加简短描述。" +
+            "先用 note.list 查看已有笔记：同一主题已有笔记时用 note.update 更新它，否则用 note.create 新建。" +
+            "用户明确要求删除时用 note.delete，其余情况不要删除。" +
+            "title 用 1 到 3 个小写英文单词，单词之间用 '-' 连接，例如 weekly-report-style。" +
+            "description 只写用户想记住的内容。写好后用一句话向用户确认。"
+
     suspend fun listSessions(workspacePath: String? = null): JsonObject {
         val sessions = if (workspacePath == null) {
             dao.listSessions()
@@ -182,6 +202,7 @@ class AgentCore(
                     put("title", session.title)
                     put("model", session.model.orEmpty())
                     put("workspacePath", workspace?.folderPath.orEmpty())
+                    put("agentKind", session.agentKind)
                     put("updatedAt", session.updatedAt)
                     put("stepIds", buildJsonArray {
                         dao.listStepIdsBySession(session.id).forEach { add(it) }
@@ -194,6 +215,12 @@ class AgentCore(
 
     suspend fun deleteSession(sessionId: Long): JsonObject {
         dao.deleteSession(sessionId)
+        return buildJsonObject { put("ok", true) }
+    }
+
+    suspend fun renameSession(sessionId: Long, title: String): JsonObject {
+        val name = title.trim().ifEmpty { "未命名会话" }
+        dao.getSession(sessionId)?.copy(title = name)?.let { dao.updateSession(it) }
         return buildJsonObject { put("ok", true) }
     }
 
@@ -305,8 +332,9 @@ class AgentCore(
         put("content", text)
     }
 
-    private suspend fun createSession(text: String, now: Long, workspacePath: String?): Long {
+    private suspend fun createSession(text: String, now: Long, workspacePath: String?, agentKind: String?): Long {
         val title = text.take(40).ifEmpty { "新会话" }
+        val kind = if (agentKind == "note") "note" else "chat"
         var workspaceId: Long? = null
         if (!workspacePath.isNullOrBlank()) {
             val canonical = File(workspacePath).canonicalFile.path
@@ -322,7 +350,14 @@ class AgentCore(
             }
         }
         return dao.insertSession(
-            SessionEntity(title = title, model = null, workspaceId = workspaceId, createdAt = now, updatedAt = now),
+            SessionEntity(
+                title = title,
+                model = null,
+                workspaceId = workspaceId,
+                agentKind = kind,
+                createdAt = now,
+                updatedAt = now,
+            ),
         )
     }
 

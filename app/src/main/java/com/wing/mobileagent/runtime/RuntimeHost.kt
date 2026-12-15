@@ -4,6 +4,7 @@ import android.content.Context
 import com.wing.mobileagent.config.AppPaths
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.data.AppDatabase
+import com.wing.mobileagent.data.NoteStore
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.policy.ApprovalBus
@@ -13,6 +14,7 @@ import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.RpcRouter
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.storage.StorageAccess
+import com.wing.mobileagent.tools.NoteTools
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.workspace.Workspace
 import kotlinx.coroutines.CoroutineScope
@@ -30,18 +32,23 @@ class RuntimeHost(context: Context) {
     val deviceStorage = DeviceStorage(context)
     val providers = ProviderRegistry(paths.providersFile)
     val tools = ToolRegistry(workspace, permissions)
+    val dao = AppDatabase.get(context).dao()
+    val noteStore = NoteStore(dao)
+    val noteTools = NoteTools(noteStore, permissions)
     val router = RpcRouter(
         AgentCore(
-            dao = AppDatabase.get(context).dao(),
+            dao = dao,
             providers = providers,
             llm = LlmClient(),
             tools = tools,
+            noteTools = noteTools,
             deviceStorage = deviceStorage,
         ),
         providers,
         workspace,
         externalStorage,
         deviceStorage,
+        noteStore,
         context.filesDir,
         approvals,
         permissions,

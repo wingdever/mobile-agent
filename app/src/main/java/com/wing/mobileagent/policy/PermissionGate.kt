@@ -37,6 +37,11 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
         default = "allow",
         tools = mapOf(
             "fs.delete" to "ask",
+            "note.list" to "allow",
+            "note.read" to "allow",
+            "note.create" to "allow",
+            "note.update" to "allow",
+            "note.delete" to "ask",
         ),
     )
 

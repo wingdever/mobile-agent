@@ -2,6 +2,8 @@ package com.wing.mobileagent.data
 
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(
     tableName = "workspaces",
@@ -21,6 +23,16 @@ data class SessionEntity(
     val title: String,
     val model: String?,
     val workspaceId: Long? = null,
+    @ColumnInfo(defaultValue = "chat") val agentKind: String = "chat",
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(tableName = "notes")
+data class NoteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val description: String,
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -117,6 +129,21 @@ interface AgentDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun getSession(id: Long): SessionEntity?
 
+    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
+    suspend fun listNotes(): List<NoteEntity>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun getNote(id: Long): NoteEntity?
+
+    @Insert
+    suspend fun insertNote(note: NoteEntity): Long
+
+    @Query("UPDATE notes SET title = :title, description = :description, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateNote(id: Long, title: String, description: String, updatedAt: Long)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun deleteNote(id: Long)
+
     @Insert
     suspend fun insertWorkspace(workspace: WorkspaceEntity): Long
 
@@ -177,8 +204,8 @@ interface AgentDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class],
-    version = 5,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class],
+    version = 6,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -188,13 +215,28 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var instance: AppDatabase? = null
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN agentKind TEXT NOT NULL DEFAULT 'chat'")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `notes` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, " +
+                        "`description` TEXT NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL" +
+                        ")",
+                )
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

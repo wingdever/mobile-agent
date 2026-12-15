@@ -6,6 +6,7 @@
 - 前台 Service 只在显式开启对外服务时启动，持有 HttpAdapter；默认模式不启动，关闭应用即结束进程。
 - 网络安全配置放行 localhost 明文流量（API 28–36 必需；API 37+ 系统对 localhost 隐式放行）。
 - 不用 Compose、PTY、内置浏览器与 MCP stdio。
+- H5 用 localStorage 单键持久化当前标签、下钻页、设置项、会话 ID 与输入草稿；重开时按会话 ID 重新拉取历史，状态损坏回退对话标签。
 
 ## 传输层
 
@@ -21,12 +22,14 @@
 - 命令名照搬 agent 的 `<domain>.<verb>` 子集，参数与事件形状遵循 agent-specs。
 - 会话可绑定设备目录对应的 workspace；绑定会话使用完整 `fs.*` 工具集（含 mkdir/move/delete/search/stat），未绑定会话使用基础三件套。工具 path 相对工作目录根解析，拒绝绝对与越界。
 - 绑定会话注入最小 system prompt 段说明工作目录与删除边界；会话绑定的目录被移除后保留历史并提示重新绑定。
+- 灵感记忆会话以 `sessions.agent_kind` 标记，与 workspace-agent 同为 `AgentCore` 的会话变体；持有 `note.list` / `note.read` / `note.create` / `note.update` / `note.delete` 工具并注入记录笔记的 system prompt 段。工具按 `id` 操作 `notes` 表，权限默认 allow，仅 `note.delete` 需逐次审批；审批文案含目标标题与不可恢复警示。
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。
 - 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs.delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
 
 ## 存储层
 
-- Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计；另有 `workspaces` 表（`folder_path` 唯一）与 `session.workspace_id` 绑定。
+- Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计；另有 `workspaces` 表（`folder_path` 唯一）与 `session.workspace_id` 绑定；`sessions.agent_kind` 标记会话类型。
+- `notes` 表（`id` / `title` / `description` / `createdAt` / `updatedAt`）承载灵感记忆，按 `updatedAt` 倒序展示；`note.list` / `note.get` / `note.create` / `note.update` / `note.delete` 供 H5 读取与增删改，删除经前端二次确认，不经审批总线。
 - App 私有目录作为未绑定会话的 workspace，应用内自由读写。
 - 用户文件通过系统文档选择器按需导入 workspace。
 - 本机存储分两类：专用目录经 SAF（`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile`）绑定单一根并持久化 URI 权限；设备目录经「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`）用 File API 直接访问绝对路径，默认预置 Download，可管理多个目录。两类共用 `storage.access` 按 `scope` 分流，与 `app.storage`（应用内存储）分开。未授予「所有文件访问权限」时 File API 只能枚举共享目录的目录名、看不到其他应用的文件，因此绑定设备目录的会话在执行工具前必须校验授权，未授权直接提示去开启、不调用模型。

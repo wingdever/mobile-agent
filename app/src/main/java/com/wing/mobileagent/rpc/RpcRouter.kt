@@ -5,6 +5,7 @@ import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.core.long
 import com.wing.mobileagent.core.string
+import com.wing.mobileagent.data.NoteStore
 import com.wing.mobileagent.model.ProviderConfig
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.policy.ApprovalBus
@@ -26,6 +27,7 @@ class RpcRouter(
     private val workspace: Workspace,
     private val externalStorage: StorageAccess,
     private val deviceStorage: DeviceStorage,
+    private val noteStore: NoteStore,
     private val filesDir: File,
     private val approvals: ApprovalBus,
     private val permissions: PermissionGate,
@@ -36,9 +38,10 @@ class RpcRouter(
         private const val MAX_READ = 200000
 
         private val ALLOWED_PARAMS = mapOf(
-            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath"),
+            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath", "agent"),
             "session.list" to setOf("workspace_id", "workspacePath", "includeDeleted"),
             "session.delete" to setOf("sessionId"),
+            "session.rename" to setOf("sessionId", "title"),
             "message.list" to setOf("step_id"),
             "models.capabilities" to setOf("provider", "model"),
             "fs.read" to setOf("path"),
@@ -49,6 +52,11 @@ class RpcRouter(
             "config.providers.get" to emptySet(),
             "config.providers.upsert" to setOf("payload"),
             "control.confirm" to setOf("confirmationId", "approved"),
+            "note.list" to emptySet(),
+            "note.get" to setOf("id"),
+            "note.delete" to setOf("id"),
+            "note.create" to setOf("title", "description"),
+            "note.update" to setOf("id", "title", "description"),
         )
     }
 
@@ -60,6 +68,10 @@ class RpcRouter(
             AppConfig.CMD_SESSION_LIST -> core.listSessions(params.string("workspacePath"))
             AppConfig.CMD_SESSION_DELETE ->
                 core.deleteSession(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))
+            AppConfig.CMD_SESSION_RENAME -> core.renameSession(
+                params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"),
+                params.string("title").orEmpty(),
+            )
             AppConfig.CMD_MESSAGE_LIST ->
                 core.listMessages(params.long("step_id") ?: throw IllegalArgumentException("step_id 不能为空"))
             AppConfig.CMD_MODELS_CAPABILITIES ->
@@ -84,6 +96,11 @@ class RpcRouter(
                 val approved = params.string("approved")?.toBooleanStrictOrNull() ?: true
                 buildJsonObject { put("ok", approvals.confirm(id, approved)) }
             }
+            AppConfig.CMD_NOTE_LIST -> noteList()
+            AppConfig.CMD_NOTE_GET -> noteGet(params)
+            AppConfig.CMD_NOTE_DELETE -> noteDelete(params)
+            AppConfig.CMD_NOTE_CREATE -> noteCreate(params)
+            AppConfig.CMD_NOTE_UPDATE -> noteUpdate(params)
             else -> throw IllegalArgumentException("未知命令: ${request.fn}")
         }
     }
@@ -95,7 +112,8 @@ class RpcRouter(
         when (fn) {
             "chat.send" -> require(params["messages"] is JsonArray) { "messages 必须是数组" }
             "message.list" -> require(params["step_id"] != null) { "step_id 不能为空" }
-            "session.delete" -> require(params["sessionId"] != null) { "sessionId 不能为空" }
+            "session.delete", "session.rename" -> require(params["sessionId"] != null) { "sessionId 不能为空" }
+            "session.rename" -> require(params["title"] != null) { "title 不能为空" }
             "models.capabilities" -> require(params["model"] != null) { "model 不能为空" }
             "fs.read" -> require(params["path"] != null) { "path 不能为空" }
             "storage.access" -> {
@@ -110,6 +128,9 @@ class RpcRouter(
             "app.storage" -> require(params["op"] != null) { "op 不能为空" }
             "config.providers.upsert" -> require(params["payload"] is JsonArray) { "payload 必须是 provider 数组" }
             "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
+            "note.get", "note.delete", "note.update" -> require(params["id"] != null) { "id 不能为空" }
+            "note.create", "note.update" ->
+                require(params.string("description")?.isNotBlank() == true) { "description 不能为空" }
         }
     }
 
@@ -259,6 +280,54 @@ class RpcRouter(
             }
             else -> throw IllegalArgumentException("未知 op: $op")
         }
+    }
+
+    private suspend fun noteList(): JsonObject {
+        val notes = noteStore.list().map { note ->
+            buildJsonObject {
+                put("id", note.id)
+                put("title", note.title)
+                put("description", note.description)
+                put("createdAt", note.createdAt)
+                put("updatedAt", note.updatedAt)
+            }
+        }
+        return buildJsonObject { put("notes", json.encodeToJsonElement(notes)) }
+    }
+
+    private suspend fun noteGet(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        val note = noteStore.get(id) ?: throw IllegalArgumentException("笔记不存在: $id")
+        return buildJsonObject {
+            put("note", buildJsonObject {
+                put("id", note.id)
+                put("title", note.title)
+                put("description", note.description)
+                put("createdAt", note.createdAt)
+                put("updatedAt", note.updatedAt)
+            })
+        }
+    }
+
+    private suspend fun noteDelete(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        if (!noteStore.delete(id)) throw IllegalArgumentException("笔记不存在: $id")
+        return ok()
+    }
+
+    private suspend fun noteCreate(params: JsonObject): JsonObject {
+        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
+        val description = params.string("description")!!.trim()
+        val id = noteStore.create(title, description)
+        return buildJsonObject { put("id", id) }
+    }
+
+    private suspend fun noteUpdate(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
+        val description = params.string("description")!!.trim()
+        if (!noteStore.update(id, title, description)) throw IllegalArgumentException("笔记不存在: $id")
+        return ok()
     }
 
     private fun ok(): JsonObject = buildJsonObject { put("ok", true) }

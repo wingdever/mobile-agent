@@ -16,6 +16,34 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 
+private val NUMBER_FIELDS = setOf("minSize", "maxSize", "modifiedAfter", "modifiedBefore")
+
+fun toolSpec(name: String, description: String, vararg fields: Pair<String, String>): JsonObject {
+    val properties = buildJsonObject {
+        fields.forEach { (key, desc) ->
+            put(key, buildJsonObject {
+                put("type", if (key in NUMBER_FIELDS) "number" else "string")
+                put("description", desc)
+            })
+        }
+    }
+    val required = buildJsonArray {
+        fields.forEach { (key, _) -> add(JsonPrimitive(key)) }
+    }
+    return buildJsonObject {
+        put("type", "function")
+        put("function", buildJsonObject {
+            put("name", name)
+            put("description", description)
+            put("parameters", buildJsonObject {
+                put("type", "object")
+                put("properties", properties)
+                put("required", required)
+            })
+        })
+    }
+}
+
 class ToolRegistry(
     private val workspace: Workspace,
     private val permissions: PermissionGate,
@@ -47,32 +75,6 @@ class ToolRegistry(
             ),
             toolSpec("fs.stat", "查看文件/目录元信息", "path" to "相对路径"),
         )
-    }
-
-    private fun toolSpec(name: String, description: String, vararg fields: Pair<String, String>): JsonObject {
-        val properties = buildJsonObject {
-            fields.forEach { (key, desc) ->
-                put(key, buildJsonObject {
-                    put("type", if (key in NUMBER_FIELDS) "number" else "string")
-                    put("description", desc)
-                })
-            }
-        }
-        val required = buildJsonArray {
-            fields.forEach { (key, _) -> add(JsonPrimitive(key)) }
-        }
-        return buildJsonObject {
-            put("type", "function")
-            put("function", buildJsonObject {
-                put("name", name)
-                put("description", description)
-                put("parameters", buildJsonObject {
-                    put("type", "object")
-                    put("properties", properties)
-                    put("required", required)
-                })
-            })
-        }
     }
 
     suspend fun execute(call: ToolCall, root: File?, emit: (RpcEvent) -> Unit): String {
@@ -227,7 +229,6 @@ class ToolRegistry(
     }
 
     companion object {
-        private val NUMBER_FIELDS = setOf("minSize", "maxSize", "modifiedAfter", "modifiedBefore")
         const val MAX_RESULTS = 500
     }
 }

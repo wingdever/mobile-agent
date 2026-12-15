@@ -6,15 +6,15 @@
 
 豆包结构由「侧栏 + 底部标签导航 + 全屏下钻页」组成。
 
-`app-shell` 横向分为 `sidebar` 与 `main-stage`。`sidebar` 默认收起，顶栏最左的 `fold-btn` 打开它；打开时侧栏占据左侧，`main-stage` 被推到右侧只露出一条边，`sidebar-scrim` 覆盖主舞台阻止点击其中元素，点击蒙版或露出边上的 `edge-toggle-btn` 均收起侧栏。侧栏底边栏最右的 `settings-btn` 打开设置页并收起侧栏。
+`app-shell` 横向分为 `sidebar` 与 `main-stage`。`sidebar` 默认收起，顶栏最左的 `fold-btn` 打开它；打开时侧栏占据左侧，`main-stage` 被推到右侧只露出一条边，`sidebar-scrim` 覆盖主舞台阻止点击其中元素，点击蒙版或露出边上的 `edge-toggle-btn` 均收起侧栏。侧栏底边栏左侧的 `account-avatar` 与 `account-name` 点击进入「我的」标签页并收起侧栏，最右的 `settings-btn` 打开设置页并收起侧栏。
 
-一级为 `main-stage` 内底部 5 个标签：`对话`、`智能体`、`创作`、`云盘`、`我的`。五个标签页互斥，同一时刻只显示一个，切换时页面内容保持在各自容器内不销毁。标签页显示 `bottom-nav`。
+一级为 `main-stage` 内底部 5 个标签：`对话`、`智能体`、`创作`、`云盘`、`我的`。五个标签页互斥，同一时刻只显示一个，切换时页面内容保持在各自容器内不销毁。标签页显示 `bottom-nav`，每个标签页顶部均有带 `fold-btn` 的顶栏。
 
-二级为从标签页下钻的全屏页：会话详情 `chat-page`、设置 `settings-page`、智能体创建 `create-agent-page`、通话 `call-page`。下钻页占满主舞台并隐藏 `bottom-nav`，通过返回入口回到来源标签页。设置页再下钻的设置项子页 `settings-item-page` 顶栏左角随层级切换：设置页为 `fold-btn`，进入子页变为 `back-btn`，子页顶栏右角出现 `more-btn` 下拉风险操作菜单。
+二级为从标签页下钻的全屏页：会话详情 `chat-page`、灵感记忆 `notes-page`、笔记编辑 `note-editor-page`、设置 `settings-page`、智能体创建 `create-agent-page`、通话 `call-page`。下钻页占满主舞台并隐藏 `bottom-nav`，通过返回入口回到来源标签页。设置页再下钻的设置项子页 `settings-item-page` 顶栏左角随层级切换：设置页为 `fold-btn`，进入子页变为 `back-btn`，子页顶栏右角出现 `more-btn` 下拉风险操作菜单。
 
 `page-stack` 内所有页面同级，用 `hidden` 类控制显隐：非当前页面加 `hidden`，当前页面移除。`bottom-nav` 仅在五个标签页可见时移除 `hidden`。弹层类节点（附件菜单、更多菜单、风险菜单、provider 配置、文件面板、权限确认）浮在页面之上。
 
-本项目能力边界：对话标签页、聊天页、我的与设置页承载完整功能；智能体、创作、云盘三个标签页保留豆包的入口结构，内容区以空态呈现，不接后端。豆包中的文件能力对应本项目的 workspace 文件面板，由云盘标签页与聊天页的附件入口共用。
+本项目能力边界：对话标签页、聊天页、我的与设置页承载完整功能；创作标签页的 note 入口进入灵感记忆会话，由 agent 记录并编写笔记，其余创作入口为结构占位；智能体、云盘两个标签页保留豆包的入口结构，内容区以空态或已接入的本机存储能力呈现。豆包中的文件能力对应本项目的 workspace 文件面板，由云盘标签页与聊天页的附件入口共用。
 
 ## 2. 界面要素 Name 与 Desc
 
@@ -27,7 +27,8 @@
 | **edge-toggle-btn** | 侧栏打开、主舞台被推到右侧时显示在露出边上的折叠按钮，点击收起侧栏 |
 | **statusbar-spacer** | 状态栏占位，避免 WebView 内容顶到状态栏 |
 | **page-stack** | 页面容器，所有一级页与下钻页同级堆叠，用 `hidden` 切换 |
-| **fold-btn** | 顶栏最左的折叠按钮，打开侧栏；主视图、聊天页与设置页顶栏共用同一行为 |
+| **fold-btn** | 顶栏最左的折叠按钮，打开侧栏；五个标签页、聊天页与设置页顶栏共用同一行为 |
+| **topbar-title** | 五个标签页与灵感记忆页顶栏的标题 |
 | **chat-tab?** | 对话标签页：会话列表 |
 | **chat-list-topbar** | 会话列表顶栏：折叠按钮、扫一扫、标题、搜索、新建对话 |
 | **scan-btn** | 扫一扫入口 |
@@ -37,22 +38,28 @@
 | **conversation-list** | 会话列表容器 |
 | **pinned-section?** | 置顶会话分组 |
 | **recent-section** | 最近会话分组，按更新时间倒序 |
-| **conversation-item*** | 单条会话：标题、时间；点击进入聊天页，长按/右键弹出会话操作表 |
-| **session-action-sheet?** | 浮层会话操作表：重命名/复制/归档（未开放）、删除；由列表项长按或右键触发，定位在触点附近 |
+| **conversation-wrap*** | 单条会话的外层：底层删除动作层与滑动内层，左滑露出删除图标 |
+| **conversation-delete-reveal*** | 会话条目右侧的删除动作层 |
+| **conversation-reveal-btn*** | 左滑露出的 SVG 删除图标，弹二次确认后调 `session.delete` |
+| **conversation-item-inner*** | 会话条目的滑动内层：标题、时间；点击进入聊天页，长按/右键弹出会话操作表 |
+| **session-action-sheet?** | 浮层会话操作表：重命名、复制/归档（未开放）、删除；由列表项长按或右键触发，定位在触点附近 |
 | **conversation-avatar** | 会话头像，主会话显示本应用形象 |
 | **conversation-title** | 会话标题；主会话显示应用名 |
 | **conversation-time** | 会话更新时间 |
 | **conversation-more-btn** | 会话操作菜单：置顶、重命名、删除 |
-| **agents-tab?** | 智能体标签页：智能体广场结构占位 |
+| **agents-tab?** | 智能体标签页：展示 workspace-agent 与 note-agent 两张卡片，搜索与分类为结构占位 |
 | **agents-search** | 智能体搜索框 |
 | **create-agent-btn** | 进入智能体创建页 |
 | **agent-category-tabs** | 智能体分类标签：工作、学习、生活、情感 |
 | **agent-category*** | 单个分类标签 |
 | **agent-grid** | 智能体卡片列表 |
-| **agent-card*** | 智能体卡片：图标、名称、简介、对话数、开始对话 |
-| **create-tab?** | 创作标签页：创作入口宫格结构占位 |
+| **agent-card*** | 智能体卡片：图标、名称、简介与能力标签；当前展示 workspace-agent 与 note-agent |
+| **agent-card-name** | 智能体名称 |
+| **agent-card-desc** | 智能体简介 |
+| **agent-card-tag** | 智能体能力标签：文件管理、灵感记忆 |
+| **create-tab?** | 创作标签页：创作入口宫格，note 接入灵感记忆，其余入口结构占位 |
 | **create-grid** | 创作入口宫格 |
-| **create-entry*** | 单个创作入口：mermaid、svg、markdown、html |
+| **create-entry*** | 单个创作入口：mermaid、svg、markdown、html、skill、knowledge、music、3d-model 为结构占位；note 进入灵感记忆会话 |
 | **cloud-tab?** | 云盘标签页：五个子页——应用内存储、专用目录、设备目录、SSH、ADB |
 | **cloud-subtabs** | 云盘子页切换栏 |
 | **cloud-subtab*** | 单个子页标签；选中项高亮 |
@@ -104,15 +111,33 @@
 | **edit-profile-btn** | 编辑个人资料 |
 | **settings-btn** | 设置入口：侧栏底边栏最右按钮与个人中心入口；打开设置页并收起侧栏 |
 | **profile-menu** | 个人中心功能列表 |
-| **profile-menu-item*** | 单条功能：我的智能体、我的收藏、创作历史、对话历史、使用额度 |
+| **profile-menu-item*** | 单条功能：我的智能体、我的收藏、创作历史、对话历史、使用额度、灵感记忆 |
+| **notes-page?** | 灵感记忆页：逐条展示笔记，全屏无底部导航 |
+| **notes-topbar** | 灵感记忆页顶栏：返回按钮与标题 |
+| **notes-new-btn** | 灵感记忆页顶栏的「新建笔记」入口 |
+| **notes-list** | 笔记列表容器，按修改时间倒序 |
+| **notes-item*** | 单条笔记：滑动内层与右侧删除动作层，内层含标题、完整描述、记录与修改时间、编辑图标 |
+| **notes-item-inner*** | 笔记条目的滑动内层，承载文字与编辑图标，左滑时随之平移 |
+| **notes-delete-reveal*** | 条目右侧的删除动作层，左滑时露出 |
+| **notes-edit*** | 单条笔记的 SVG 编辑图标，常显，打开 `note-editor-page` |
+| **notes-content** | 笔记描述，纯文本并保留换行 |
+| **notes-date** | 笔记的记录与修改时间 |
+| **notes-delete*** | 删除动作层里的 SVG 图标，左滑露出后弹二次确认并调 `note.delete` |
+| **notes-empty?** | 无笔记时的空态提示 |
+| **note-editor-page?** | 笔记编辑页：新建或编辑标题与内容，全屏无底部导航 |
+| **note-editor-back-btn** | 笔记编辑页返回入口，回到灵感记忆页 |
+| **note-title-input** | 笔记标题输入框；placeholder 建议 1–3 个小写英文单词以 `-` 连接，不强制校验 |
+| **note-description-input** | 笔记内容文本框 |
+| **note-save-btn** | 保存笔记，按是否已有 id 调 `note.create` 或 `note.update` |
 | **chat-page?** | 聊天页：会话详情，全屏无底部导航 |
 | **chat-topbar** | 聊天页顶栏：折叠按钮、新建、标题与副标题、通话、朗读开关、更多 |
 | **chat-title** | 当前会话标题，点击下拉会话菜单 |
 | **session-menu?** | 会话标题下拉菜单：重命名、复制、归档、删除 |
-| **session-menu-item*** | 单个会话操作项；重命名/复制/归档未开放，删除项以警示色显示并触发 `confirm-modal` |
+| **session-menu-item*** | 单个会话操作项；重命名触发 `rename-modal`，复制/归档未开放，删除项以警示色显示并触发 `confirm-modal` |
 | **speak-toggle** | 全局语音播报开关，开启后逐条朗读助手回复 |
 | **more-btn** | 顶栏三个点按钮：聊天页展开会话操作菜单；设置项子页展开风险操作菜单 |
-| **confirm-modal?** | 删除会话的二次确认弹层：会话名提示与不可恢复警示，取消/删除按钮 |
+| **confirm-modal?** | 删除会话或笔记的二次确认弹层：标题取 `confirm-title`，正文含目标名称与不可恢复警示，取消/删除按钮 |
+| **rename-modal?** | 重命名会话的弹层：标题输入框与取消/保存按钮 |
 | **mode-bar?** | 功能开关栏：深度思考与智能搜索两个图标开关 |
 | **mode-switches** | 模式栏的功能开关容器 |
 | **deep-think-toggle** | 深度思考开关，默认启用并高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链 |
@@ -125,10 +150,10 @@
 | **suggestion-chip*** | 推荐问题，点击后填入输入框并发送 |
 | **message*** | 单条消息；用户右对齐蓝底气泡，助手左对齐灰底气泡 |
 | **message-bubble** | 消息正文气泡，保留换行并对内容做 HTML 转义 |
-| **reasoning-block?** | 助手消息的思考过程折叠区，来自 `reasoning` 事件，默认折叠 |
+| **reasoning-block?** | 助手消息的思考过程折叠区，来自 `reasoning` 事件，默认折叠；当前最后一条消息生成中时折叠摘要显示转圈与「思考中…」 |
 | **system-block?** | 会话系统提示词折叠区，来自 system 消息与 `system` 事件，默认折叠、用户可展开查看 |
 | **tool-result-block*** | 工具调用结果折叠区，来自 tool 消息，按 `tool_call_id` 归到对应调用，默认展开 |
-| **assistant-actions?** | 仅最后一条助手消息下方渲染的 SVG 图标操作行；中间步骤不显示 |
+| **assistant-actions?** | 轮次完成后才在最后一条助手消息下方渲染的 SVG 图标操作行；生成中与中间步骤不显示 |
 | **copy-btn** | 操作行最左：复制回复内容 |
 | **speak-btn** | 语音播放单条回复 |
 | **like-btn** | 点赞反馈 |
@@ -191,10 +216,11 @@
 | **nav-item*** | 单个标签：图标与文字 |
 | **nav-icon** | 标签图标 |
 | **nav-label** | 标签文字 |
-| **account-avatar** | 侧栏底边栏左侧的账号头像 |
-| **account-name** | 侧栏底边栏左侧的账号昵称 |
+| **account-avatar** | 侧栏底边栏左侧的账号头像，点击进入「我的」标签页 |
+| **account-name** | 侧栏底边栏左侧的账号昵称，点击进入「我的」标签页 |
 | **sidebar-actions** | 侧边栏快捷操作：主页独占一行（使用频率最高），新建对话/临时对话/搜索三个挤在下一行平分 |
 | **home-btn** | 回到对话标签页（会话列表主页）；独占一行，在任何下钻页均可从侧栏进入 |
+| **sidebar-note-btn** | 侧栏快捷入口，直接新建灵感记忆会话；独占一行，在任何下钻页均可从侧栏进入 |
 | **temp-chat-btn** | 临时对话，关闭后不留历史 |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
@@ -237,14 +263,18 @@ app-shell
 ├─ sidebar
 │  ├─ sidebar-actions
 │  │  ├─ home-btn
+│  │  ├─ sidebar-note-btn
 │  │  ├─ new-chat-btn
 │  │  ├─ temp-chat-btn
 │  │  └─ search-btn
 │  ├─ sidebar-sections
-│  │  └─ conversation-item*
-│  │     ├─ conversation-title
-│  │     ├─ conversation-time
-│  │     └─ conversation-more-btn
+│  │  └─ conversation-wrap*
+│  │     ├─ conversation-delete-reveal
+│  │     │  └─ conversation-reveal-btn
+│  │     └─ conversation-item-inner
+│  │        ├─ conversation-title
+│  │        ├─ conversation-time
+│  │        └─ conversation-more-btn
 │  └─ sidebar-footer
 │     ├─ account-avatar
 │     ├─ account-name
@@ -265,28 +295,47 @@ app-shell
 │  │  │  │  └─ new-chat-btn
 │  │  │  └─ conversation-list
 │  │  │     ├─ pinned-section?
-│  │  │     │  └─ conversation-item*
-│  │  │     │     ├─ conversation-avatar
-│  │  │     │     ├─ conversation-title
-│  │  │     │     ├─ conversation-time
-│  │  │     │     └─ conversation-more-btn
+│  │  │     │  └─ conversation-wrap*
+│  │  │     │     ├─ conversation-delete-reveal
+│  │  │     │     │  └─ conversation-reveal-btn
+│  │  │     │     └─ conversation-item-inner
+│  │  │     │        ├─ conversation-avatar
+│  │  │     │        ├─ conversation-title
+│  │  │     │        ├─ conversation-time
+│  │  │     │        └─ conversation-more-btn
 │  │  │     └─ recent-section
-│  │  │        └─ conversation-item*
-│  │  │           ├─ conversation-avatar
-│  │  │           ├─ conversation-title
-│  │  │           ├─ conversation-time
-│  │  │           └─ conversation-more-btn
+│  │  │        └─ conversation-wrap*
+│  │  │           ├─ conversation-delete-reveal
+│  │  │           │  └─ conversation-reveal-btn
+│  │  │           └─ conversation-item-inner
+│  │  │              ├─ conversation-avatar
+│  │  │              ├─ conversation-title
+│  │  │              ├─ conversation-time
+│  │  │              └─ conversation-more-btn
 │  │  ├─ agents-tab?
+│  │  │  ├─ page-topbar
+│  │  │  │  ├─ fold-btn
+│  │  │  │  └─ topbar-title
 │  │  │  ├─ agents-search
 │  │  │  ├─ create-agent-btn
 │  │  │  ├─ agent-category-tabs
 │  │  │  │  └─ agent-category*
 │  │  │  └─ agent-grid
 │  │  │     └─ agent-card*
+│  │  │        ├─ agent-card-icon
+│  │  │        ├─ agent-card-name
+│  │  │        ├─ agent-card-desc
+│  │  │        └─ agent-card-tag
 │  │  ├─ create-tab?
+│  │  │  ├─ page-topbar
+│  │  │  │  ├─ fold-btn
+│  │  │  │  └─ topbar-title
 │  │  │  └─ create-grid
 │  │  │     └─ create-entry*
 │  │  ├─ cloud-tab?
+│  │  │  ├─ page-topbar
+│  │  │  │  ├─ fold-btn
+│  │  │  │  └─ topbar-title
 │  │  │  ├─ cloud-subtabs
 │  │  │  │  └─ cloud-subtab*
 │  │  │  ├─ cloud-dedicated
@@ -329,6 +378,9 @@ app-shell
 │  │  │  ├─ cloud-ssh
 │  │  │  └─ cloud-adb
 │  │  ├─ profile-tab?
+│  │  │  ├─ page-topbar
+│  │  │  │  ├─ fold-btn
+│  │  │  │  └─ topbar-title
 │  │  │  ├─ profile-header
 │  │  │  │  ├─ profile-avatar
 │  │  │  │  ├─ profile-name
@@ -337,6 +389,27 @@ app-shell
 │  │  │  │  └─ settings-btn
 │  │  │  └─ profile-menu
 │  │  │     └─ profile-menu-item*
+│  │  ├─ notes-page?
+│  │  │  ├─ notes-topbar
+│  │  │  │  ├─ notes-back-btn
+│  │  │  │  └─ notes-new-btn
+│  │  │  ├─ notes-empty?
+│  │  │  └─ notes-list
+│  │  │     └─ notes-item*
+│  │  │        ├─ notes-delete-reveal
+│  │  │        │  └─ notes-delete
+│  │  │        └─ notes-item-inner
+│  │  │           ├─ notes-title
+│  │  │           │  └─ notes-edit
+│  │  │           ├─ notes-content
+│  │  │           └─ notes-date
+│  │  ├─ note-editor-page?
+│  │  │  ├─ note-editor-topbar
+│  │  │  │  └─ note-editor-back-btn
+│  │  │  └─ note-editor-body
+│  │  │     ├─ note-title-input
+│  │  │     ├─ note-description-input
+│  │  │     └─ note-save-btn
 │  │  ├─ chat-page?
 │  │  │  ├─ chat-topbar
 │  │  │  │  ├─ fold-btn
@@ -458,10 +531,14 @@ app-shell
 │  ├─ permission-text
 │  ├─ perm-deny-btn
 │  └─ perm-allow-btn
-└─ confirm-modal?
-   ├─ confirm-text
-   ├─ confirm-cancel-btn
-   └─ confirm-ok-btn
+├─ confirm-modal?
+│  ├─ confirm-text
+│  ├─ confirm-cancel-btn
+│  └─ confirm-ok-btn
+└─ rename-modal?
+   ├─ rename-input
+   ├─ rename-cancel-btn
+   └─ rename-ok-btn
 ```
 
 ## 4. 事件回调
@@ -471,23 +548,41 @@ app-shell
 **导航**
 
 - **nav-item**：切换一级标签，移除目标页的 `hidden` 并给其余页加上，显示 `bottom-nav`；对话标签切换时刷新会话列表。
-- **fold-btn**：顶栏最左的折叠按钮，打开 `sidebar`，`main-stage` 连同顶栏被推到右侧。主视图、聊天页与设置页顶栏共用此行为。
+- **fold-btn**：顶栏最左的折叠按钮，打开 `sidebar`，`main-stage` 连同顶栏被推到右侧。五个标签页、聊天页与设置页顶栏共用此行为。
 - **sidebar-scrim** 与 **edge-toggle-btn**：侧栏打开时蒙版覆盖主舞台，点击蒙版或露出边上的折叠按钮均收起 `sidebar`，主舞台复位。
 - **back-btn**：从设置项子页、通话页或智能体创建页返回来源页；从设置项子页返回时该页顶栏左角恢复为 `fold-btn`。
 - **home-btn**：切换回对话标签页并显示会话列表；从任意下钻页均可通过侧栏进入。
-- **new-chat-btn**：三处入口行为一致——重置会话 ID、清空消息数组、收起侧栏、显示聊天页空态并聚焦输入框。
+- **sidebar-note-btn**：从侧栏直接新建灵感记忆会话，聊天页标题显示「灵感记忆」；从任意下钻页均可使用。
+- **account-avatar** 与 **account-name**：点击进入「我的」标签页并收起侧栏。
+- **页面恢复**：`ui.state` 记录当前标签、下钻页、设置项、会话 ID 与输入草稿。重开应用先恢复草稿，再回到上次的标签与下钻页；聊天页按会话 ID 重新拉取历史；会话已删除或状态损坏时回退到对话标签。输入框内容实时写入草稿，发送或新建会话后清空。
+- **new-chat-btn**：三处入口都重置会话 ID、清空消息数组、收起侧栏、显示聊天页空态并聚焦输入框；聊天页顶栏的入口额外继承当前会话的 `agentKind`、`workspacePath`、`model`、`deepThink`、`search`，灵感记忆会话仍为灵感记忆会话，绑定目录的新会话首条消息仍绑定同一目录；侧栏与会话列表的入口开干净的对话会话。
 - **settings-btn**：侧栏底边栏最右按钮与个人中心入口共用——打开 `settings-page` 并收起 `sidebar`。
-- **chat-title**：点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作：重命名/复制/归档未开放，删除项以警示色标识并弹出 `confirm-modal`，确认后调 `session.delete`（含会话名与不可恢复警示），删除当前会话则新建空会话并刷新列表；未保存的新会话提示「尚未保存」。点击菜单外区域收起菜单。
+- **chat-title**：点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作：重命名弹出 `rename-modal`，复制/归档未开放，删除项以警示色标识并弹出 `confirm-modal`，确认后调 `session.delete`（含会话名与不可恢复警示），删除当前会话则新建空会话并刷新列表；未保存的新会话提示「尚未保存」。点击菜单外区域收起菜单。
 - **settings-row**（开发路线图）：渲染路线图内容，内含通话入口按钮，点击打开 `call-page`；会话页顶栏不再提供通话按钮。
 
 **会话列表与侧边栏**
 
 - **conversation-list** 与 **sidebar-sections**：初始化时以 `session.list` 拉取会话，按 `pinned` 与 `updatedAt` 分成置顶与最近两组；无会话时显示空态。
 - **conversation-item**：读取 `data-id`，以 `message.list` 拉取历史消息，保留 user/assistant/system/tool 四类角色；system 渲染为 `system-block`，assistant 的 `tool_calls` 渲染为 `tool-call-block`，tool 消息按 `tool_call_id` 把结果归到对应调用并渲染为 `tool-result-block`，然后渲染到聊天页，隐藏对话标签页、显示 `chat-page`、关闭侧边栏。长按 500ms 或右键在触点附近弹出 `session-action-sheet`，绑定该项的 `sessionId` 与标题，操作项与顶栏会话菜单共用处理；长按后短时间内抑制随后的 click 避免误打开会话。
+- **conversation-wrap** 左滑：手指横向左移时 `conversation-item-inner` 跟随平移，位移限制在 -64px 到 0；越过 -32px 阈值后吸附露出删除动作层，否则回弹；展开状态下短按只收起、不打开会话；点击其它区域收起所有展开项。横向滑动会取消 500ms 长按计时，竖向滚动由浏览器正常处理，长按操作表仍可用。
+- **conversation-reveal-btn**：左滑露出的 SVG 删除图标，以 `confirm-modal` 二次确认后调 `session.delete` 并刷新列表。
+- **rename-modal**：顶栏菜单或长按操作表的「重命名」入口触发，输入框预填当前标题；保存时调 `session.rename`，刷新两个会话列表，若改的是当前会话则同步聊天页标题；标题为空不保存。重命名不改变 `updatedAt`，列表排序保持不变。
 - **conversation-more-btn**：展开 `more-menu`，提供置顶、重命名、删除；删除后刷新会话列表。
 - **temp-chat-btn**：以无痕标记新建会话，退出时不写入历史。
 - **search-btn**：按输入关键词过滤 `session.list` 返回的会话标题。
-- **scan-btn**、**footer-scan-btn**、**notification-btn**、**profile-menu-item**、**agent-card**、**create-entry**：结构占位入口，点击显示「功能未开放」提示，不发起后端调用。
+- **scan-btn**、**footer-scan-btn**、**notification-btn**、**agent-card** 及未绑定专用行为的 **profile-menu-item** 与 **create-entry**：结构占位入口，点击显示「功能未开放」提示，不发起后端调用。
+
+**灵感记忆**
+
+- **note-create-entry**：创作页的 note 入口，新建 `agent_kind` 为 `note` 的会话，聊天页标题显示「灵感记忆」；该会话持有 `note.list` / `note.read` / `note.create` / `note.update` / `note.delete` 五个工具，由 agent 按用户意图记录或整理笔记。
+- **notes-menu-item**：「我的」页的灵感记忆入口，打开 `notes-page` 并以 `note.list` 拉取笔记，按 `updatedAt` 倒序逐条渲染，标题、完整描述、记录与修改时间默认展开显示，空结果显示 `notes-empty`。
+- **notes-new-btn**：打开空白 `note-editor-page` 新建笔记。
+- **notes-edit**：常显的 SVG 编辑图标，打开 `note-editor-page`，以 `note.get` 回显该条标题与内容。
+- **notes-item** 左滑：手指横向左移时 `notes-item-inner` 跟随平移，位移限制在 -64px 到 0；越过 -32px 阈值后吸附展开删除动作层，否则回弹；点击其它区域收起所有展开的条目，同一时刻只有一个条目展开。竖向滑动由浏览器正常滚动列表。
+- **notes-delete**：左滑露出的 SVG 删除图标，以 `confirm-modal` 二次确认（标题「删除灵感记忆」，正文含笔记标题与不可恢复警示）；确认后调 `note.delete` 并刷新列表，取消不变更。
+- **note-save-btn**：内容为空时提示；否则按编辑页是否已有 id 调 `note.create` 或 `note.update`，保存后返回灵感记忆页并刷新列表。标题输入框以 placeholder 建议 1–3 个小写英文单词用 `-` 连接，不强制校验；note-agent 的提示词遵守同一规则。
+- **note-editor-back-btn** 与 **notes-back-btn**：笔记编辑页返回灵感记忆页，灵感记忆页返回来源标签页；历史中的灵感记忆会话重开时按 `session.list` 返回的 `agentKind` 恢复为 note 会话。
+- 笔记正文以 `textContent` 渲染为纯文本，不解析 HTML。
 
 **对话**
 
@@ -499,9 +594,9 @@ app-shell
 - **workstation-btn**：展开 `workstation-menu`，在移动端与云端之间切换，当前项高亮；点击菜单外区域收起。
 - **project-btn**：上拉 `project-sheet` 显示项目列表；`create-project-btn` 为创建新项目入口（当前为提示占位），`project-sheet-close` 或遮罩点击收起。
 - **input-textarea**：Enter 换行，不触发发送；发送仅通过 `send-btn`。
-- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`、新会话绑定目录时带 `workspacePath`。收到 `system` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_start` 把对应工具标为 on；收到 `tool_end` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
+- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`、新会话绑定目录时带 `workspacePath`、灵感记忆会话新建时带 `agent="note"`。收到 `system` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_start` 把对应工具标为 on；收到 `tool_end` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
 - **stop-btn**：生成中可见，点击中止当前流并保留已收到的内容。
-- **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 与 **speak-toggle** 语音朗读、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。
+- **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 与 **speak-toggle** 语音朗读、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。操作行仅在轮次完成后渲染，生成中该位置为空。
 - **mermaid 块工具栏**：每个图表块带三个图标按钮——切换源码/图像、复制源码、放大查看；SVG 块额外带「重播动画」按钮以重置 SMIL 时间线。放大后打开 `mermaid-viewer`，其顶栏提供返回、复制源码、源码/图表切换、旋转。消息发送完成（忙碌结束）后重新渲染一次，确保图表块在流式结束后正确生成。`mermaid-rotate-btn` 每点一次把内容 +90°（0/90/180/270 循环），用于长宽比很大的图在窄屏上查看；打开查看页时旋转角重置为 0。
 - **mermaid 查看页缩放**：双指捏合只缩放 `mermaid-viewer-content` 中的图表（scale 范围 0.5–5），放大后单指拖动平移；WebView 页面级缩放被禁用（viewport `user-scalable=no` 与 `supportZoom=false`），其它界面元素不随之缩放。打开查看页时缩放与位移重置。
 - **attachment-tag**：移除对应附件并更新 `messages` 参数。
@@ -518,7 +613,7 @@ app-shell
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
 - **device-unlock**：未授予「所有文件访问权限」时进入设备目录页即常驻显示（非整页遮罩，目录列表仍可见）；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权，已授权则隐藏引导条。会话下拉未授权时不显示「新建会话」，只提示需先授权。
 - **dir-entry-chat**：下拉该设备目录归属的会话表（`session.list` 按 `workspacePath` 过滤）；点会话打开历史，`dir-session-new` 新建会话并在首次 `chat.send` 传 `workspacePath` 自动绑定 workspace。`chat-workspace` 回显目录名，绑定目录被移除时标记失效并提示重新绑定。
-- 工具审批弹层：默认全部工具不弹，仅 `fs.delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
+- 工具审批弹层：默认全部工具不弹，仅 `fs.delete` 与 `note.delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
 
 **设置与服务**
 
@@ -536,13 +631,13 @@ app-shell
 
 主题把 `windowOptOutEdgeToEdgeEnforcement` 设为 `true`，应用窗口不延伸到系统状态栏背后，WebView 从状态栏下方开始绘制。`statusbar-spacer` 仍保留 `env(safe-area-inset-top)` 上内边距作为兜底。`app-shell` 横向铺满视口，左栏为 `sidebar`，右栏为 `main-stage`；`main-stage` 纵向铺满，`page-stack` 占据 `statusbar-spacer` 与 `bottom-nav` 之间的全部高度。
 
-五个标签页占满 `page-stack`，内部各自滚动。下钻页 `chat-page`、`settings-page`、`settings-item-page`、`call-page`、`create-agent-page` 覆盖整个 `main-stage` 并隐藏 `bottom-nav`。`bottom-nav` 固定在视口底部，高度含 `env(safe-area-inset-bottom)`，五个标签等分宽度。
+五个标签页占满 `page-stack`，内部各自滚动。下钻页 `chat-page`、`notes-page`、`note-editor-page`、`settings-page`、`settings-item-page`、`call-page`、`create-agent-page` 覆盖整个 `main-stage` 并隐藏 `bottom-nav`。`bottom-nav` 固定在视口底部，高度含 `env(safe-area-inset-bottom)`，五个标签等分宽度。
 
-`chat-page` 纵向为固定顶栏、可滚动消息区、固定技能栏与输入区。`message-list` 内部滚动并在新消息后滚到底部；`skill-bar` 为工作站与项目两个入口，`workstation-menu` 从工作站按钮上方展开；`composer` 始终贴在 `chat-page` 底部，输入时随键盘上移。`welcome-state` 仅在无消息时显示，首条消息发送后移除。`settings-item-page` 顶栏左角为 `back-btn`、右角为 `more-btn`，内容区承载该项控件，`danger-menu` 从右角下拉。
+`chat-page` 纵向为固定顶栏、可滚动消息区、固定技能栏与输入区。`message-list` 内部滚动并在新消息后滚到底部；`skill-bar` 为工作站与项目两个入口，`workstation-menu` 从工作站按钮上方展开；`composer` 始终贴在 `chat-page` 底部，输入时随键盘上移。`welcome-state` 仅在无消息时显示，首条消息发送后移除。`notes-page` 纵向为固定顶栏与可滚动的笔记列表，列表项默认展开完整描述。`note-editor-page` 纵向为固定顶栏与可滚动的表单区，标题、内容输入与保存按钮依次排列。`settings-item-page` 顶栏左角为 `back-btn`、右角为 `more-btn`，内容区承载该项控件，`danger-menu` 从右角下拉。
 
 `sidebar` 默认宽度为零并隐藏，顶栏 `fold-btn` 打开后占据视口左侧，宽度取视口的 80% 与 320px 的较小值；`main-stage` 同步向右平移同样的距离，仅露出一条窄边，`edge-toggle-btn` 固定在该露出边上。`sidebar-scrim` 覆盖主舞台，层级高于页面内容且低于 `edge-toggle-btn`，使主视图元素不可点击；点击蒙版或露出边上的按钮均收起侧栏、主舞台复位。侧栏打开时主视图不被覆盖而是被推到一侧。`overlay` 覆盖 `main-stage`，层级高于主舞台；`mermaid-viewer` 覆盖整个视口、层级高于 `overlay`；`permission-modal` 覆盖整个视口且层级最高。
 
-用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn` 为 36px 紧凑样式。
+用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；当前最后一条助手消息生成中且该块折叠时，摘要显示旋转图标与「思考中…」，生成结束后恢复普通摘要。`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能，轮次完成后才渲染。笔记条目的内层用 `transform` 跟随左滑平移，右侧删除动作层以危险色铺底；旋转图标由 `@keyframes spin` 驱动。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn` 为 36px 紧凑样式。
 
 ## 6. 元素样式
 
@@ -554,16 +649,19 @@ app-shell
 
 自有静态资源为三个：`web/index.html` 声明布局树节点与样式/脚本引用，`web/styles.css` 实现样式，`web/app.js` 在单一闭包内持有状态、Transport、渲染与事件绑定。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并加入 `.gitignore`，不占仓库空间；HttpAdapter 提供只读的 `/vendor/<file>` 路由（限定单文件名、拒绝 `..` 与子路径），使 HTTP 宿主也能加载。`file://` 宿主与 HTTP 宿主均用相对路径引用，换机或首次构建前先执行下载脚本。
 
-`app.js` 的调用层次：`call()` 统一发起请求并把事件分给帧处理；`createBridgeTransport()` 与 `createHttpTransport()` 实现可替换的 `Transport`；`window.__agentEmit()` 按 `callId` 把 Kotlin 回调路由回 Promise；`showTab()` 切换一级标签与下钻页，`toggleSidebar()` 控制侧栏推拉与主舞台位移，`openSettingsPage()` 与 `openSettingsItem()` 处理设置页与设置项子页及其顶栏切换；`loadSessions()` 与 `openSession()` 处理会话列表与历史消息；`send()` 与 `stop()` 处理对话流；`showPermission()` 与 `answerPermission()` 处理工具确认；`openSettings()` 与 `openFiles()` 处理面板；初始化段选择 Transport、绑定事件、渲染空态并做 `session.list` 探测。共享状态只有当前标签、当前会话 ID、消息数组、忙碌标记与待确认 ID。
+`app.js` 的调用层次：`call()` 统一发起请求并把事件分给帧处理；`createBridgeTransport()` 与 `createHttpTransport()` 实现可替换的 `Transport`；`window.__agentEmit()` 按 `callId` 把 Kotlin 回调路由回 Promise；`showTab()` 切换一级标签与下钻页，`toggleSidebar()` 控制侧栏推拉与主舞台位移，`openSettingsPage()` 与 `openSettingsItem()` 处理设置页与设置项子页及其顶栏切换；`loadSessions()` 与 `openSession()` 处理会话列表与历史消息；`newNoteSession()` 创建灵感记忆会话，`openNotesPage()` / `loadNotes()` / `renderNotes()` 处理灵感记忆列表与删除，`openNoteEditor()` / `saveNote()` 处理笔记新建与编辑；`persistUI()` 与 `restoreUI()` 处理页面、会话与草稿的持久化恢复；`send()` 与 `stop()` 处理对话流；`showPermission()` 与 `answerPermission()` 处理工具确认；`openSettings()` 与 `openFiles()` 处理面板；初始化段选择 Transport、绑定事件、渲染空态并做 `session.list` 探测。共享状态只有当前标签、当前下钻页、当前会话 ID、会话类型、正在编辑的笔记 ID、消息数组、忙碌标记与待确认 ID。
 
 ## 8. 验收清单
 
 - 底部五个标签齐全，点击能互斥切换；下钻页隐藏底部导航，返回后恢复。
 - 顶栏完整可见，不与系统状态栏重叠；顶栏最左为折叠按钮，不显示「内容由 AI 生成」副标题。
-- 会话标题下拉菜单含重命名、复制、归档、删除，删除项为红色警示；设置页含开发路线图与通话入口。
+- 会话标题下拉菜单含重命名、复制、归档、删除，重命名可保存并同步标题与列表，删除项为红色警示；设置页含开发路线图与通话入口。
+- 顶栏菜单与长按菜单的重命名都能弹层、预填与保存，空标题不保存，重命名不改变列表排序。
+- 侧栏与主会话列表都能左滑露出删除图标并吸附，点别处收起；删除弹二次确认；竖向滚动与长按操作表不受影响。
 - 点击折叠按钮打开侧栏，主视图被推到右侧只露出一条边并覆盖蒙版，蒙版下的主视图元素不可点击；点击蒙版或露出边上的折叠按钮可收起侧栏并复位主视图。
-- 侧栏的「主页」按钮可从任意下钻页回到对话会话列表。
-- 侧栏底边栏最右的设置按钮打开设置页，侧栏同时收起。
+- 侧栏的「主页」按钮可从任意下钻页回到对话会话列表；「灵感记忆」按钮可从任意下钻页直接新建灵感记忆会话。
+- 侧栏底边栏最右的设置按钮打开设置页，侧栏同时收起；点击侧栏头像或昵称进入「我的」标签页。
+- 五个标签页顶栏的折叠按钮均可打开侧栏，蒙版与露出边上的按钮均可收起。
 - 点击设置项渲染该项子页，顶栏左角由折叠按钮变为返回按钮，右角三个点下拉出风险操作菜单；返回后顶栏左角恢复折叠按钮。
 - 连接状态从「连接中…」变为「就绪」。
 - 会话列表能列出会话，点击后进入聊天页并恢复历史消息。
@@ -572,16 +670,23 @@ app-shell
 - 输入框常态右侧只有语音与添加两个按钮；输入内容后两按钮隐藏、右下角输入框内出现覆盖其上的发送按钮；输入框高度随内容增长至上限；回车只换行不发送，发送仅通过发送按钮；点击语音按钮输入框变为「按住说话」并显示键盘按钮，点击键盘按钮回到文本输入。
 - 模式栏深度思考默认高亮启用、可点击切换，切换会话后重置回启用；智能搜索置灰禁用，点击提示未接入。
 - 深度思考默认启用产生 `reasoning` 事件（思考块）；关闭时不产生思维链。
-- 一个 turn 内多步工具调用时，各步消息连续排列、不渲染分隔线或步次标签；操作行只出现在最后一条助手消息。工具调用块默认折叠，并以颜色区分 wait（灰）/on（高亮）/over（常规）：模型一次返回全部调用时先全部置 wait，随后逐个 on→over，其余保持 wait。
+- 一个 turn 内多步工具调用时，各步消息连续排列、不渲染分隔线或步次标签；操作行在轮次完成后才出现在最后一条助手消息，生成中该位置为空。工具调用块默认折叠，并以颜色区分 wait（灰）/on（高亮）/over（常规）：模型一次返回全部调用时先全部置 wait，随后逐个 on→over，其余保持 wait。
 - 发送一条消息后出现用户与助手两条消息，助手消息随 `token` 增量增长并出现回复操作行。
 - 助手回复中的 Markdown 表格、mermaid 图与 svg 代码块正确渲染；图表块可切换源码/图像、复制源码、放大全屏查看并旋转 0/90/180/270；查看页双指只缩放图表、不缩放其它界面元素；第三方库缺失时降级为纯文本。
-- 生成中显示「停止生成」，点击后保留已生成内容。
+- 生成中显示「停止生成」，点击后保留已生成内容；折叠的深度思考摘要显示转圈与「思考中…」，结束后恢复「深度思考」，展开时不显示进行中提示。
+- 灵感记忆条目的编辑与删除均为 SVG 图标、位置上移不蹭内容；左滑时删除图标跟手滑出并吸附，点别处收起，竖向滚动不受影响。
 - 侧边栏能列出会话，点击后载入对应会话并自动收起。
 - 附件菜单能导入本地文件并在输入框显示文件名标签；文件面板能读取 workspace 文件内容。
 - 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `providers.json` 等配置）与文件并导入；「专用目录」经 SAF 绑定目录后可浏览文件并导入；「设备目录」预置 Download、可添加/切换/移除多个目录，经「所有文件访问权限」用 File API 浏览与导入，未授权时常驻显示授权引导条、不提供新建会话，绑定会话无法进入。
 - provider 配置面板能读回并保存 providers JSON。
 - 背景设置提供跟随系统、浅色模式、深色模式三选一，默认跟随系统；选择后即时生效并在重启后保留。
 - 设置面板能开启对外服务并回显地址与令牌，开启后另一终端经 HTTP/SSE 完成一次对话；无令牌请求被拒绝。
-- 工具调用弹层出现时，允许与拒绝都能让流程继续。
-- 智能体、创作、云盘三个占位标签点击入口只提示未开放，不发起后端调用。
+- 工具调用弹层出现时，允许与拒绝都能让流程继续；`note.delete` 也逐次弹审批。
+- 创作页 note 入口进入灵感记忆会话，agent 能新增与更新笔记，标题为 1–3 个小写英文单词以 `-` 连接；「我的 → 灵感记忆」按修改时间倒序逐条展开标题、描述与时间。
+- 灵感记忆页可新建笔记、点条目「编辑」回显后修改并保存、点「删除」二次确认后移除；手动标题只提示不拦截；无笔记时显示空态，描述含 HTML 标签时以纯文本显示。
+- 历史中的灵感记忆会话重开后仍持有笔记工具，可续写或整理笔记。
+- 重开应用回到上次的标签、下钻页与会话，草稿保留；发送或新建会话后草稿清空；状态损坏时回退到对话标签。
+- 聊天页「+」新开会话继承 agent、目录、模型与开关；侧栏与列表「+」开干净的对话会话。
+- 智能体页展示 workspace-agent 与 note-agent 两张卡片，含图标、名称、简介与能力标签；卡片点击只提示未开放，搜索、创建与分类控件保持占位行为。
+- 创作页入口包含 mermaid、svg、markdown、html、skill、knowledge、music、3d-model 与 note；除 note 外点击只提示未开放。云盘标签的入口仍为占位或已接入的本机存储能力。
 - 默认启动无前台通知、无监听端口；退出应用后无残留服务。

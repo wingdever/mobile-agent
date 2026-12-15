@@ -8,6 +8,9 @@
     composerMode: "normal",
     sessionId: null,
     sessionTitle: "Mobile Agent",
+    agentKind: "chat",
+    noteEditId: null,
+    renameTargetId: null,
     pendingWorkspacePath: "",
     activeWorkspacePath: "",
     messages: [],
@@ -236,7 +239,8 @@
     setStatus("错误: " + error.message, false);
   }
 
-  function confirmDelete(message, onConfirm) {
+  function confirmDelete(message, onConfirm, title) {
+    $("confirm-title").textContent = title || "删除会话";
     $("confirm-text").textContent = message || "确定删除这个会话吗？此操作不可恢复。";
     $("confirm-modal").classList.remove("hidden");
     $("confirm-ok-btn").onclick = function () {
@@ -257,6 +261,29 @@
       .catch(showError);
   }
 
+  function openRename(sessionId, title) {
+    state.renameTargetId = sessionId;
+    $("rename-input").value = title || "";
+    $("rename-modal").classList.remove("hidden");
+    $("rename-input").focus();
+    $("rename-input").select();
+  }
+
+  function submitRename() {
+    var title = $("rename-input").value.trim();
+    if (!title) { placeholder("名称不能为空"); return; }
+    var id = state.renameTargetId;
+    if (!id) { placeholder("新会话尚未保存"); return; }
+    call("session.rename", { sessionId: id, title: title }).then(function () {
+      $("rename-modal").classList.add("hidden");
+      if (state.sessionId === id) {
+        state.sessionTitle = title;
+        $("chat-title").textContent = title;
+      }
+      return loadSessions();
+    }).catch(showError);
+  }
+
   // 在指定位置弹出会话操作表（长按列表项用）。
   function openSessionActions(sessionId, title, x, y) {
     state.actionTargetId = sessionId;
@@ -275,7 +302,11 @@
     $("session-action-sheet").classList.add("hidden");
     var targetId = state.actionTargetId;
     var title = state.actionTargetTitle || "这个会话";
-    if (node.classList.contains("danger")) {
+    var action = node.dataset.action || (node.classList.contains("danger") ? "delete" : "");
+    if (action === "rename") {
+      if (!targetId) { placeholder("新会话尚未保存"); return; }
+      openRename(targetId, title);
+    } else if (action === "delete") {
       if (!targetId) { placeholder("新会话尚未保存"); return; }
       confirmDelete("确定删除会话「" + title + "」吗？此操作不可恢复。", function () {
         deleteSession(targetId);
@@ -290,6 +321,61 @@
   function hideAllPages() {
     var pages = document.querySelectorAll(".tab-page, .down-page");
     for (var i = 0; i < pages.length; i++) pages[i].classList.add("hidden");
+  }
+
+  var UI_STATE_KEY = "ui.state";
+
+  function persistUI() {
+    try {
+      var value = {
+        tab: state.tab || "chat",
+        page: state.page || null,
+        currentItem: state.currentItem || "",
+        sessionId: state.sessionId || null,
+        draft: $("input-textarea") ? $("input-textarea").value : ""
+      };
+      localStorage.setItem(UI_STATE_KEY, JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  function restoreUI() {
+    var saved = null;
+    try {
+      var raw = localStorage.getItem(UI_STATE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (e) { saved = null; }
+    if (!saved || typeof saved !== "object") saved = {};
+    var knownTabs = ["chat", "agents", "create", "cloud", "profile"];
+    var tab = knownTabs.indexOf(saved.tab) >= 0 ? saved.tab : "chat";
+    var page = typeof saved.page === "string" ? saved.page : null;
+    $("input-textarea").value = typeof saved.draft === "string" ? saved.draft : "";
+    showTab(tab);
+
+    function openSavedSession() {
+      if (!saved.sessionId) { showTab(tab); return; }
+      call("session.list").then(function (result) {
+        var items = (result && result.sessions) || [];
+        var found = null;
+        for (var i = 0; i < items.length; i++) {
+          if (Number(items[i].sessionId) === Number(saved.sessionId)) { found = items[i]; break; }
+        }
+        if (!found) { showTab(tab); return; }
+        openSession(
+          Number(found.sessionId), found.stepIds || [], found.title,
+          found.workspacePath, found.agentKind,
+        );
+      }).catch(function () { showTab(tab); });
+    }
+
+    if (page === "notes") openNotesPage();
+    else if (page === "settings") openPage("settings");
+    else if (page === "settings-item") {
+      if (saved.currentItem) openSettingsItem(saved.currentItem);
+      else openPage("settings");
+    } else if (page === "chat" && tab === "chat") openSavedSession();
+    else showTab(tab);
+    autoResizeInput();
+    persistUI();
   }
 
   function showTab(name) {
@@ -307,6 +393,7 @@
     closeOverlay();
     if (name === "chat") loadSessions();
     if (name === "cloud") loadCloudPath(state.cloudPath);
+    persistUI();
   }
 
   function openPage(name) {
@@ -316,6 +403,7 @@
     if (page) page.classList.remove("hidden");
     $("bottom-nav").classList.add("hidden");
     closeOverlay();
+    persistUI();
   }
 
   function closePage() {
@@ -663,8 +751,11 @@
         var details = document.createElement("details");
         details.className = "reasoning-block";
         details.open = !!m.thoughtExpanded;
+        var thinking = state.busy && idx === lastAssistant && !details.open;
         var summary = document.createElement("summary");
-        summary.innerHTML = '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span>深度思考</span>';
+        summary.innerHTML = thinking
+          ? '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg><span>思考中…</span>'
+          : '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span>深度思考</span>';
         // 点击时浏览器尚未切换 open（默认行为在 click 之后），读到的是旧值，
         // 故取反立即写入新状态；流式重绘据此重建，展开得以保持。
         summary.onclick = function () { m.thoughtExpanded = !details.open; };
@@ -693,7 +784,7 @@
           row.appendChild(block);
         });
       }
-      if (isAssistant && idx === lastAssistant) row.appendChild(actionRow(m));
+      if (isAssistant && idx === lastAssistant && !state.busy) row.appendChild(actionRow(m));
       box.appendChild(row);
     });
     box.scrollTop = box.scrollHeight;
@@ -735,16 +826,43 @@
 
   /* ---------- 会话 ---------- */
 
+  function closeRevealedConversations() {
+    var nodes = document.querySelectorAll(".conversation-wrap.revealed");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("revealed");
+      var inner = nodes[i].querySelector(".conversation-item-inner");
+      if (inner) inner.style.transform = "";
+    }
+  }
+
   function renderConversationList(containerId, items) {
     var list = $(containerId);
     list.textContent = "";
     items.forEach(function (s) {
+      var wrap = document.createElement("div");
+      wrap.className = "conversation-wrap";
+
+      var reveal = document.createElement("div");
+      reveal.className = "conversation-delete-reveal";
+      var remove = document.createElement("button");
+      remove.className = "conversation-reveal-btn";
+      remove.setAttribute("aria-label", "删除会话");
+      remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+      remove.onclick = function () {
+        confirmDelete(
+          "确定删除会话「" + (s.title || "未命名会话") + "」吗？此操作不可恢复。",
+          function () { deleteSession(Number(s.sessionId)); },
+        );
+      };
+      reveal.appendChild(remove);
+
       var button = document.createElement("button");
-      button.className = "conversation-item";
+      button.className = "conversation-item conversation-item-inner";
       button.dataset.id = String(s.sessionId);
       button.dataset.steps = JSON.stringify(s.stepIds || []);
       button.dataset.title = s.title || "未命名会话";
       button.dataset.workspace = s.workspacePath || "";
+      button.dataset.agent = s.agentKind || "chat";
       var name = document.createElement("span");
       name.className = "conversation-title";
       name.textContent = s.title || "未命名会话";
@@ -755,7 +873,12 @@
       button.appendChild(updated);
       button.onclick = function () {
         if (Date.now() < (state.suppressClickUntil || 0)) return;
-        openSession(Number(button.dataset.id), JSON.parse(button.dataset.steps || "[]"), button.dataset.title, button.dataset.workspace);
+        if (wrap.classList.contains("revealed")) {
+          closeRevealedConversations();
+          state.suppressClickUntil = Date.now() + 300;
+          return;
+        }
+        openSession(Number(button.dataset.id), JSON.parse(button.dataset.steps || "[]"), button.dataset.title, button.dataset.workspace, button.dataset.agent);
       };
       var pressTimer = null;
       var startX = 0, startY = 0;
@@ -769,12 +892,51 @@
         }, 500);
       }
       function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
-      button.addEventListener("touchstart", function (e) { beginPress(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
-      button.addEventListener("touchmove", function (e) {
-        if (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10) cancelPress();
+      var swipeX = 0, swipeY = 0, baseX = 0, swiping = false, decided = false;
+      wrap.addEventListener("touchstart", function (e) {
+        if (e.touches.length !== 1) return;
+        swipeX = e.touches[0].clientX;
+        swipeY = e.touches[0].clientY;
+        baseX = wrap.classList.contains("revealed") ? -64 : 0;
+        swiping = true;
+        decided = false;
+        beginPress(swipeX, swipeY);
       }, { passive: true });
-      button.addEventListener("touchend", cancelPress);
-      button.addEventListener("touchcancel", cancelPress);
+      wrap.addEventListener("touchmove", function (e) {
+        if (e.touches.length !== 1) return;
+        var dx = e.touches[0].clientX - swipeX;
+        var dy = e.touches[0].clientY - swipeY;
+        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) cancelPress();
+        if (!swiping) return;
+        if (!decided) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) { swiping = false; return; }
+          decided = true;
+          closeRevealedConversations();
+        }
+        if (e.cancelable) e.preventDefault();
+        var x = Math.max(-64, Math.min(0, baseX + dx));
+        button.style.transition = "none";
+        button.style.transform = "translateX(" + x + "px)";
+      }, { passive: false });
+      function finishSwipe() {
+        cancelPress();
+        if (!swiping) return;
+        swiping = false;
+        button.style.transition = "";
+        var match = /translateX\((-?\d+)px\)/.exec(button.style.transform);
+        var x = match ? Number(match[1]) : (wrap.classList.contains("revealed") ? -64 : 0);
+        if (x <= -32) {
+          wrap.classList.add("revealed");
+          button.style.transform = "translateX(-64px)";
+          state.suppressClickUntil = Date.now() + 300;
+        } else {
+          wrap.classList.remove("revealed");
+          button.style.transform = "";
+        }
+      }
+      wrap.addEventListener("touchend", finishSwipe);
+      wrap.addEventListener("touchcancel", finishSwipe);
       button.addEventListener("mousedown", function (e) { beginPress(e.clientX, e.clientY); });
       button.addEventListener("mousemove", function (e) {
         if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) cancelPress();
@@ -786,7 +948,9 @@
         state.suppressClickUntil = Date.now() + 600;
         openSessionActions(Number(button.dataset.id), button.dataset.title, e.clientX, e.clientY);
       });
-      list.appendChild(button);
+      wrap.appendChild(reveal);
+      wrap.appendChild(button);
+      list.appendChild(wrap);
     });
   }
 
@@ -798,12 +962,13 @@
     }).catch(showError);
   }
 
-  function openSession(id, stepIds, title, workspacePath) {
+  function openSession(id, stepIds, title, workspacePath, agentKind) {
     return requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
       state.sessionId = id;
       state.sessionTitle = title || "Mobile Agent";
+      state.agentKind = agentKind || "chat";
       state.pendingWorkspacePath = "";
       state.activeWorkspacePath = workspacePath || "";
       $("chat-title").textContent = state.sessionTitle;
@@ -855,14 +1020,171 @@
         flushRender();
         toggleSidebar(false);
         openPage("chat");
+        persistUI();
       });
     }).catch(showError);
   }
 
-  function newSession() {
+  function openNotesPage() {
+    openPage("notes");
+    loadNotes();
+  }
+
+  function loadNotes() {
+    return call("note.list", {}).then(function (result) {
+      renderNotes((result && result.notes) || []);
+    }).catch(function () { renderNotes([]); });
+  }
+
+  function closeRevealedNotes() {
+    var nodes = document.querySelectorAll(".notes-item.revealed");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("revealed");
+      var inner = nodes[i].querySelector(".notes-item-inner");
+      if (inner) inner.style.transform = "";
+    }
+  }
+
+  function renderNotes(items) {
+    var list = $("notes-list");
+    list.textContent = "";
+    $("notes-empty").classList.toggle("hidden", items.length > 0);
+    items.forEach(function (note) {
+      var title = note.title || "未命名记忆";
+      var item = document.createElement("div");
+      item.className = "notes-item";
+
+      var reveal = document.createElement("div");
+      reveal.className = "notes-delete-reveal";
+      var remove = document.createElement("button");
+      remove.className = "notes-reveal-btn";
+      remove.setAttribute("aria-label", "删除笔记");
+      remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+      remove.onclick = function () {
+        confirmDelete(
+          "确定删除「" + title + "」吗？此操作不可恢复。",
+          function () {
+            call("note.delete", { id: note.id }).then(loadNotes).catch(showError);
+          },
+          "删除灵感记忆",
+        );
+      };
+      reveal.appendChild(remove);
+
+      var inner = document.createElement("div");
+      inner.className = "notes-item-inner";
+      var heading = document.createElement("div");
+      heading.className = "notes-title";
+      heading.textContent = title;
+      var edit = document.createElement("button");
+      edit.className = "notes-edit";
+      edit.setAttribute("aria-label", "编辑笔记");
+      edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
+      edit.onclick = function (event) { event.stopPropagation(); openNoteEditor(note.id); };
+      heading.appendChild(edit);
+      var content = document.createElement("div");
+      content.className = "notes-content";
+      content.textContent = note.description || "";
+      var date = document.createElement("div");
+      date.className = "notes-date";
+      date.textContent = "记录于 " + formatTime(note.createdAt) + " · 修改于 " + formatTime(note.updatedAt);
+      inner.appendChild(heading);
+      inner.appendChild(content);
+      inner.appendChild(date);
+
+      var startX = 0, startY = 0, baseX = 0, dragging = false, decided = false;
+      item.addEventListener("touchstart", function (event) {
+        if (event.touches.length !== 1) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+        baseX = item.classList.contains("revealed") ? -64 : 0;
+        dragging = true;
+        decided = false;
+      }, { passive: true });
+      item.addEventListener("touchmove", function (event) {
+        if (!dragging || event.touches.length !== 1) return;
+        var dx = event.touches[0].clientX - startX;
+        var dy = event.touches[0].clientY - startY;
+        if (!decided) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; }
+          decided = true;
+          closeRevealedNotes();
+        }
+        if (event.cancelable) event.preventDefault();
+        var x = Math.max(-64, Math.min(0, baseX + dx));
+        inner.style.transition = "none";
+        inner.style.transform = "translateX(" + x + "px)";
+      }, { passive: false });
+      function finishSwipe() {
+        if (!dragging) return;
+        dragging = false;
+        inner.style.transition = "";
+        var match = /translateX\((-?\d+)px\)/.exec(inner.style.transform);
+        var x = match ? Number(match[1]) : (item.classList.contains("revealed") ? -64 : 0);
+        if (x <= -32) {
+          item.classList.add("revealed");
+          inner.style.transform = "translateX(-64px)";
+        } else {
+          item.classList.remove("revealed");
+          inner.style.transform = "";
+        }
+      }
+      item.addEventListener("touchend", finishSwipe);
+      item.addEventListener("touchcancel", finishSwipe);
+
+      item.appendChild(reveal);
+      item.appendChild(inner);
+      list.appendChild(item);
+    });
+  }
+
+  function openNoteEditor(id) {
+    state.noteEditId = id || null;
+    $("note-editor-title").textContent = id ? "编辑笔记" : "新建笔记";
+    $("note-title-input").value = "";
+    $("note-description-input").value = "";
+    if (id) {
+      call("note.get", { id: id }).then(function (result) {
+        var note = result && result.note;
+        if (!note) return;
+        $("note-title-input").value = note.title || "";
+        $("note-description-input").value = note.description || "";
+      }).catch(showError);
+    }
+    openPage("note-editor");
+  }
+
+  function saveNote() {
+    var title = $("note-title-input").value.trim();
+    var description = $("note-description-input").value.trim();
+    if (!description) { placeholder("内容不能为空"); return; }
+    var params = { title: title || "未命名记忆", description: description };
+    var request = "note.create";
+    if (state.noteEditId) {
+      request = "note.update";
+      params.id = state.noteEditId;
+    }
+    call(request, params).then(function () {
+      openNotesPage();
+    }).catch(showError);
+  }
+
+  function newSession(inherit) {
+    var snapshot = null;
+    if (inherit) {
+      snapshot = {
+        agentKind: state.agentKind,
+        model: state.model,
+        deepThink: state.deepThink,
+        search: state.search,
+        workspace: state.activeWorkspacePath || state.pendingWorkspacePath
+      };
+    }
     resetSessionToggles();
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
+    state.agentKind = "chat";
     state.pendingWorkspacePath = "";
     state.activeWorkspacePath = "";
     state.messages = [];
@@ -874,7 +1196,28 @@
     $("input-textarea").value = "";
     setComposerMode("normal");
     autoResizeInput();
+    if (snapshot) {
+      state.agentKind = snapshot.agentKind;
+      state.model = snapshot.model;
+      state.deepThink = snapshot.deepThink;
+      state.search = snapshot.search;
+      state.pendingWorkspacePath = snapshot.workspace;
+      state.activeWorkspacePath = "";
+      var deep = $("deep-think-toggle");
+      deep.classList.toggle("active", state.deepThink);
+      deep.setAttribute("aria-pressed", state.deepThink ? "true" : "false");
+      if (snapshot.workspace) showWorkspaceBadge(workspaceNameForPath(snapshot.workspace), false);
+      if (state.agentKind === "note") $("chat-title").textContent = "灵感记忆";
+    }
     $("input-textarea").focus();
+    persistUI();
+  }
+
+  function newNoteSession() {
+    newSession();
+    state.agentKind = "note";
+    $("chat-title").textContent = "灵感记忆";
+    persistUI();
   }
 
   function regenerate() {
@@ -906,6 +1249,7 @@
     var mode = hasText ? "content" : "normal";
     if (state.composerMode !== mode) setComposerMode(mode);
     autoResizeInput();
+    persistUI();
   }
 
   function enterVoiceMode() {
@@ -953,6 +1297,7 @@
     setComposerMode("normal");
     autoResizeInput();
     renderAttachmentTags();
+    persistUI();
 
     // 一个新 turn 以 user 消息开始：轮号 = 已有 user 消息数 + 1。
     var userCount = 0;
@@ -971,6 +1316,7 @@
       state.activeWorkspacePath = state.pendingWorkspacePath;
     }
     if (state.model) params.model = state.model;
+    if (state.agentKind !== "chat") params.agent = state.agentKind;
     if (!state.deepThink) params.effort = "none";
     if (state.search) params.search = true;
 
@@ -1132,6 +1478,7 @@
     $("settings-page").classList.remove("hidden");
     state.page = "settings";
     $("danger-menu").classList.add("hidden");
+    persistUI();
   }
 
   function loadProviders() {
@@ -1637,19 +1984,37 @@
     each(".nav-item", function (node) { showTab(node.dataset.tab); });
 
     $("home-btn").onclick = function () { showTab("chat"); };
-    each(".new-chat-btn", function () { newSession(); });
+    $("sidebar-note-btn").onclick = newNoteSession;
+    each(".new-chat-btn", function (node) { newSession(node.id === "chat-new-btn"); });
     $("temp-chat-btn").onclick = function () { newSession(); placeholder("临时对话"); };
     each(".search-btn", function () { placeholder("搜索未开放"); });
     $("scan-btn").onclick = function () { placeholder("扫一扫未开放"); };
     $("footer-scan-btn").onclick = function () { placeholder("扫一扫未开放"); };
     $("notification-btn").onclick = function () { placeholder("通知未开放"); };
-    each(".profile-menu-item", function () { placeholder("功能未开放"); });
+    $("account-avatar").onclick = function () { showTab("profile"); };
+    $("account-name").onclick = function () { showTab("profile"); };
+    each(".profile-menu-item", function (node) {
+      if (node.id === "notes-menu-item") return;
+      placeholder("功能未开放");
+    });
+    $("notes-menu-item").onclick = openNotesPage;
+    $("notes-back-btn").onclick = closePage;
+    $("notes-new-btn").onclick = function () { openNoteEditor(null); };
+    $("note-editor-back-btn").onclick = openNotesPage;
+    $("note-save-btn").onclick = saveNote;
     each(".agent-category", function (node) {
       each(".agent-category", function (n) { n.classList.remove("active"); });
       node.classList.add("active");
     });
     $("create-agent-btn").onclick = function () { openPage("create-agent"); };
-    each(".create-entry", function (node) { placeholder(node.textContent + " 未开放"); });
+    each(".agent-card", function (node) {
+      placeholder((node.dataset.agent || "智能体") + "（未开放）");
+    });
+    each(".create-entry", function (node) {
+      if (node.id === "note-create-entry") return;
+      placeholder(node.textContent + " 未开放");
+    });
+    $("note-create-entry").onclick = newNoteSession;
     each(".cloud-subtab", function (node) { switchCloudSub(node.dataset.sub); });
     $("cloud-up-btn").onclick = function () {
       var parts = state.cloudPath.split("/").filter(function (p) { return p; });
@@ -1684,6 +2049,8 @@
       handleSessionAction(node);
     });
     $("confirm-cancel-btn").onclick = function () { $("confirm-modal").classList.add("hidden"); };
+    $("rename-cancel-btn").onclick = function () { $("rename-modal").classList.add("hidden"); };
+    $("rename-ok-btn").onclick = submitRename;
     document.addEventListener("click", function (event) {
       if (!event.target.closest("#session-menu") && event.target !== $("chat-title")) {
         $("session-menu").classList.add("hidden");
@@ -1694,6 +2061,8 @@
       if (!event.target.closest("#workstation-menu") && event.target !== $("workstation-btn")) {
         $("workstation-menu").classList.add("hidden");
       }
+      if (!event.target.closest(".notes-item")) closeRevealedNotes();
+      if (!event.target.closest(".conversation-wrap")) closeRevealedConversations();
     });
     $("speak-toggle").onclick = function () { placeholder("语音播报已切换"); };
     $("chat-more-btn").onclick = function () { openPanel("more-menu"); };
@@ -1807,6 +2176,7 @@
       setStatus("运行时不可用", false);
       return;
     }
+    restoreUI();
     call("session.list")
       .then(function () { setStatus("就绪", true); })
       .catch(function () { setStatus("等待服务…", false); });
