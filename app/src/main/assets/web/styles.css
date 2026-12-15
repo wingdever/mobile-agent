@@ -143,23 +143,34 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .create-entry { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 20px 12px; cursor: pointer; }
 #cloud-subtabs { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .cloud-subtab { white-space: nowrap; }
-#local-auth-bar { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); }
-#local-status { flex: 1; color: var(--muted); font-size: 13px; }
-#local-pick-btn { display: inline-flex; align-items: center; gap: 6px; }
-#local-browser { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-#local-path-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
-#local-path-label { color: var(--muted); font-size: 13px; word-break: break-all; }
-#local-file-list { flex: 1; min-height: 0; overflow-y: auto; }
-.local-file-item {
+.dir-auth-bar { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.dir-status { flex: 1; color: var(--muted); font-size: 13px; min-width: 120px; }
+.dir-auth-bar button { display: inline-flex; align-items: center; gap: 6px; }
+.dir-browser, #dedicated-browser, #device-browser { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.dir-path-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.dir-path-bar span { color: var(--muted); font-size: 13px; word-break: break-all; flex: 1; }
+.dir-file-list { flex: 1; min-height: 0; overflow-y: auto; }
+.dir-file-item {
   display: flex; align-items: center; gap: 6px; width: 100%;
   border: 0; border-bottom: 1px solid var(--line); background: transparent;
   color: var(--text); padding: 10px 12px; cursor: pointer; min-height: 44px; text-align: left;
 }
-.local-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.local-import-btn { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--accent); padding: 4px 8px; cursor: pointer; min-height: 32px; }
-#local-content-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
-#local-content-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--line); }
-#local-content { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-all; font: 13px/1.5 ui-monospace, monospace; }
+.dir-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-import-btn { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--accent); padding: 4px 8px; cursor: pointer; min-height: 32px; }
+.dir-content-wrap, #dedicated-content-wrap, #device-content-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.dir-content-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--line); }
+.dir-content-wrap pre, #dedicated-content, #device-content { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-all; font: 13px/1.5 ui-monospace, monospace; }
+.dir-entry-list { flex: 1; min-height: 0; overflow-y: auto; }
+.dir-entry-item { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); padding: 10px 12px; text-align: left; min-height: 48px; }
+.dir-entry-item.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.dir-entry-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dir-entry-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-entry-path { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dir-entry-remove { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); padding: 4px 8px; cursor: pointer; min-height: 32px; }
+.dir-actions { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
+.dir-actions button { flex: 1; }
+#device-unlock { padding: 12px; border-bottom: 1px solid var(--line); }
+#device-unlock p { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .cloud-subtab {
   border: 1px solid var(--line); border-radius: 16px; background: var(--bg);
   color: var(--text); padding: 6px 14px; cursor: pointer; min-height: 36px;

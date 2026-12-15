@@ -52,7 +52,7 @@
 | **create-tab?** | 创作标签页：创作入口宫格结构占位 |
 | **create-grid** | 创作入口宫格 |
 | **create-entry*** | 单个创作入口：mermaid、svg、markdown、html |
-| **cloud-tab?** | 云盘标签页：四个子页——应用内存储、本机存储、SSH、ADB |
+| **cloud-tab?** | 云盘标签页：五个子页——应用内存储、专用目录、设备目录、SSH、ADB |
 | **cloud-subtabs** | 云盘子页切换栏 |
 | **cloud-subtab*** | 单个子页标签；选中项高亮 |
 | **cloud-storage** | 应用内存储子页：目录浏览、文件查看与导入 |
@@ -63,16 +63,32 @@
 | **cloud-content-wrap?** | 文件内容查看区 |
 | **cloud-content-close** | 关闭文件内容查看区 |
 | **cloud-import-btn** | 导入本地文件到 workspace |
-| **cloud-local** | 本机存储子页：SAF 目录授权后浏览本机文件 |
-| **local-auth-bar** | 授权状态栏：状态回显与「选择目录」按钮 |
-| **local-pick-btn** | 通过 SAF（`ACTION_OPEN_DOCUMENT_TREE`）选择并授权目录，权限持久化 |
-| **local-browser** | 已授权后显示的本机目录浏览区 |
-| **local-path-bar** | 本机路径栏：上级按钮与路径回显 |
-| **local-up-btn** | 返回本机上级目录 |
-| **local-file-list** | 本机当前目录的条目列表 |
-| **local-file-item*** | 本机目录或文件条目；目录点击进入，文件点击读取内容，附「导入」按钮 |
-| **local-content-wrap?** | 本机文件内容查看区 |
-| **local-content-close** | 关闭本机文件内容查看区 |
+| **cloud-dedicated** | 专用目录子页：SAF 绑定单一目录后浏览文件 |
+| **dedicated-status** | 专用目录绑定状态回显 |
+| **dedicated-pick-btn** | 通过 SAF（`ACTION_OPEN_DOCUMENT_TREE`）选择并绑定目录，URI 权限持久化 |
+| **dedicated-reset-btn** | 解除专用目录绑定并释放 URI 权限 |
+| **dedicated-browser** | 已绑定后显示的目录浏览区 |
+| **dedicated-path-bar** | 路径栏：上级按钮与路径回显 |
+| **dedicated-up-btn** | 返回上级目录 |
+| **dedicated-file-list** | 当前目录的条目列表 |
+| **dedicated-file-item*** | 目录或文件条目；目录点击进入，文件点击读取内容，附「导入」按钮 |
+| **dedicated-content-wrap?** | 文件内容查看区 |
+| **dedicated-content-close** | 关闭文件内容查看区 |
+| **cloud-device** | 设备目录子页：管理多个设备目录并浏览文件 |
+| **device-status** | 设备目录数量回显 |
+| **device-add-btn** | 打开内置目录浏览器添加设备目录 |
+| **device-unlock** | 未授予「所有文件访问权限」时，触及浏览/导入才显示的解锁引导 |
+| **device-unlock-btn** | 跳转系统「所有文件访问权限」设置页 |
+| **device-dir-list** | 设备目录条目列表 |
+| **device-entry-item*** | 单个设备目录条目：名称、绝对路径、「当前」标记、移除按钮；点击设为当前 |
+| **device-browser** | 当前设备目录浏览区 |
+| **device-path-bar** | 路径栏：上级按钮与路径回显 |
+| **device-up-btn** | 返回上级目录 |
+| **device-file-list** | 当前目录的条目列表 |
+| **device-file-item*** | 目录或文件条目；目录点击进入，文件点击读取内容，附「导入」按钮 |
+| **device-picker** | 内置目录浏览器：从外部存储根起用 File API 浏览子目录 |
+| **device-picker-select-btn** | 把当前浏览目录选为设备目录（调 `managed.add`） |
+| **device-picker-cancel-btn** | 关闭内置目录浏览器 |
 | **cloud-ssh** | SSH 子页，占位说明（待实现） |
 | **cloud-adb** | ADB 子页，占位说明（待实现） |
 | **profile-tab?** | 我的标签页：个人中心 |
@@ -262,16 +278,35 @@ app-shell
 │  │  ├─ cloud-tab?
 │  │  │  ├─ cloud-subtabs
 │  │  │  │  └─ cloud-subtab*
-│  │  │  ├─ cloud-local
-│  │  │  │  ├─ local-auth-bar
-│  │  │  │  │  └─ local-pick-btn
-│  │  │  │  └─ local-browser
-│  │  │  │     ├─ local-path-bar
-│  │  │  │     │  └─ local-up-btn
-│  │  │  │     ├─ local-file-list
-│  │  │  │     │  └─ local-file-item*
-│  │  │  │     └─ local-content-wrap?
-│  │  │  │        └─ local-content-close
+│  │  │  ├─ cloud-dedicated
+│  │  │  │  ├─ dedicated-pick-btn
+│  │  │  │  ├─ dedicated-reset-btn?
+│  │  │  │  └─ dedicated-browser?
+│  │  │  │     ├─ dedicated-path-bar
+│  │  │  │     │  └─ dedicated-up-btn
+│  │  │  │     ├─ dedicated-file-list
+│  │  │  │     │  └─ dedicated-file-item*
+│  │  │  │     └─ dedicated-content-wrap?
+│  │  │  │        └─ dedicated-content-close
+│  │  │  ├─ cloud-device
+│  │  │  │  ├─ device-status
+│  │  │  │  ├─ device-add-btn
+│  │  │  │  ├─ device-unlock?
+│  │  │  │  │  └─ device-unlock-btn
+│  │  │  │  ├─ device-dir-list
+│  │  │  │  │  └─ device-entry-item*
+│  │  │  │  ├─ device-browser?
+│  │  │  │  │  ├─ device-path-bar
+│  │  │  │  │  │  └─ device-up-btn
+│  │  │  │  │  ├─ device-file-list
+│  │  │  │  │  │  └─ device-file-item*
+│  │  │  │  │  └─ device-content-wrap?
+│  │  │  │  │     └─ device-content-close
+│  │  │  │  └─ device-picker?
+│  │  │  │     ├─ device-picker-path-bar
+│  │  │  │     │  └─ device-picker-up-btn
+│  │  │  │     ├─ device-picker-list
+│  │  │  │     └─ device-picker-select-btn / device-picker-cancel-btn
 │  │  │  ├─ cloud-storage
 │  │  │  │  ├─ cloud-path-bar
 │  │  │  │  │  └─ cloud-up-btn
@@ -459,7 +494,10 @@ app-shell
 - **file-read-btn**：以 `fs.read` 提交 `path`，把返回的 `content` 写入 `file-content`。
 - **file-import-input**：导入本地文件到 workspace 根目录。
 - **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers.json`、`permissions.json`、`workspace/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。`cloud-ssh` 与 `cloud-adb` 为占位说明。
-- **local-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，授权后权限持久化；`cloud-local` 用 `storage.access` 的 `status`／`list`／`read`／`import` 操作浏览本机目录、读取文件、导入到 workspace。`local-up-btn` 返回上级目录。
+- **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
+- **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
+- **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
+- **device-unlock**：未授予「所有文件访问权限」时不弹整页引导，用户触及浏览/导入才在原地显示；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权并进入已授权态。
 
 **设置与服务**
 
@@ -518,7 +556,7 @@ app-shell
 - 生成中显示「停止生成」，点击后保留已生成内容。
 - 侧边栏能列出会话，点击后载入对应会话并自动收起。
 - 附件菜单能导入本地文件并在输入框显示文件名标签；文件面板能读取 workspace 文件内容。
-- 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `providers.json` 等配置）与文件并导入；「本机存储」经 SAF 授权目录后可浏览本机文件并导入到 workspace。
+- 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `providers.json` 等配置）与文件并导入；「专用目录」经 SAF 绑定目录后可浏览文件并导入；「设备目录」预置 Download、可添加/切换/移除多个目录，经「所有文件访问权限」用 File API 浏览与导入，未授权时按需显示解锁引导。
 - provider 配置面板能读回并保存 providers JSON。
 - 背景设置提供跟随系统、浅色模式、深色模式三选一，默认跟随系统；选择后即时生效并在重启后保留。
 - 设置面板能开启对外服务并回显地址与令牌，开启后另一终端经 HTTP/SSE 完成一次对话；无令牌请求被拒绝。

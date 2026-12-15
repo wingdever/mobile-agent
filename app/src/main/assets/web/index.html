@@ -123,7 +123,8 @@
       <section id="cloud-tab" class="tab-page hidden">
         <div id="cloud-subtabs">
           <button class="cloud-subtab active" data-sub="storage">应用内存储</button>
-          <button class="cloud-subtab" data-sub="local">本机存储</button>
+          <button class="cloud-subtab" data-sub="dedicated">专用目录</button>
+          <button class="cloud-subtab" data-sub="device">设备目录</button>
           <button class="cloud-subtab" data-sub="ssh">SSH</button>
           <button class="cloud-subtab" data-sub="adb">ADB</button>
         </div>
@@ -144,23 +145,60 @@
             <button id="cloud-import-btn" class="primary"><svg class="icon"><use href="#i-plus"/></svg> 导入文件</button>
           </div>
         </div>
-        <div id="cloud-local" class="cloud-subpage hidden">
-          <div id="local-auth-bar">
-            <span id="local-status">未授权</span>
-            <button id="local-pick-btn" class="primary"><svg class="icon"><use href="#i-folder"/></svg> 选择目录</button>
+        <div id="cloud-dedicated" class="cloud-subpage hidden">
+          <div class="dir-auth-bar">
+            <span id="dedicated-status" class="dir-status">未绑定，请选择专用目录</span>
+            <button id="dedicated-pick-btn" class="primary"><svg class="icon"><use href="#i-folder"/></svg> 选择目录</button>
+            <button id="dedicated-reset-btn" class="hidden">解除绑定</button>
           </div>
-          <div id="local-browser" class="hidden">
-            <div id="local-path-bar">
-              <button id="local-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
-              <span id="local-path-label">/</span>
+          <div id="dedicated-browser" class="hidden">
+            <div class="dir-path-bar">
+              <button id="dedicated-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
+              <span id="dedicated-path-label">/</span>
             </div>
-            <div id="local-file-list"></div>
-            <div id="local-content-wrap" class="hidden">
-              <div id="local-content-head">
-                <span id="local-content-name"></span>
-                <button id="local-content-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+            <div id="dedicated-file-list" class="dir-file-list"></div>
+            <div id="dedicated-content-wrap" class="hidden">
+              <div class="dir-content-head">
+                <span id="dedicated-content-name"></span>
+                <button id="dedicated-content-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
               </div>
-              <pre id="local-content"></pre>
+              <pre id="dedicated-content"></pre>
+            </div>
+          </div>
+        </div>
+        <div id="cloud-device" class="cloud-subpage hidden">
+          <div class="dir-auth-bar">
+            <span id="device-status" class="dir-status"></span>
+            <button id="device-add-btn"><svg class="icon"><use href="#i-plus"/></svg> 添加目录</button>
+          </div>
+          <div id="device-unlock" class="hidden">
+            <p>访问设备目录需要「所有文件访问权限」。点击后在此页操作即可，无需离开应用。</p>
+            <button id="device-unlock-btn" class="primary">去开启</button>
+          </div>
+          <div id="device-dir-list" class="dir-entry-list"></div>
+          <div id="device-browser" class="hidden">
+            <div class="dir-path-bar">
+              <button id="device-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
+              <span id="device-path-label">/</span>
+            </div>
+            <div id="device-file-list" class="dir-file-list"></div>
+            <div id="device-content-wrap" class="hidden">
+              <div class="dir-content-head">
+                <span id="device-content-name"></span>
+                <button id="device-content-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+              </div>
+              <pre id="device-content"></pre>
+            </div>
+          </div>
+          <div id="device-picker" class="hidden">
+            <div class="dir-path-bar">
+              <button id="device-picker-up-btn" class="icon-btn" aria-label="上级"><svg class="icon"><use href="#i-back"/></svg></button>
+              <span id="device-picker-path-label">/</span>
+            </div>
+            <div id="device-picker-list" class="dir-file-list"></div>
+            <div class="dir-actions">
+              <button id="device-picker-select-btn" class="primary">选为设备目录</button>
+              <button id="device-picker-cancel-btn">取消</button>
             </div>
           </div>
         </div>

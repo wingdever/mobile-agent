@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -93,6 +95,27 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
                 put("result", buildJsonObject { put("ok", uri != null) })
             }))
         }
+    }
+
+    @JavascriptInterface
+    fun openManageStorageSettings(callbackId: String) {
+        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                data = Uri.parse("package:$appContext.packageName")
+            }
+        } else {
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$appContext.packageName")
+            }
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val opened = runCatching { appContext.startActivity(intent) }.isSuccess
+        emit(callbackId, RpcEvent("result", buildJsonObject {
+            put("result", buildJsonObject {
+                put("ok", opened)
+                put("authorized", host.deviceStorage.isAuthorized())
+            })
+        }))
     }
 
     @JavascriptInterface

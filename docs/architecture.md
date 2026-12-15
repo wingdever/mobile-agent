@@ -25,7 +25,8 @@
 
 - Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计。
 - App 私有目录作为 workspace，应用内自由读写。
-- 用户文件通过系统文档选择器按需导入 workspace；目录树授权持久化尚未实现。
+- 用户文件通过系统文档选择器按需导入 workspace。
+- 本机存储分两类：专用目录经 SAF（`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile`）绑定单一根并持久化 URI 权限；设备目录经「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`）用 File API 直接访问绝对路径，默认预置 Download，可管理多个目录。两类共用 `storage.access` 按 `scope` 分流，与 `app.storage`（应用内存储）分开。
 
 ## 模型层
 

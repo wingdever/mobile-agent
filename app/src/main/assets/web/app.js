@@ -15,7 +15,11 @@
     currentItem: null,
     cloudSub: "storage",
     cloudPath: "",
-    localPath: "",
+    dedicatedPath: "",
+    devicePath: "",
+    deviceAuthorized: false,
+    devicePickerPath: "",
+    devicePickerRoot: "",
     model: "",
     deepThink: false,
     search: false,
@@ -961,13 +965,16 @@
     }).catch(showError);
   }
 
-  function refreshLocalAuth() {
-    return call("storage.access", { op: "status" }).then(function (result) {
+  function refreshDedicated() {
+    return call("storage.access", { op: "status", scope: "dedicated" }).then(function (result) {
       var authorized = !!(result && result.authorized);
-      $("local-status").textContent = authorized ? "已授权：" + ((result && result.rootName) || "") : "未授权，请选择本机目录";
-      $("local-browser").classList.toggle("hidden", !authorized);
-      $("local-pick-btn").textContent = authorized ? "重新选择" : "选择目录";
-      if (authorized) loadLocalPath(state.localPath);
+      $("dedicated-status").textContent = authorized
+        ? "已绑定：" + ((result && result.rootName) || "")
+        : "未绑定，请选择专用目录";
+      $("dedicated-browser").classList.toggle("hidden", !authorized);
+      $("dedicated-reset-btn").classList.toggle("hidden", !authorized);
+      $("dedicated-pick-btn").textContent = authorized ? "重新选择" : "选择目录";
+      if (authorized) loadDirPath("dedicated", state.dedicatedPath);
     }).catch(showError);
   }
 
@@ -976,19 +983,28 @@
     pending[id] = function (event) {
       if (event.type === "result") {
         var result = event.result || {};
-        if (result.ok) { setStatus("本机目录已授权", true); refreshLocalAuth(); }
+        if (result.ok) { setStatus("专用目录已绑定", true); refreshDedicated(); }
         else setStatus("未选择目录", true);
-      } else if (event.type === "error") showError(new Error(event.error || "授权失败"));
+      } else if (event.type === "error") showError(new Error(event.error || "绑定失败"));
     };
     window.Agent.pickStorageDir(id);
   }
 
-  function loadLocalPath(path) {
-    state.localPath = path || "";
-    $("local-path-label").textContent = "/" + state.localPath;
-    $("local-content-wrap").classList.add("hidden");
-    return call("storage.access", { op: "list", path: state.localPath }).then(function (result) {
-      var list = $("local-file-list");
+  function resetDedicated() {
+    call("storage.access", { op: "dedicated.reset" })
+      .then(function () { state.dedicatedPath = ""; setStatus("已解除绑定", true); refreshDedicated(); })
+      .catch(showError);
+  }
+
+  function loadDirPath(scope, path) {
+    var isDevice = scope === "device";
+    if (isDevice && !ensureDeviceAuth()) return;
+    var prefix = isDevice ? "device" : "dedicated";
+    var current = path || "";
+    $(prefix + "-path-label").textContent = "/" + current;
+    $(prefix + "-content-wrap").classList.add("hidden");
+    return call("storage.access", { op: "list", scope: scope, path: current }).then(function (result) {
+      var list = $(prefix + "-file-list");
       list.textContent = "";
       var entries = (result && result.entries) || [];
       if (!entries.length) {
@@ -998,41 +1014,181 @@
         list.appendChild(note);
       }
       entries.forEach(function (entry) {
-        var child = state.localPath ? state.localPath + "/" + entry.name : entry.name;
+        var child = current ? current + "/" + entry.name : entry.name;
         var button = document.createElement("button");
-        button.className = "local-file-item";
+        button.className = "dir-file-item";
         var name = document.createElement("span");
-        name.className = "local-file-name";
+        name.className = "dir-file-name";
         name.textContent = entry.name + (entry.isDirectory ? "/" : "");
         button.appendChild(name);
         if (!entry.isDirectory) {
           var importBtn = document.createElement("button");
-          importBtn.className = "local-import-btn";
+          importBtn.className = "dir-import-btn";
           importBtn.textContent = "导入";
           importBtn.onclick = function (event) {
             event.stopPropagation();
-            call("storage.access", { op: "import", path: child })
-              .then(function () { setStatus("已导入 " + entry.name, true); if (state.cloudSub === "storage") loadCloudPath(state.cloudPath); })
+            call("storage.access", { op: "import", scope: scope, path: child })
+              .then(function () {
+                setStatus("已导入 " + entry.name, true);
+                if (state.cloudSub === "storage") loadCloudPath(state.cloudPath);
+              })
               .catch(showError);
           };
           button.appendChild(importBtn);
         }
         button.onclick = function () {
-          if (entry.isDirectory) loadLocalPath(child);
-          else call("storage.access", { op: "read", path: child }).then(function (res) {
-            $("local-content-name").textContent = entry.name;
-            $("local-content").textContent = ((res && res.content) || "") + (res && res.truncated ? "\n…（内容已截断）" : "");
-            $("local-content-wrap").classList.remove("hidden");
-          }).catch(showError);
+          if (entry.isDirectory) {
+            if (isDevice) state.devicePath = child; else state.dedicatedPath = child;
+            loadDirPath(scope, child);
+          } else {
+            call("storage.access", { op: "read", scope: scope, path: child }).then(function (res) {
+              $(prefix + "-content-name").textContent = entry.name;
+              $(prefix + "-content").textContent = ((res && res.content) || "") + (res && res.truncated ? "\n…（内容已截断）" : "");
+              $(prefix + "-content-wrap").classList.remove("hidden");
+            }).catch(showError);
+          }
         };
         list.appendChild(button);
       });
     }).catch(showError);
   }
 
+  function goUp(scope) {
+    var isDevice = scope === "device";
+    var key = isDevice ? "devicePath" : "dedicatedPath";
+    var parts = state[key].split("/").filter(function (p) { return p; });
+    parts.pop();
+    state[key] = parts.join("/");
+    loadDirPath(scope, state[key]);
+  }
+
+  function refreshDevice() {
+    return call("storage.access", { op: "status", scope: "managed" }).then(function (result) {
+      state.deviceAuthorized = !!(result && result.authorized);
+      var entries = (result && result.entries) || [];
+      var activeId = result && result.activeId;
+      $("device-status").textContent = "设备目录（" + entries.length + "）";
+      renderDeviceEntries(entries, activeId);
+      if (state.deviceAuthorized && activeId) {
+        var active = null;
+        for (var i = 0; i < entries.length; i++) if (entries[i].id === activeId) active = entries[i];
+        if (active) {
+          $("device-browser").classList.remove("hidden");
+          if (!state.devicePath) loadDirPath("device", "");
+        }
+      } else {
+        $("device-browser").classList.add("hidden");
+      }
+      $("device-picker").classList.add("hidden");
+    }).catch(showError);
+  }
+
+  function renderDeviceEntries(entries, activeId) {
+    var list = $("device-dir-list");
+    list.textContent = "";
+    if (!entries.length) {
+      var note = document.createElement("p");
+      note.className = "placeholder-note";
+      note.textContent = "暂无设备目录，点「添加目录」新增";
+      list.appendChild(note);
+      return;
+    }
+    entries.forEach(function (entry) {
+      var item = document.createElement("button");
+      item.className = "dir-entry-item" + (entry.id === activeId ? " active" : "");
+      var meta = document.createElement("span");
+      meta.className = "dir-entry-meta";
+      var name = document.createElement("span");
+      name.className = "dir-entry-name";
+      name.textContent = (entry.name || entry.path) + (entry.id === activeId ? " · 当前" : "");
+      var path = document.createElement("span");
+      path.className = "dir-entry-path";
+      path.textContent = entry.path;
+      meta.appendChild(name);
+      meta.appendChild(path);
+      item.appendChild(meta);
+      var remove = document.createElement("button");
+      remove.className = "dir-entry-remove";
+      remove.textContent = "移除";
+      remove.onclick = function (event) {
+        event.stopPropagation();
+        call("storage.access", { op: "managed.remove", id: entry.id })
+          .then(function () { state.devicePath = ""; setStatus("已移除目录", true); refreshDevice(); })
+          .catch(showError);
+      };
+      item.appendChild(remove);
+      item.onclick = function () {
+        call("storage.access", { op: "managed.activate", id: entry.id })
+          .then(function () { state.devicePath = ""; refreshDevice(); })
+          .catch(showError);
+      };
+      list.appendChild(item);
+    });
+  }
+
+  function ensureDeviceAuth() {
+    if (state.deviceAuthorized) return true;
+    $("device-unlock").classList.remove("hidden");
+    return false;
+  }
+
+  function openManageStorage() {
+    var id = makeId();
+    pending[id] = function (event) {
+      if (event.type === "result") {
+        var result = event.result || {};
+        if (result.authorized) $("device-unlock").classList.add("hidden");
+        refreshDevice();
+      } else if (event.type === "error") showError(new Error(event.error || "打开设置失败"));
+    };
+    window.Agent.openManageStorageSettings(id);
+  }
+
+  function openDevicePicker() {
+    if (!ensureDeviceAuth()) return;
+    $("device-browser").classList.add("hidden");
+    $("device-picker").classList.remove("hidden");
+    state.devicePickerPath = "";
+    loadDevicePicker("");
+  }
+
+  function loadDevicePicker(path) {
+    state.devicePickerPath = path || "";
+    return call("storage.access", { op: "managed.browse", path: state.devicePickerPath }).then(function (result) {
+      state.devicePickerRoot = (result && result.root) || state.devicePickerPath || "/sdcard";
+      $("device-picker-path-label").textContent = state.devicePickerPath || state.devicePickerRoot;
+      var list = $("device-picker-list");
+      list.textContent = "";
+      var entries = (result && result.entries) || [];
+      if (!entries.length) {
+        var note = document.createElement("p");
+        note.className = "placeholder-note";
+        note.textContent = "此目录无子目录，可直接选为设备目录";
+        list.appendChild(note);
+      }
+      entries.forEach(function (entry) {
+        var button = document.createElement("button");
+        button.className = "dir-file-item";
+        var name = document.createElement("span");
+        name.className = "dir-file-name";
+        name.textContent = entry.name + "/";
+        button.appendChild(name);
+        button.onclick = function () { loadDevicePicker(entry.path); };
+        list.appendChild(button);
+      });
+    }).catch(showError);
+  }
+
+  function selectDevicePicker() {
+    var current = state.devicePickerPath || state.devicePickerRoot || "/sdcard";
+    call("storage.access", { op: "managed.add", path: current })
+      .then(function () { $("device-picker").classList.add("hidden"); state.devicePath = ""; setStatus("已添加设备目录", true); refreshDevice(); })
+      .catch(showError);
+  }
+
   function switchCloudSub(sub) {
     state.cloudSub = sub;
-    ["storage", "local", "ssh", "adb"].forEach(function (name) {
+    ["storage", "dedicated", "device", "ssh", "adb"].forEach(function (name) {
       $("cloud-" + name).classList.toggle("hidden", name !== sub);
     });
     var tabs = document.querySelectorAll(".cloud-subtab");
@@ -1040,7 +1196,8 @@
       tabs[i].classList.toggle("active", tabs[i].dataset.sub === sub);
     }
     if (sub === "storage") loadCloudPath(state.cloudPath);
-    if (sub === "local") refreshLocalAuth();
+    if (sub === "dedicated") refreshDedicated();
+    if (sub === "device") refreshDevice();
   }
 
   function readFile() {
@@ -1117,13 +1274,21 @@
     };
     $("cloud-content-close").onclick = function () { $("cloud-content-wrap").classList.add("hidden"); };
     $("cloud-import-btn").onclick = function () { $("file-import-input").click(); };
-    $("local-pick-btn").onclick = pickStorageDir;
-    $("local-up-btn").onclick = function () {
-      var parts = state.localPath.split("/").filter(function (p) { return p; });
+    $("dedicated-pick-btn").onclick = pickStorageDir;
+    $("dedicated-reset-btn").onclick = resetDedicated;
+    $("dedicated-up-btn").onclick = function () { goUp("dedicated"); };
+    $("dedicated-content-close").onclick = function () { $("dedicated-content-wrap").classList.add("hidden"); };
+    $("device-add-btn").onclick = openDevicePicker;
+    $("device-unlock-btn").onclick = openManageStorage;
+    $("device-up-btn").onclick = function () { goUp("device"); };
+    $("device-content-close").onclick = function () { $("device-content-wrap").classList.add("hidden"); };
+    $("device-picker-up-btn").onclick = function () {
+      var parts = state.devicePickerPath.split("/").filter(function (p) { return p; });
       parts.pop();
-      loadLocalPath(parts.join("/"));
+      loadDevicePicker(parts.join("/"));
     };
-    $("local-content-close").onclick = function () { $("local-content-wrap").classList.add("hidden"); };
+    $("device-picker-select-btn").onclick = selectDevicePicker;
+    $("device-picker-cancel-btn").onclick = function () { $("device-picker").classList.add("hidden"); };
 
     $("chat-title").onclick = function (event) {
       event.stopPropagation();
@@ -1208,6 +1373,9 @@
     $("mermaid-copy-btn").onclick = function () { copyText(state.mermaidSource); };
     $("mermaid-source-btn").onclick = toggleMermaidViewerSource;
     $("mermaid-rotate-btn").onclick = rotateMermaidViewer;
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && state.tab === "cloud" && state.cloudSub === "device") refreshDevice();
+    });
   }
 
   function init() {

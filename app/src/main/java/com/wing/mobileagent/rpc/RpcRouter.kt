@@ -9,6 +9,7 @@ import com.wing.mobileagent.model.ProviderConfig
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.policy.ApprovalBus
 import com.wing.mobileagent.policy.PermissionGate
+import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.workspace.Workspace
 import java.io.File
@@ -24,6 +25,7 @@ class RpcRouter(
     private val providers: ProviderRegistry,
     private val workspace: Workspace,
     private val externalStorage: StorageAccess,
+    private val deviceStorage: DeviceStorage,
     private val filesDir: File,
     private val approvals: ApprovalBus,
     private val permissions: PermissionGate,
@@ -39,7 +41,7 @@ class RpcRouter(
             "message.list" to setOf("step_id"),
             "models.capabilities" to setOf("provider", "model"),
             "fs.read" to setOf("path"),
-            "storage.access" to setOf("op", "path"),
+            "storage.access" to setOf("op", "path", "scope", "id"),
             "app.storage" to setOf("op", "path"),
             "config.get" to emptySet(),
             "config.set" to setOf("payload"),
@@ -92,7 +94,15 @@ class RpcRouter(
             "message.list" -> require(params["step_id"] != null) { "step_id 不能为空" }
             "models.capabilities" -> require(params["model"] != null) { "model 不能为空" }
             "fs.read" -> require(params["path"] != null) { "path 不能为空" }
-            "storage.access" -> require(params["op"] != null) { "op 不能为空" }
+            "storage.access" -> {
+                require(params["op"] != null) { "op 不能为空" }
+                val op = params.string("op").orEmpty()
+                when (op) {
+                    "managed.activate", "managed.remove" ->
+                        require(params["id"] != null) { "id 不能为空" }
+                    "managed.add" -> require(params["path"] != null) { "path 不能为空" }
+                }
+            }
             "app.storage" -> require(params["op"] != null) { "op 不能为空" }
             "config.providers.upsert" -> require(params["payload"] is JsonArray) { "payload 必须是 provider 数组" }
             "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
@@ -129,14 +139,34 @@ class RpcRouter(
 
     private fun storageAccess(params: JsonObject): JsonObject {
         val op = params.string("op").orEmpty()
+        val scope = params.string("scope").orEmpty().ifEmpty { "dedicated" }
         val path = params.string("path").orEmpty()
+        val id = params.string("id").orEmpty()
+        require(scope == "dedicated" || scope == "managed") { "未知 scope: $scope" }
         return when (op) {
-            "status" -> buildJsonObject {
-                put("authorized", externalStorage.isAuthorized())
-                put("rootName", externalStorage.rootName())
+            "status" -> when (scope) {
+                "managed" -> buildJsonObject {
+                    put("authorized", deviceStorage.isAuthorized())
+                    put("entries", json.encodeToJsonElement(deviceStorage.entries().map { entry ->
+                        buildJsonObject {
+                            put("id", entry.id)
+                            put("path", entry.path)
+                            put("name", entry.name)
+                        }
+                    }))
+                    put("activeId", deviceStorage.activeId())
+                }
+                else -> buildJsonObject {
+                    put("authorized", externalStorage.isAuthorized())
+                    put("rootName", externalStorage.rootName())
+                }
             }
             "list" -> buildJsonObject {
-                val entries = externalStorage.list(path).map { entry ->
+                val items = when (scope) {
+                    "managed" -> deviceStorage.list(path)
+                    else -> externalStorage.list(path)
+                }
+                val entries = items.map { entry ->
                     buildJsonObject {
                         put("name", entry.name)
                         put("isDirectory", entry.isDir)
@@ -146,16 +176,45 @@ class RpcRouter(
                 put("entries", json.encodeToJsonElement(entries))
             }
             "read" -> buildJsonObject {
-                val content = externalStorage.readText(path)
+                val (content, truncated) = when (scope) {
+                    "managed" -> deviceStorage.readText(path) to deviceStorage.truncated
+                    else -> externalStorage.readText(path) to externalStorage.truncated
+                }
                 put("content", content)
-                put("truncated", externalStorage.truncated)
+                put("truncated", truncated)
             }
             "import" -> {
                 val name = path.substringAfterLast('/').substringAfterLast('\\')
                 require(name.isNotBlank()) { "文件名不能为空" }
-                workspace.import(name, externalStorage.readBytes(path))
+                val bytes = when (scope) {
+                    "managed" -> deviceStorage.readBytes(path)
+                    else -> externalStorage.readBytes(path)
+                }
+                workspace.import(name, bytes)
                 ok()
             }
+            "managed.browse" -> {
+                val result = deviceStorage.browse(path)
+                buildJsonObject {
+                    put("root", result.root)
+                    put("entries", json.encodeToJsonElement(result.entries.map { entry ->
+                        buildJsonObject {
+                            put("name", entry.name)
+                            put("path", entry.path)
+                            put("isDirectory", entry.isDirectory)
+                        }
+                    }))
+                }
+            }
+            "managed.add" -> buildJsonObject {
+                val entry = deviceStorage.add(path)
+                put("id", entry.id)
+                put("path", entry.path)
+                put("name", entry.name)
+            }
+            "managed.activate" -> { deviceStorage.activate(id); ok() }
+            "managed.remove" -> { deviceStorage.remove(id); ok() }
+            "dedicated.reset" -> { externalStorage.revoke(); ok() }
             else -> throw IllegalArgumentException("未知 op: $op")
         }
     }
