@@ -96,6 +96,11 @@ class LlmClient {
                         onReasoning(chunk)
                     }
                     delta.string("content")?.let { chunk ->
+                        // 部分模型在工具调用轮次会把 content 置为字符串字面 "null"/"undefined"，
+                        // 逐 chunk 过滤（与 reasoning_content 一致），避免渲染出成串 "null"。
+                        val trimmed = chunk.trim()
+                        if (trimmed == "null" || trimmed == "undefined") return@let
+                        if (chunk.isEmpty()) return@let
                         text.append(chunk)
                         onDelta(chunk)
                     }
@@ -112,10 +117,11 @@ class LlmClient {
                 }
             }
         }
+        val finalText = text.toString().let { if (it.trim() == "null" || it.trim() == "undefined") "" else it }
         return AssistantReply(
-            text = text.toString(),
+            text = finalText,
             toolCalls = calls.values.map { ToolCall(it.id, it.name, it.arguments.toString()) }
-                .filter { it.name.isNotBlank() },
+                .filter { it.name.isNotBlank() && it.name != "null" && it.name != "undefined" },
             reasoning = reasoning.toString(),
         )
     }

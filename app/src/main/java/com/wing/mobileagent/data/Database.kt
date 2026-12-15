@@ -3,11 +3,24 @@ package com.wing.mobileagent.data
 import android.content.Context
 import androidx.room.*
 
+@Entity(
+    tableName = "workspaces",
+    indices = [Index("folderPath", unique = true)],
+)
+data class WorkspaceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val folderPath: String,
+    val folderName: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
 @Entity(tableName = "sessions")
 data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val model: String?,
+    val workspaceId: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -98,8 +111,20 @@ interface AgentDao {
     @Query("SELECT * FROM sessions ORDER BY updatedAt DESC")
     suspend fun listSessions(): List<SessionEntity>
 
+    @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
+    suspend fun listSessionsByWorkspace(workspaceId: Long): List<SessionEntity>
+
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun getSession(id: Long): SessionEntity?
+
+    @Insert
+    suspend fun insertWorkspace(workspace: WorkspaceEntity): Long
+
+    @Query("SELECT * FROM workspaces WHERE folderPath = :path")
+    suspend fun getWorkspaceByPath(path: String): WorkspaceEntity?
+
+    @Query("SELECT * FROM workspaces WHERE id = :id")
+    suspend fun getWorkspace(id: Long): WorkspaceEntity?
 
     @Update
     suspend fun updateSession(session: SessionEntity)
@@ -134,6 +159,13 @@ interface AgentDao {
     @Query("SELECT * FROM messages WHERE stepId = :stepId ORDER BY id ASC")
     suspend fun listMessagesByStep(stepId: Long): List<MessageEntity>
 
+    @Query(
+        "SELECT m.content FROM messages m JOIN steps s ON m.stepId = s.id " +
+            "JOIN turns t ON s.turnId = t.id WHERE t.sessionId = :sessionId " +
+            "AND m.role = 'system' ORDER BY m.id ASC LIMIT 1",
+    )
+    suspend fun getSystemPrompt(sessionId: Long): String?
+
     @Insert
     suspend fun insertCall(call: CallEntity): Long
 
@@ -145,8 +177,8 @@ interface AgentDao {
 }
 
 @Database(
-    entities = [SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class],
-    version = 4,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class],
+    version = 5,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {

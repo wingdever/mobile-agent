@@ -100,16 +100,16 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     @JavascriptInterface
     fun openManageStorageSettings(callbackId: String) {
         val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                data = Uri.parse("package:$appContext.packageName")
-            }
+            Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION)
         } else {
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                data = Uri.parse("package:$appContext.packageName")
-            }
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+        }.apply {
+            data = Uri.parse("package:${appContext.packageName}")
         }
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opened = runCatching { appContext.startActivity(intent) }.isSuccess
+        val opened = runCatching {
+            if (context is Activity) context.startActivity(intent)
+            else appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
         emit(callbackId, RpcEvent("result", buildJsonObject {
             put("result", buildJsonObject {
                 put("ok", opened)

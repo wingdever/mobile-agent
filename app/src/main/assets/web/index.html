@@ -233,6 +233,7 @@
           <button id="chat-new-btn" class="new-chat-btn icon-btn" aria-label="新建对话"><svg class="icon"><use href="#i-plus"/></svg></button>
           <div class="chat-heading">
             <span id="chat-title">Mobile Agent</span>
+            <span id="chat-workspace" class="hidden"></span>
             <div id="session-menu" class="hidden">
               <button class="session-menu-item">重命名</button>
               <button class="session-menu-item">复制</button>
@@ -279,14 +280,18 @@
         </div>
         <div id="composer" class="mode-normal">
           <div id="attachment-tags"></div>
-          <div id="input-wrap">
-            <textarea id="input-textarea" rows="1" placeholder="发消息或按住说话…"></textarea>
-            <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
+          <div id="input-bar">
+            <div id="input-wrap">
+              <textarea id="input-textarea" rows="1" placeholder="发消息或按住说话…"></textarea>
+              <button id="voice-btn" class="icon-btn" aria-label="语音输入"><svg class="icon"><use href="#i-mic"/></svg></button>
+              <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
+              <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
+            </div>
+            <div id="voice-bar">
+              <button id="hold-to-talk-btn">按住说话</button>
+              <button id="keyboard-btn" class="icon-btn" aria-label="切换键盘"><svg class="icon"><use href="#i-keyboard"/></svg></button>
+            </div>
           </div>
-          <button id="voice-btn" class="icon-btn" aria-label="语音输入"><svg class="icon"><use href="#i-mic"/></svg></button>
-          <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
-          <button id="hold-to-talk-btn">按住说话</button>
-          <button id="keyboard-btn" class="icon-btn" aria-label="切换键盘"><svg class="icon"><use href="#i-keyboard"/></svg></button>
         </div>
       </section>
 
@@ -435,6 +440,24 @@
         <button id="perm-allow-btn" class="primary">允许</button>
       </div>
     </section>
+  </div>
+
+  <div id="confirm-modal" class="hidden">
+    <section class="panel">
+      <h3>删除会话</h3>
+      <p id="confirm-text">确定删除这个会话吗？此操作不可恢复。</p>
+      <div class="row">
+        <button id="confirm-cancel-btn" class="ghost">取消</button>
+        <button id="confirm-ok-btn" class="primary">删除</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="session-action-sheet" class="hidden">
+    <button class="session-menu-item">重命名</button>
+    <button class="session-menu-item">复制</button>
+    <button class="session-menu-item">归档</button>
+    <button class="session-menu-item danger">删除</button>
   </div>
 
 </div>

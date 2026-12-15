@@ -37,7 +37,8 @@
 | **conversation-list** | 会话列表容器 |
 | **pinned-section?** | 置顶会话分组 |
 | **recent-section** | 最近会话分组，按更新时间倒序 |
-| **conversation-item*** | 单条会话：头像、标题、时间、更多按钮；点击进入聊天页 |
+| **conversation-item*** | 单条会话：标题、时间；点击进入聊天页，长按/右键弹出会话操作表 |
+| **session-action-sheet?** | 浮层会话操作表：重命名/复制/归档（未开放）、删除；由列表项长按或右键触发，定位在触点附近 |
 | **conversation-avatar** | 会话头像，主会话显示本应用形象 |
 | **conversation-title** | 会话标题；主会话显示应用名 |
 | **conversation-time** | 会话更新时间 |
@@ -80,7 +81,11 @@
 | **device-unlock** | 未授予「所有文件访问权限」时，触及浏览/导入才显示的解锁引导 |
 | **device-unlock-btn** | 跳转系统「所有文件访问权限」设置页 |
 | **device-dir-list** | 设备目录条目列表 |
-| **device-entry-item*** | 单个设备目录条目：名称、绝对路径、「当前」标记、移除按钮；点击设为当前 |
+| **device-entry-item*** | 单个设备目录条目：名称、绝对路径、「当前」标记、会话下拉、移除按钮；点击设为当前 |
+| **dir-entry-chat*** | 设备目录条目的「会话」下拉入口，展开该目录归属的会话表 |
+| **dir-entry-sessions*** | 目录会话表：列出绑定该目录的会话，含「新建会话」入口 |
+| **dir-session-new*** | 在指定设备目录下新建会话，自动绑定该目录 workspace |
+| **chat-workspace** | 聊天页顶栏的工作目录回显；目录失效时标记 |
 | **device-browser** | 当前设备目录浏览区 |
 | **device-path-bar** | 路径栏：上级按钮与路径回显 |
 | **device-up-btn** | 返回上级目录 |
@@ -104,13 +109,15 @@
 | **chat-topbar** | 聊天页顶栏：折叠按钮、新建、标题与副标题、通话、朗读开关、更多 |
 | **chat-title** | 当前会话标题，点击下拉会话菜单 |
 | **session-menu?** | 会话标题下拉菜单：重命名、复制、归档、删除 |
-| **session-menu-item*** | 单个会话操作项；删除项以警示色显示 |
+| **session-menu-item*** | 单个会话操作项；重命名/复制/归档未开放，删除项以警示色显示并触发 `confirm-modal` |
 | **speak-toggle** | 全局语音播报开关，开启后逐条朗读助手回复 |
 | **more-btn** | 顶栏三个点按钮：聊天页展开会话操作菜单；设置项子页展开风险操作菜单 |
+| **confirm-modal?** | 删除会话的二次确认弹层：会话名提示与不可恢复警示，取消/删除按钮 |
 | **mode-bar?** | 功能开关栏：深度思考与智能搜索两个图标开关 |
 | **mode-switches** | 模式栏的功能开关容器 |
-| **deep-think-toggle** | 深度思考开关，启用时高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链 |
-| **smart-search-toggle** | 智能搜索开关，启用时高亮，写入 `search` 参数 |
+| **deep-think-toggle** | 深度思考开关，默认启用并高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链 |
+| **smart-search-toggle** | 智能搜索开关，因未接入联网搜索工具而置灰禁用，点击提示未接入 |
+| **tool-call-block*** | 助手消息的单个工具调用折叠区：工具名、参数与结果，默认折叠；按 wait/on/over 三态以颜色区分 |
 | **message-list** | 消息滚动区 |
 | **welcome-state?** | 新会话空态：形象头像、标语、推荐问题 |
 | **welcome-avatar** | 空态 IP 形象 |
@@ -119,7 +126,9 @@
 | **message*** | 单条消息；用户右对齐蓝底气泡，助手左对齐灰底气泡 |
 | **message-bubble** | 消息正文气泡，保留换行并对内容做 HTML 转义 |
 | **reasoning-block?** | 助手消息的思考过程折叠区，来自 `reasoning` 事件，默认折叠 |
-| **assistant-actions?** | 助手回复下方的 SVG 图标操作行 |
+| **system-block?** | 会话系统提示词折叠区，来自 system 消息与 `system` 事件，默认折叠、用户可展开查看 |
+| **tool-result-block*** | 工具调用结果折叠区，来自 tool 消息，按 `tool_call_id` 归到对应调用，默认展开 |
+| **assistant-actions?** | 仅最后一条助手消息下方渲染的 SVG 图标操作行；中间步骤不显示 |
 | **copy-btn** | 操作行最左：复制回复内容 |
 | **speak-btn** | 语音播放单条回复 |
 | **like-btn** | 点赞反馈 |
@@ -140,14 +149,16 @@
 | **create-project-btn** | 创建新项目按钮 |
 | **project-sheet-close** | 关闭项目列表 |
 | **composer** | 底部输入区，按输入方式呈现常态、语音态与内容态三种状态 |
-| **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的 `send-btn` |
-| **input-textarea?** | 常态与内容态的文本输入框，高度随内容自动增长至上限；Enter 换行，发送只通过 `send-btn`；语音态被 `hold-to-talk-btn` 取代 |
-| **hold-to-talk-btn?** | 语音态下由输入框变成的「按住说话」按钮 |
+| **input-bar** | 输入条，文本框与语音条叠放其中，操作按钮绝对定位覆盖在两端，三种形态一致 |
+| **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮 |
+| **input-textarea?** | 常态与内容态的文本输入框，高度随内容自动增长至上限；Enter 换行，发送只通过 `send-btn`；语音态隐藏 |
+| **voice-bar?** | 语音条容器，相对定位以承载覆盖其上的 `keyboard-btn` |
+| **hold-to-talk-btn?** | 语音态下的「按住说话」按钮，占满语音条 |
 | **attachment-tag*** | 已上传附件的文件名标签，带移除按钮 |
-| **voice-btn?** | 常态右侧的语音按钮，点击切换到语音输入；内容态隐藏 |
-| **keyboard-btn?** | 语音态右侧的键盘按钮，点击退出语音态回到文本输入 |
-| **plus-btn?** | 常态右侧的添加按钮，点击展开附件菜单添加文件；内容态隐藏 |
-| **send-btn?** | 覆盖在 `input-wrap` 右下角的发送按钮，点击发送当前输入；生成中由 `stop-btn` 取代 |
+| **voice-btn?** | 常态下覆盖在输入框右端的语音按钮，点击切换到语音输入；内容态隐藏 |
+| **keyboard-btn?** | 语音态下覆盖在语音条右端的键盘按钮，点击退出语音态回到文本输入 |
+| **plus-btn?** | 常态下覆盖在输入框右端的添加按钮，点击展开附件菜单添加文件；内容态隐藏 |
+| **send-btn?** | 内容态下覆盖在 `input-wrap` 右端的发送按钮，点击发送当前输入；生成中由 `stop-btn` 取代 |
 | **settings-page?** | 设置页，从侧栏底边栏设置入口或个人中心进入；顶栏左角是折叠按钮 |
 | **page-topbar** | 下钻页通用顶栏：左角按钮与页标题 |
 | **settings-title** | 设置页顶栏标题「设置」 |
@@ -182,8 +193,8 @@
 | **nav-label** | 标签文字 |
 | **account-avatar** | 侧栏底边栏左侧的账号头像 |
 | **account-name** | 侧栏底边栏左侧的账号昵称 |
-| **sidebar-actions** | 侧边栏快捷操作：主页、新建对话、临时对话、搜索 |
-| **home-btn** | 回到对话标签页（会话列表主页）；在任何下钻页均可从侧栏进入 |
+| **sidebar-actions** | 侧边栏快捷操作：主页独占一行（使用频率最高），新建对话/临时对话/搜索三个挤在下一行平分 |
+| **home-btn** | 回到对话标签页（会话列表主页）；独占一行，在任何下钻页均可从侧栏进入 |
 | **temp-chat-btn** | 临时对话，关闭后不留历史 |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
@@ -346,7 +357,10 @@ app-shell
 │  │  │  │  │  └─ suggestion-chip*
 │  │  │  │  └─ message*
 │  │  │  │     ├─ message-bubble
+│  │  │  │     ├─ system-block?
 │  │  │  │     ├─ reasoning-block?
+│  │  │  │     ├─ tool-call-block*?
+│  │  │  │     ├─ tool-result-block?
 │  │  │  │     └─ assistant-actions?
 │  │  │  │        ├─ copy-btn
 │  │  │  │        ├─ speak-btn
@@ -440,15 +454,19 @@ app-shell
 │  │  └─ mermaid-rotate-btn
 │  └─ mermaid-viewer-body
 │     └─ mermaid-viewer-content
-└─ permission-modal?
-   ├─ permission-text
-   ├─ perm-deny-btn
-   └─ perm-allow-btn
+├─ permission-modal?
+│  ├─ permission-text
+│  ├─ perm-deny-btn
+│  └─ perm-allow-btn
+└─ confirm-modal?
+   ├─ confirm-text
+   ├─ confirm-cancel-btn
+   └─ confirm-ok-btn
 ```
 
 ## 4. 事件回调
 
-所有后端调用统一为 `call(fn, params, onEvent)`，请求形状 `{fn, params, callId}`，事件类型 `token`（含 `delta`）、`reasoning`（含 `delta`）、`approval-request`（含 `id`/`name`/`arguments`）、`result`（含 `result`）、`error`（含 `error`）。传输由 `Transport` 承担：本地用 `BridgeTransport` 经 `window.Agent.call` 直连运行时；对外 HTTP 模式用 `HttpTransport`，请求 `POST /api/call` 并携带 Bearer token，流式响应为 SSE，每帧 `data: {...}\n\n`，以 `[DONE]` 结束。两种传输向调用方交付同形事件。
+所有后端调用统一为 `call(fn, params, onEvent)`，请求形状 `{fn, params, callId}`，事件类型 `token`（含 `delta`）、`reasoning`（含 `delta`）、`system`（含 `content`）、`step-start`（含 `seq`，step 开始）、`step-done`（含 `seq`，step 结束）、`turn-end`（含 `status`，回合结束）、`tool_calls`（含 `calls` 数组，本步全部工具调用，前端先全部渲染为 wait）、`tool_start`（含 `id`，标记该工具 on）、`tool_end`（含 `id`/`content`，标记该工具 over 并带结果）、`approval-request`（含 `id`/`name`/`arguments`，写删类另带 `display`/`warning`）、`result`（含 `result`）、`error`（含 `error`）。传输由 `Transport` 承担：本地用 `BridgeTransport` 经 `window.Agent.call` 直连运行时；对外 HTTP 模式用 `HttpTransport`，请求 `POST /api/call` 并携带 Bearer token，流式响应为 SSE，每帧 `data: {...}\n\n`，以 `[DONE]` 结束。两种传输向调用方交付同形事件。
 
 **导航**
 
@@ -459,13 +477,13 @@ app-shell
 - **home-btn**：切换回对话标签页并显示会话列表；从任意下钻页均可通过侧栏进入。
 - **new-chat-btn**：三处入口行为一致——重置会话 ID、清空消息数组、收起侧栏、显示聊天页空态并聚焦输入框。
 - **settings-btn**：侧栏底边栏最右按钮与个人中心入口共用——打开 `settings-page` 并收起 `sidebar`。
-- **chat-title**：点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作（重命名、复制、归档、删除），删除项以警示色标识；点击菜单外区域收起菜单。
+- **chat-title**：点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作：重命名/复制/归档未开放，删除项以警示色标识并弹出 `confirm-modal`，确认后调 `session.delete`（含会话名与不可恢复警示），删除当前会话则新建空会话并刷新列表；未保存的新会话提示「尚未保存」。点击菜单外区域收起菜单。
 - **settings-row**（开发路线图）：渲染路线图内容，内含通话入口按钮，点击打开 `call-page`；会话页顶栏不再提供通话按钮。
 
 **会话列表与侧边栏**
 
 - **conversation-list** 与 **sidebar-sections**：初始化时以 `session.list` 拉取会话，按 `pinned` 与 `updatedAt` 分成置顶与最近两组；无会话时显示空态。
-- **conversation-item**：读取 `data-id`，以 `message.list` 拉取历史消息，过滤出 user/assistant 角色后渲染到聊天页，隐藏对话标签页、显示 `chat-page`、关闭侧边栏。
+- **conversation-item**：读取 `data-id`，以 `message.list` 拉取历史消息，保留 user/assistant/system/tool 四类角色；system 渲染为 `system-block`，assistant 的 `tool_calls` 渲染为 `tool-call-block`，tool 消息按 `tool_call_id` 把结果归到对应调用并渲染为 `tool-result-block`，然后渲染到聊天页，隐藏对话标签页、显示 `chat-page`、关闭侧边栏。长按 500ms 或右键在触点附近弹出 `session-action-sheet`，绑定该项的 `sessionId` 与标题，操作项与顶栏会话菜单共用处理；长按后短时间内抑制随后的 click 避免误打开会话。
 - **conversation-more-btn**：展开 `more-menu`，提供置顶、重命名、删除；删除后刷新会话列表。
 - **temp-chat-btn**：以无痕标记新建会话，退出时不写入历史。
 - **search-btn**：按输入关键词过滤 `session.list` 返回的会话标题。
@@ -475,12 +493,13 @@ app-shell
 
 输入框三态：常态显示 `input-textarea` 与右侧的 `voice-btn`、`plus-btn`；点击 `voice-btn` 切到语音态，`input-textarea` 被 `hold-to-talk-btn` 取代，按钮文案为「按住说话」，`voice-btn` 与 `plus-btn` 隐藏并显示 `keyboard-btn`；点击 `keyboard-btn` 退出语音态回到文本输入。常态输入内容后进入内容态，`voice-btn` 与 `plus-btn` 隐藏，右下角出现 `send-btn`。`send-btn` 发送后清空输入并回到常态，生成中由 `stop-btn` 取代。
 
-- **deep-think-toggle** 与 **smart-search-toggle**：点击切换启用态，启用时按钮高亮；深度思考关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链；智能搜索写入 `search` 参数。状态按当前会话维护，切换会话时重置。
+- **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
+- **smart-search-toggle**：因未接入联网搜索工具而置灰禁用，点击提示「智能搜索暂未接入」，不写入 `search` 参数、不改变状态。
 - **suggestion-chip**：把文案填入 `input-textarea` 并触发发送。
 - **workstation-btn**：展开 `workstation-menu`，在移动端与云端之间切换，当前项高亮；点击菜单外区域收起。
 - **project-btn**：上拉 `project-sheet` 显示项目列表；`create-project-btn` 为创建新项目入口（当前为提示占位），`project-sheet-close` 或遮罩点击收起。
 - **input-textarea**：Enter 换行，不触发发送；发送仅通过 `send-btn`。
-- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`。收到 `reasoning` 时写入 `reasoning-block` 并支持展开；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
+- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`、新会话绑定目录时带 `workspacePath`。收到 `system` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_start` 把对应工具标为 on；收到 `tool_end` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
 - **stop-btn**：生成中可见，点击中止当前流并保留已收到的内容。
 - **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 与 **speak-toggle** 语音朗读、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。
 - **mermaid 块工具栏**：每个图表块带三个图标按钮——切换源码/图像、复制源码、放大查看；SVG 块额外带「重播动画」按钮以重置 SMIL 时间线。放大后打开 `mermaid-viewer`，其顶栏提供返回、复制源码、源码/图表切换、旋转。消息发送完成（忙碌结束）后重新渲染一次，确保图表块在流式结束后正确生成。`mermaid-rotate-btn` 每点一次把内容 +90°（0/90/180/270 循环），用于长宽比很大的图在窄屏上查看；打开查看页时旋转角重置为 0。
@@ -497,7 +516,9 @@ app-shell
 - **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
 - **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
-- **device-unlock**：未授予「所有文件访问权限」时不弹整页引导，用户触及浏览/导入才在原地显示；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权并进入已授权态。
+- **device-unlock**：未授予「所有文件访问权限」时进入设备目录页即常驻显示（非整页遮罩，目录列表仍可见）；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权，已授权则隐藏引导条。会话下拉未授权时不显示「新建会话」，只提示需先授权。
+- **dir-entry-chat**：下拉该设备目录归属的会话表（`session.list` 按 `workspacePath` 过滤）；点会话打开历史，`dir-session-new` 新建会话并在首次 `chat.send` 传 `workspacePath` 自动绑定 workspace。`chat-workspace` 回显目录名，绑定目录被移除时标记失效并提示重新绑定。
+- 工具审批弹层：默认全部工具不弹，仅 `fs.delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
 
 **设置与服务**
 
@@ -549,14 +570,15 @@ app-shell
 - 新会话显示空态与推荐问题，点击推荐问题可直接发送。
 - 输入区上方入口栏含工作站（电脑图标）与项目（文件夹图标）；工作站可切换移动端/云端并高亮当前项，项目上拉列表并含创建新项目。
 - 输入框常态右侧只有语音与添加两个按钮；输入内容后两按钮隐藏、右下角输入框内出现覆盖其上的发送按钮；输入框高度随内容增长至上限；回车只换行不发送，发送仅通过发送按钮；点击语音按钮输入框变为「按住说话」并显示键盘按钮，点击键盘按钮回到文本输入。
-- 模式栏的深度思考与智能搜索开关点击后高亮，切换会话后重置。
-- 未启用深度思考时发送不产生 `reasoning` 事件；启用后恢复思维链。
+- 模式栏深度思考默认高亮启用、可点击切换，切换会话后重置回启用；智能搜索置灰禁用，点击提示未接入。
+- 深度思考默认启用产生 `reasoning` 事件（思考块）；关闭时不产生思维链。
+- 一个 turn 内多步工具调用时，各步消息连续排列、不渲染分隔线或步次标签；操作行只出现在最后一条助手消息。工具调用块默认折叠，并以颜色区分 wait（灰）/on（高亮）/over（常规）：模型一次返回全部调用时先全部置 wait，随后逐个 on→over，其余保持 wait。
 - 发送一条消息后出现用户与助手两条消息，助手消息随 `token` 增量增长并出现回复操作行。
 - 助手回复中的 Markdown 表格、mermaid 图与 svg 代码块正确渲染；图表块可切换源码/图像、复制源码、放大全屏查看并旋转 0/90/180/270；查看页双指只缩放图表、不缩放其它界面元素；第三方库缺失时降级为纯文本。
 - 生成中显示「停止生成」，点击后保留已生成内容。
 - 侧边栏能列出会话，点击后载入对应会话并自动收起。
 - 附件菜单能导入本地文件并在输入框显示文件名标签；文件面板能读取 workspace 文件内容。
-- 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `providers.json` 等配置）与文件并导入；「专用目录」经 SAF 绑定目录后可浏览文件并导入；「设备目录」预置 Download、可添加/切换/移除多个目录，经「所有文件访问权限」用 File API 浏览与导入，未授权时按需显示解锁引导。
+- 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `providers.json` 等配置）与文件并导入；「专用目录」经 SAF 绑定目录后可浏览文件并导入；「设备目录」预置 Download、可添加/切换/移除多个目录，经「所有文件访问权限」用 File API 浏览与导入，未授权时常驻显示授权引导条、不提供新建会话，绑定会话无法进入。
 - provider 配置面板能读回并保存 providers JSON。
 - 背景设置提供跟随系统、浅色模式、深色模式三选一，默认跟随系统；选择后即时生效并在重启后保留。
 - 设置面板能开启对外服务并回显地址与令牌，开启后另一终端经 HTTP/SSE 完成一次对话；无令牌请求被拒绝。

@@ -36,8 +36,9 @@ class RpcRouter(
         private const val MAX_READ = 200000
 
         private val ALLOWED_PARAMS = mapOf(
-            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search"),
-            "session.list" to setOf("workspace_id", "includeDeleted"),
+            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath"),
+            "session.list" to setOf("workspace_id", "workspacePath", "includeDeleted"),
+            "session.delete" to setOf("sessionId"),
             "message.list" to setOf("step_id"),
             "models.capabilities" to setOf("provider", "model"),
             "fs.read" to setOf("path"),
@@ -56,7 +57,9 @@ class RpcRouter(
         validate(request.fn, params)
         return when (request.fn) {
             AppConfig.CMD_CHAT_SEND -> core.chat(params, emit)
-            AppConfig.CMD_SESSION_LIST -> core.listSessions()
+            AppConfig.CMD_SESSION_LIST -> core.listSessions(params.string("workspacePath"))
+            AppConfig.CMD_SESSION_DELETE ->
+                core.deleteSession(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))
             AppConfig.CMD_MESSAGE_LIST ->
                 core.listMessages(params.long("step_id") ?: throw IllegalArgumentException("step_id 不能为空"))
             AppConfig.CMD_MODELS_CAPABILITIES ->
@@ -92,6 +95,7 @@ class RpcRouter(
         when (fn) {
             "chat.send" -> require(params["messages"] is JsonArray) { "messages 必须是数组" }
             "message.list" -> require(params["step_id"] != null) { "step_id 不能为空" }
+            "session.delete" -> require(params["sessionId"] != null) { "sessionId 不能为空" }
             "models.capabilities" -> require(params["model"] != null) { "model 不能为空" }
             "fs.read" -> require(params["path"] != null) { "path 不能为空" }
             "storage.access" -> {

@@ -8,11 +8,17 @@
     composerMode: "normal",
     sessionId: null,
     sessionTitle: "Mobile Agent",
+    pendingWorkspacePath: "",
+    activeWorkspacePath: "",
     messages: [],
     busy: false,
     stopped: false,
     pendingPerm: null,
     currentItem: null,
+    actionTargetId: null,
+    actionTargetTitle: "",
+    currentStepSeq: 0,
+    currentTurn: 1,
     cloudSub: "storage",
     cloudPath: "",
     dedicatedPath: "",
@@ -63,13 +69,14 @@
   }
 
   function resetSessionToggles() {
-    state.deepThink = false;
+    state.deepThink = true;
     state.search = false;
-    ["deep-think-toggle", "smart-search-toggle"].forEach(function (id) {
-      var node = $(id);
-      node.classList.remove("active");
-      node.setAttribute("aria-pressed", "false");
-    });
+    var deep = $("deep-think-toggle");
+    deep.classList.add("active");
+    deep.setAttribute("aria-pressed", "true");
+    var search = $("smart-search-toggle");
+    search.classList.remove("active");
+    search.setAttribute("aria-pressed", "false");
   }
 
   function formatTime(ms) {
@@ -195,8 +202,25 @@
 
   function showPermission(event) {
     state.pendingPerm = event.id;
-    $("permission-text").textContent =
-      "工具 " + (event.name || "") + " 请求执行，参数 " + (event.arguments || "");
+    var text = $("permission-text");
+    text.textContent = "";
+    if (event.display) {
+      var strong = document.createElement("strong");
+      strong.textContent = event.display;
+      text.appendChild(strong);
+      text.appendChild(document.createElement("br"));
+    }
+    if (event.warning) {
+      var warn = document.createElement("span");
+      warn.className = "perm-warning";
+      warn.textContent = event.warning;
+      text.appendChild(warn);
+      text.appendChild(document.createElement("br"));
+    }
+    var detail = document.createElement("span");
+    detail.className = "perm-detail";
+    detail.textContent = "工具 " + (event.name || "") + "，参数 " + (event.arguments || "");
+    text.appendChild(detail);
     $("permission-modal").classList.remove("hidden");
   }
 
@@ -210,6 +234,55 @@
 
   function showError(error) {
     setStatus("错误: " + error.message, false);
+  }
+
+  function confirmDelete(message, onConfirm) {
+    $("confirm-text").textContent = message || "确定删除这个会话吗？此操作不可恢复。";
+    $("confirm-modal").classList.remove("hidden");
+    $("confirm-ok-btn").onclick = function () {
+      $("confirm-modal").classList.add("hidden");
+      onConfirm();
+    };
+  }
+
+  function deleteSession(sessionId) {
+    if (!sessionId) return;
+    call("session.delete", { sessionId: sessionId })
+      .then(function () {
+        var wasCurrent = state.sessionId === sessionId;
+        setStatus("已删除会话", true);
+        if (wasCurrent) newSession();
+        return loadSessions();
+      })
+      .catch(showError);
+  }
+
+  // 在指定位置弹出会话操作表（长按列表项用）。
+  function openSessionActions(sessionId, title, x, y) {
+    state.actionTargetId = sessionId;
+    state.actionTargetTitle = title || "这个会话";
+    var sheet = $("session-action-sheet");
+    sheet.classList.remove("hidden");
+    var maxX = window.innerWidth - 180;
+    var maxY = window.innerHeight - 200;
+    sheet.style.left = Math.max(8, Math.min(x, maxX)) + "px";
+    sheet.style.top = Math.max(8, Math.min(y, maxY)) + "px";
+  }
+
+  // 顶栏下拉与列表长按共用同一批操作项的点击处理。
+  function handleSessionAction(node) {
+    $("session-menu").classList.add("hidden");
+    $("session-action-sheet").classList.add("hidden");
+    var targetId = state.actionTargetId;
+    var title = state.actionTargetTitle || "这个会话";
+    if (node.classList.contains("danger")) {
+      if (!targetId) { placeholder("新会话尚未保存"); return; }
+      confirmDelete("确定删除会话「" + title + "」吗？此操作不可恢复。", function () {
+        deleteSession(targetId);
+      });
+    } else {
+      placeholder(node.textContent + "（未开放）");
+    }
   }
 
   /* ---------- 导航 ---------- */
@@ -546,21 +619,55 @@
     return row;
   }
 
+  function makeBlock(cls, label, body, defaultOpen) {
+    var details = document.createElement("details");
+    details.className = cls;
+    if (defaultOpen) details.open = true;
+    var summary = document.createElement("summary");
+    summary.innerHTML = '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span></span>';
+    summary.querySelector("span").textContent = label;
+    var content = document.createElement("div");
+    content.className = "block-content";
+    content.textContent = body || "";
+    details.appendChild(summary);
+    details.appendChild(content);
+    return details;
+  }
+
   function renderMessages() {
     var box = $("message-list");
     var welcome = $("welcome-state");
     if (welcome) welcome.classList.toggle("hidden", state.messages.length > 0);
     box.querySelectorAll(".message").forEach(function (node) { node.remove(); });
-    state.messages.forEach(function (m) {
+    var lastAssistant = -1;
+    for (var li = state.messages.length - 1; li >= 0; li--) {
+      if (state.messages[li].role === "assistant") { lastAssistant = li; break; }
+    }
+    state.messages.forEach(function (m, idx) {
       var row = document.createElement("div");
-      row.className = "message " + (m.role === "user" ? "user" : "assistant");
-      if (m.role === "assistant" && m.thought && m.thought !== "null") {
+      row.className = "message " + m.role;
+
+      if (m.role === "system") {
+        row.appendChild(makeBlock("system-block", "系统提示", m.content || "", false));
+        box.appendChild(row);
+        return;
+      }
+      if (m.role === "tool") {
+        row.appendChild(makeBlock("tool-result-block", "工具结果", m.content || "", true));
+        box.appendChild(row);
+        return;
+      }
+
+      var isAssistant = m.role === "assistant";
+      if (isAssistant && m.thought && m.thought !== "null") {
         var details = document.createElement("details");
         details.className = "reasoning-block";
         details.open = !!m.thoughtExpanded;
         var summary = document.createElement("summary");
         summary.innerHTML = '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span>深度思考</span>';
-        summary.onclick = function () { m.thoughtExpanded = details.open; };
+        // 点击时浏览器尚未切换 open（默认行为在 click 之后），读到的是旧值，
+        // 故取反立即写入新状态；流式重绘据此重建，展开得以保持。
+        summary.onclick = function () { m.thoughtExpanded = !details.open; };
         var content = document.createElement("div");
         content.className = "reasoning-content";
         content.textContent = m.thought;
@@ -570,14 +677,23 @@
       }
       var bubble = document.createElement("div");
       bubble.className = "message-bubble";
-      if (m.role === "assistant") {
+      if (isAssistant) {
         renderMarkdown(bubble, m.content || "");
         renderMermaid(bubble);
       } else {
         bubble.textContent = m.content || "";
       }
       row.appendChild(bubble);
-      if (m.role === "assistant") row.appendChild(actionRow(m));
+      // 工具调用排在回答之后：每步结构为 思考 → 回答 → 工具。
+      if (isAssistant && m.toolCalls && m.toolCalls.length) {
+        m.toolCalls.forEach(function (call) {
+          var body = "参数：" + (call.arguments || "{}");
+          if (call.result) body += "\n结果：" + call.result;
+          var block = makeBlock("tool-call-block state-" + (call.state || "over"), "调用工具 · " + (call.name || ""), body, false);
+          row.appendChild(block);
+        });
+      }
+      if (isAssistant && idx === lastAssistant) row.appendChild(actionRow(m));
       box.appendChild(row);
     });
     box.scrollTop = box.scrollHeight;
@@ -628,6 +744,7 @@
       button.dataset.id = String(s.sessionId);
       button.dataset.steps = JSON.stringify(s.stepIds || []);
       button.dataset.title = s.title || "未命名会话";
+      button.dataset.workspace = s.workspacePath || "";
       var name = document.createElement("span");
       name.className = "conversation-title";
       name.textContent = s.title || "未命名会话";
@@ -637,8 +754,38 @@
       button.appendChild(name);
       button.appendChild(updated);
       button.onclick = function () {
-        openSession(Number(button.dataset.id), JSON.parse(button.dataset.steps || "[]"), button.dataset.title);
+        if (Date.now() < (state.suppressClickUntil || 0)) return;
+        openSession(Number(button.dataset.id), JSON.parse(button.dataset.steps || "[]"), button.dataset.title, button.dataset.workspace);
       };
+      var pressTimer = null;
+      var startX = 0, startY = 0;
+      function beginPress(x, y) {
+        startX = x; startY = y;
+        pressTimer = setTimeout(function () {
+          pressTimer = null;
+          state.suppressClickUntil = Date.now() + 600;
+          var rect = button.getBoundingClientRect();
+          openSessionActions(Number(button.dataset.id), button.dataset.title, rect.left + 40, rect.bottom);
+        }, 500);
+      }
+      function cancelPress() { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } }
+      button.addEventListener("touchstart", function (e) { beginPress(e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+      button.addEventListener("touchmove", function (e) {
+        if (Math.abs(e.touches[0].clientX - startX) > 10 || Math.abs(e.touches[0].clientY - startY) > 10) cancelPress();
+      }, { passive: true });
+      button.addEventListener("touchend", cancelPress);
+      button.addEventListener("touchcancel", cancelPress);
+      button.addEventListener("mousedown", function (e) { beginPress(e.clientX, e.clientY); });
+      button.addEventListener("mousemove", function (e) {
+        if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) cancelPress();
+      });
+      button.addEventListener("mouseup", cancelPress);
+      button.addEventListener("mouseleave", cancelPress);
+      button.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+        state.suppressClickUntil = Date.now() + 600;
+        openSessionActions(Number(button.dataset.id), button.dataset.title, e.clientX, e.clientY);
+      });
       list.appendChild(button);
     });
   }
@@ -651,25 +798,64 @@
     }).catch(showError);
   }
 
-  function openSession(id, stepIds, title) {
-    resetSessionToggles();
-    state.sessionId = id;
-    state.sessionTitle = title || "Mobile Agent";
-    $("chat-title").textContent = state.sessionTitle;
-    var steps = stepIds || [];
-    return Promise.all(steps.map(function (stepId) {
-      return call("message.list", { step_id: stepId }).then(function (result) {
-        return (result && result.messages) || [];
+  function openSession(id, stepIds, title, workspacePath) {
+    return requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
+      if (!ok) return;
+      resetSessionToggles();
+      state.sessionId = id;
+      state.sessionTitle = title || "Mobile Agent";
+      state.pendingWorkspacePath = "";
+      state.activeWorkspacePath = workspacePath || "";
+      $("chat-title").textContent = state.sessionTitle;
+      showWorkspaceBadge(workspaceNameForPath(workspacePath), false);
+      var steps = stepIds || [];
+      return Promise.all(steps.map(function (stepId) {
+        return call("message.list", { step_id: stepId }).then(function (result) {
+          return (result && result.messages) || [];
+        });
+      })).then(function (groups) {
+        // 每个 step 一组消息；按 step 分组渲染，重现 turn 内各步的分离。
+        var resultsById = {};
+        groups.forEach(function (group) {
+          group.forEach(function (m) {
+            if (m.role === "tool" && m.toolCallId) resultsById[m.toolCallId] = m.content || "";
+          });
+        });
+        var out = [];
+        var turnNo = 0;
+        var stepInTurn = 0;
+        groups.forEach(function (group, stepIndex) {
+          // 含 user 消息的 step 是一个新 turn 的第一步。
+          var startsTurn = group.some(function (m) { return m.role === "user"; });
+          if (startsTurn) { turnNo += 1; stepInTurn = 1; }
+          else { stepInTurn += 1; }
+          var stepMessages = group.filter(function (m) {
+            if (m.role !== "user" && m.role !== "assistant" && m.role !== "system") return false;
+            if (m.role === "assistant") {
+              var c = cleanText(m.content);
+              var t = cleanText(m.thought);
+              var hasCalls = m.tool_calls && m.tool_calls.length;
+              if (!c && !t && !hasCalls) return false;
+            }
+            return true;
+          }).map(function (m) {
+            var item = { role: m.role, content: cleanText(m.content), thought: cleanText(m.thought), step: stepIndex };
+            if (m.role === "assistant" && m.tool_calls && m.tool_calls.length) {
+              item.toolCalls = m.tool_calls.map(function (c) {
+                return { id: c.id, name: c.function && c.function.name, arguments: c.function && c.function.arguments, result: resultsById[c.id] || "", state: "over" };
+              });
+            }
+            return item;
+          });
+          if (!stepMessages.length) return;
+          out = out.concat(stepMessages);
+        });
+        state.currentTurn = Math.max(1, turnNo);
+        state.messages = out;
+        flushRender();
+        toggleSidebar(false);
+        openPage("chat");
       });
-    })).then(function (groups) {
-      var all = [];
-      groups.forEach(function (group) { all = all.concat(group); });
-      state.messages = all.filter(function (m) {
-        return m.role === "user" || m.role === "assistant";
-      }).map(function (m) { return { role: m.role, content: m.content, thought: m.thought || "" }; });
-      flushRender();
-      toggleSidebar(false);
-      openPage("chat");
     }).catch(showError);
   }
 
@@ -677,8 +863,11 @@
     resetSessionToggles();
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
+    state.pendingWorkspacePath = "";
+    state.activeWorkspacePath = "";
     state.messages = [];
     $("chat-title").textContent = "Mobile Agent";
+    showWorkspaceBadge("", false);
     renderMessages();
     toggleSidebar(false);
     openPage("chat");
@@ -765,29 +954,91 @@
     autoResizeInput();
     renderAttachmentTags();
 
+    // 一个新 turn 以 user 消息开始：轮号 = 已有 user 消息数 + 1。
+    var userCount = 0;
+    state.messages.forEach(function (m) { if (m.role === "user") userCount++; });
+    state.currentTurn = userCount + 1;
     state.messages.push({ role: "user", content: text });
-    var assistant = { role: "assistant", content: "", thought: "" };
+    var assistant = { role: "assistant", step: 0, content: "", thought: "", toolCalls: [] };
     state.messages.push(assistant);
+    state.currentStepSeq = 0;
     renderMessages();
 
     var params = { messages: [{ role: "user", content: text }] };
     if (state.sessionId) params.sessionId = state.sessionId;
+    else if (state.pendingWorkspacePath) {
+      params.workspacePath = state.pendingWorkspacePath;
+      state.activeWorkspacePath = state.pendingWorkspacePath;
+    }
     if (state.model) params.model = state.model;
     if (!state.deepThink) params.effort = "none";
     if (state.search) params.search = true;
 
     call("chat.send", params, function (event) {
       if (state.stopped) return;
+      if (event.type === "step-start") {
+        var seq = Number(event.seq) || 0;
+        state.currentStepSeq = seq;
+        if (seq > 0) {
+          assistant = { role: "assistant", step: seq, content: "", thought: "", toolCalls: [] };
+          state.messages.push(assistant);
+        }
+        scheduleRender();
+        return;
+      }
+      if (event.type === "step-done" || event.type === "turn-end") {
+        scheduleRender();
+        return;
+      }
       if (event.type === "reasoning") {
         assistant.thought += deltaText(event.delta);
+        scheduleRender();
+        return;
+      }
+      if (event.type === "system") {
+        if (!state.messages.some(function (m) { return m.role === "system"; })) {
+          state.messages.unshift({ role: "system", content: event.content || "" });
+        }
+        scheduleRender();
+        return;
+      }
+      if (event.type === "tool_calls") {
+        // 本步全部工具调用一次性到位：先全部渲染为 wait。
+        var calls = (event.calls || []).map(function (c) {
+          return {
+            id: c.id,
+            name: c.function && c.function.name,
+            arguments: c.function && c.function.arguments,
+            result: "", state: "wait",
+          };
+        });
+        assistant.toolCalls = assistant.toolCalls.concat(calls);
+        scheduleRender();
+        return;
+      }
+      if (event.type === "tool_start") {
+        var tc = findToolCall(assistant, event.id);
+        if (tc) tc.state = "on";
+        scheduleRender();
+        return;
+      }
+      if (event.type === "tool_end") {
+        var tc2 = findToolCall(assistant, event.id);
+        if (tc2) { tc2.state = "over"; tc2.result = event.content || ""; }
         scheduleRender();
         return;
       }
       assistant.content += deltaText(event.delta);
       scheduleRender();
     }).then(function (result) {
-      if (result && typeof result.content === "string") assistant.content = result.content;
+      if (result && typeof result.content === "string") {
+        assistant.content = cleanText(result.content);
+        if (state.activeWorkspacePath && result.content.indexOf("绑定的设备目录已移除") >= 0) {
+          showWorkspaceBadge(workspaceNameForPath(state.activeWorkspacePath), true);
+        }
+      }
       flushRender();
+      state.pendingWorkspacePath = "";
       if (state.sessionId) return null;
       return call("session.list").then(function (list) {
         var items = (list && list.sessions) || [];
@@ -1068,6 +1319,8 @@
       var entries = (result && result.entries) || [];
       var activeId = result && result.activeId;
       $("device-status").textContent = "设备目录（" + entries.length + "）";
+      // 未授权时常驻授权引导条（含「去开启」），不让用户在功能缺失状态下无提示地使用。
+      $("device-unlock").classList.toggle("hidden", state.deviceAuthorized);
       renderDeviceEntries(entries, activeId);
       if (state.deviceAuthorized && activeId) {
         var active = null;
@@ -1094,7 +1347,10 @@
       return;
     }
     entries.forEach(function (entry) {
-      var item = document.createElement("button");
+      var wrap = document.createElement("div");
+      wrap.className = "dir-entry";
+
+      var item = document.createElement("div");
       item.className = "dir-entry-item" + (entry.id === activeId ? " active" : "");
       var meta = document.createElement("span");
       meta.className = "dir-entry-meta";
@@ -1107,6 +1363,12 @@
       meta.appendChild(name);
       meta.appendChild(path);
       item.appendChild(meta);
+
+      var chatBtn = document.createElement("button");
+      chatBtn.className = "dir-entry-chat";
+      chatBtn.textContent = "会话 ▾";
+      item.appendChild(chatBtn);
+
       var remove = document.createElement("button");
       remove.className = "dir-entry-remove";
       remove.textContent = "移除";
@@ -1122,8 +1384,130 @@
           .then(function () { state.devicePath = ""; refreshDevice(); })
           .catch(showError);
       };
-      list.appendChild(item);
+
+      var panel = document.createElement("div");
+      panel.className = "dir-entry-sessions hidden";
+      chatBtn.onclick = function (event) {
+        event.stopPropagation();
+        if (panel.classList.contains("hidden")) {
+          loadWorkspaceSessions(entry, panel);
+          panel.classList.remove("hidden");
+          chatBtn.textContent = "会话 ▴";
+        } else {
+          panel.classList.add("hidden");
+          chatBtn.textContent = "会话 ▾";
+        }
+      };
+
+      wrap.appendChild(item);
+      wrap.appendChild(panel);
+      list.appendChild(wrap);
     });
+  }
+
+  function findToolCall(assistant, id) {
+    for (var i = 0; i < assistant.toolCalls.length; i++) {
+      if (assistant.toolCalls[i].id === id) return assistant.toolCalls[i];
+    }
+    return null;
+  }
+
+  // 历史数据里可能有模型误输出的 "null"/"undefined" 占位文本，渲染前清理。
+  function cleanText(value) {
+    var text = value == null ? "" : String(value);
+    if (text.trim() === "null" || text.trim() === "undefined") return "";
+    // 去掉尾部连续拼接的 null/undefined 占位（如「继续移动文件：nullnullnull」）。
+    return text.replace(/(?:null|undefined)+$/, "").trimEnd();
+  }
+
+  function loadWorkspaceSessions(entry, panel) {
+    panel.textContent = "";
+    call("session.list", { workspacePath: entry.path }).then(function (result) {
+      var items = (result && result.sessions) || [];
+      items.forEach(function (s) {
+        var button = document.createElement("button");
+        button.className = "dir-session-item";
+        button.textContent = s.title || "未命名会话";
+        button.onclick = function (event) {
+          event.stopPropagation();
+          openSession(Number(s.sessionId), s.stepIds || [], s.title, s.workspacePath || entry.path);
+        };
+        panel.appendChild(button);
+      });
+      if (!items.length) {
+        var note = document.createElement("p");
+        note.className = "placeholder-note";
+        note.textContent = "该目录还没有会话";
+        panel.appendChild(note);
+      }
+      if (state.deviceAuthorized) {
+        var fresh = document.createElement("button");
+        fresh.className = "dir-session-new";
+        fresh.textContent = "＋ 新建会话";
+        fresh.onclick = function (event) {
+          event.stopPropagation();
+          newSessionForWorkspace(entry.path, entry.name || entry.path);
+        };
+        panel.appendChild(fresh);
+      } else {
+        var hint = document.createElement("p");
+        hint.className = "placeholder-note";
+        hint.textContent = "需先开启「所有文件访问权限」才能新建会话";
+        panel.appendChild(hint);
+      }
+    }).catch(showError);
+  }
+
+  // 绑定设备目录的会话在使用前必须有「所有文件访问权限」；否则切到设备目录页显示授权引导。
+  function requireDeviceAuthForSession(workspacePath) {
+    if (!workspacePath) return Promise.resolve(true);
+    return call("storage.access", { op: "status", scope: "managed" }).then(function (result) {
+      var authorized = !!(result && result.authorized);
+      state.deviceAuthorized = authorized;
+      if (authorized) return true;
+      showTab("cloud");
+      switchCloudSub("device");
+      refreshDevice();
+      setStatus("请先开启「所有文件访问权限」再使用设备目录会话", false);
+      return false;
+    });
+  }
+
+  function newSessionForWorkspace(path, name) {
+    return requireDeviceAuthForSession(path).then(function (ok) {
+      if (!ok) return;
+      resetSessionToggles();
+      state.sessionId = null;
+      state.sessionTitle = "Mobile Agent";
+      state.pendingWorkspacePath = path;
+      state.messages = [];
+      $("chat-title").textContent = "Mobile Agent";
+      showWorkspaceBadge(name, false);
+      renderMessages();
+      toggleSidebar(false);
+      openPage("chat");
+      $("input-textarea").value = "";
+      setComposerMode("normal");
+      autoResizeInput();
+      $("input-textarea").focus();
+    });
+  }
+
+  function workspaceNameForPath(path) {
+    if (!path) return "";
+    var parts = String(path).split("/").filter(function (p) { return p; });
+    return parts.length ? parts[parts.length - 1] : path;
+  }
+
+  function showWorkspaceBadge(name, invalid) {
+    var badge = $("chat-workspace");
+    if (!state.activeWorkspacePath && !state.pendingWorkspacePath) {
+      badge.classList.add("hidden");
+      return;
+    }
+    badge.classList.remove("hidden");
+    badge.textContent = (invalid ? "目录已移除 · " : "目录 · ") + (name || "");
+    badge.classList.toggle("invalid", !!invalid);
   }
 
   function ensureDeviceAuth() {
@@ -1292,15 +1676,20 @@
 
     $("chat-title").onclick = function (event) {
       event.stopPropagation();
+      state.actionTargetId = state.sessionId;
+      state.actionTargetTitle = state.sessionTitle || "这个会话";
       $("session-menu").classList.toggle("hidden");
     };
     each(".session-menu-item", function (node) {
-      $("session-menu").classList.add("hidden");
-      placeholder(node.classList.contains("danger") ? "已删除会话（演示）" : node.textContent + "（未开放）");
+      handleSessionAction(node);
     });
+    $("confirm-cancel-btn").onclick = function () { $("confirm-modal").classList.add("hidden"); };
     document.addEventListener("click", function (event) {
       if (!event.target.closest("#session-menu") && event.target !== $("chat-title")) {
         $("session-menu").classList.add("hidden");
+      }
+      if (!event.target.closest("#session-action-sheet") && !event.target.closest(".conversation-item")) {
+        $("session-action-sheet").classList.add("hidden");
       }
       if (!event.target.closest("#workstation-menu") && event.target !== $("workstation-btn")) {
         $("workstation-menu").classList.add("hidden");
@@ -1317,7 +1706,9 @@
       };
     }
     bindToggle("deep-think-toggle", "deepThink");
-    bindToggle("smart-search-toggle", "search");
+    // 智能搜索未接入联网搜索工具：置灰禁用，点击提示。
+    $("smart-search-toggle").classList.add("disabled");
+    $("smart-search-toggle").onclick = function () { placeholder("智能搜索暂未接入（无联网搜索工具）"); };
     each(".suggestion-chip", function (node) {
       $("input-textarea").value = node.textContent;
       updateComposerFromInput();
@@ -1380,6 +1771,7 @@
 
   function init() {
     bindEvents();
+    resetSessionToggles();
     bindMermaidTouch();
     renderMessages();
     renderAttachmentTags();

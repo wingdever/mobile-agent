@@ -14,6 +14,8 @@ class Workspace(private val context: Context, private val root: File) {
         canonicalRoot = root.canonicalFile.path
     }
 
+    fun rootFile(): File = canonicalRoot.let { File(it) }
+
     fun resolve(relative: String): File {
         val clean = relative.trim().trimStart('/').replace('\\', '/')
         if (clean.isEmpty()) return File(canonicalRoot)

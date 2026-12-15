@@ -10,6 +10,7 @@ object AppConfig {
 
     const val CMD_CHAT_SEND = "chat.send"
     const val CMD_SESSION_LIST = "session.list"
+    const val CMD_SESSION_DELETE = "session.delete"
     const val CMD_MESSAGE_LIST = "message.list"
     const val CMD_MODELS_CAPABILITIES = "models.capabilities"
     const val CMD_FS_READ = "fs.read"

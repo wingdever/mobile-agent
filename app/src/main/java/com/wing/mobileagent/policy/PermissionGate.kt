@@ -18,20 +18,25 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
 
     init {
         if (file.exists()) {
-            config = runCatching {
+            val loaded = runCatching {
                 json.decodeFromString<PermissionsConfig>(file.readText())
             }.getOrDefault(template())
+            // 用当前模板合并旧配置：default 取模板（避免旧文件把未知工具卡成 ask），
+            // 用户在文件里显式设置的工具项优先保留。合并后写回完成迁移。
+            config = PermissionsConfig(
+                default = template().default,
+                tools = template().tools + loaded.tools,
+            )
+            save()
         } else {
             save()
         }
     }
 
     private fun template(): PermissionsConfig = PermissionsConfig(
-        default = "ask",
+        default = "allow",
         tools = mapOf(
-            "fs.read" to "allow",
-            "fs.write" to "allow",
-            "fs.list" to "allow",
+            "fs.delete" to "ask",
         ),
     )
 
@@ -42,11 +47,17 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
 
     fun levelFor(tool: String): String = config.tools[tool] ?: config.default
 
-    suspend fun authorize(tool: String, arguments: String, emit: (RpcEvent) -> Unit): Boolean {
+    suspend fun authorize(
+        tool: String,
+        arguments: String,
+        emit: (RpcEvent) -> Unit,
+        display: String? = null,
+        warning: String? = null,
+    ): Boolean {
         return when (levelFor(tool)) {
             "allow" -> true
             "deny" -> false
-            else -> approvals.request(tool, arguments, emit).await()
+            else -> approvals.request(tool, arguments, emit, display, warning).await()
         }
     }
 }

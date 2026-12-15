@@ -11,7 +11,13 @@ import java.util.concurrent.ConcurrentHashMap
 class ApprovalBus {
     private val pending = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
 
-    fun request(tool: String, arguments: String, emit: (RpcEvent) -> Unit): Deferred<Boolean> {
+    fun request(
+        tool: String,
+        arguments: String,
+        emit: (RpcEvent) -> Unit,
+        display: String? = null,
+        warning: String? = null,
+    ): Deferred<Boolean> {
         val confirmationId = UUID.randomUUID().toString()
         val deferred = CompletableDeferred<Boolean>()
         pending[confirmationId] = deferred
@@ -23,6 +29,8 @@ class ApprovalBus {
                     put("name", tool)
                     put("arguments", arguments)
                     put("permission", "ask")
+                    if (!display.isNullOrBlank()) put("display", display)
+                    if (!warning.isNullOrBlank()) put("warning", warning)
                 },
             ),
         )

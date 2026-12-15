@@ -43,7 +43,7 @@ SAF：`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile` + `ContentResolver`。绑定�
 - API 30 以下由 `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` 运行时权限兜底；主路径为 targetSdk 35 下的「所有文件访问权限」。
 - 不申请其他提权。
 
-引导时机采用「用到才提示」：进入设备目录子页不弹整页引导，列表照常显示预置的 Download；用户点目录或文件要浏览、导入时，才在原地显示解锁引导，点「去开启」跳 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` 对应本应用的设置页。启动时仍做授权检测，但不据此弹引导。每次操作前重新检测权限是否仍在，失效则回到引导态。
+授权引导：进入设备目录子页时若未授予，页面顶部常驻授权引导条（说明 + 「去开启」），目录列表照常显示预置的 Download，不让用户在功能缺失状态下无提示地使用。「去开启」跳 `Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` 对应本应用的设置页，返回后重新检测，已授权则隐藏引导条。目录条目的会话下拉未授权时不提供新建会话，只提示需先授权。绑定设备目录的会话在新建或打开时先检测授权，未授权不进入会话、切到设备目录页显示引导，授权后用户自行决定下一步。每次操作前重新检测权限是否仍在，失效则回到引导态。
 
 ### 接口
 
@@ -90,7 +90,7 @@ SAF：`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile` + `ContentResolver`。绑定�
 - 当前目录浏览器，复用与专用目录相同的浏览、查看、导入控件。
 - 「添加目录」按钮：打开内置目录浏览器（从 `/sdcard` 起，File API），选中目录后调用 `managed.add`。
 - 列表为空时显示空态，保留「添加目录」入口。
-- 未授权时不弹整页引导；用户触及浏览/导入时在原地显示解锁引导与「去开启」按钮。
+- 未授权时页面顶部常驻授权引导条（说明 + 「去开启」），目录列表仍可见；会话下拉不提供新建会话，绑定设备目录的会话无法进入。
 
 ## 实现改动清单
 
@@ -100,12 +100,12 @@ SAF：`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile` + `ContentResolver`。绑定�
 - `app/src/main/java/com/wing/mobileagent/bridge/AgentBridge.kt`：`pickStorageDir` 保持；新增 `openManageStorageSettings`。
 - `app/src/main/java/com/wing/mobileagent/MainActivity.kt`：目录选择器保持；按需处理的授权状态回传。
 - `app/src/main/assets/web/index.html`：云盘子页拆为专用目录与设备目录两个 subpage。
-- `app/src/main/assets/web/app.js`：两个子页各自状态与事件，scope 传参，设备目录的按需解锁引导。
-- 文档同步：`docs/local-storage.md`（已按此规划编写，待补入「设备目录」命名与按需提示两处）、`docs/ui.md`、`docs/architecture.md`。
+- `app/src/main/assets/web/app.js`：两个子页各自状态与事件，scope 传参，设备目录的常驻授权引导与会话入口拦截。
+- 文档同步：`docs/local-storage.md`、`docs/ui.md`、`docs/architecture.md`。
 
 ## 验收
 
 - 专用目录：未绑定提示；选择后持久化、重启有效；重新选择释放旧权限；解除绑定回到未绑定态。
-- 设备目录：首次进入预置 Download 并设为当前；可添加多个、切换当前、移除；重启后列表与当前项保持；未授权时点浏览/导入才出现解锁引导，开启后自动进入已授权态。
+- 设备目录：首次进入预置 Download 并设为当前；可添加多个、切换当前、移除；重启后列表与当前项保持；未授权时常驻授权引导条、不提供新建会话、绑定会话无法进入，开启权限后引导条消失且会话可用。
 - 两类目录都能浏览、查看 Download 及其子目录并导入到 workspace；路径越界被拒绝。
 - 应用内存储、SSH、ADB 三个子页行为不变。

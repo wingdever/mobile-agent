@@ -16,17 +16,20 @@
 
 ## core 层
 
-- Kotlin 实现会话/轮次/step 状态机、模型调用与工具执行。
+- Kotlin 实现会话/轮次/step 状态机、模型调用与工具执行。一个 turn 内模型每步请求都携带完整工具规格，工具结果回填后可继续发起下一轮工具调用（带上限防护）；轮次与 step 持久化到本地 surface 供回放。
+- 工具循环在每个 step 边界发 `step-start`/`step-done` 生命周期事件、回合末发 `turn-end`；模型一次返回的工具调用先以 `tool_calls` 批量下发（前端全部置 wait），随后逐个 `tool_start`（on）/`tool_end`（over）执行，故工具调用呈现 wait/on/over 三态。各步消息连续排列、不渲染分隔标签，操作行只在最后一条助手消息。
 - 命令名照搬 agent 的 `<domain>.<verb>` 子集，参数与事件形状遵循 agent-specs。
+- 会话可绑定设备目录对应的 workspace；绑定会话使用完整 `fs.*` 工具集（含 mkdir/move/delete/search/stat），未绑定会话使用基础三件套。工具 path 相对工作目录根解析，拒绝绝对与越界。
+- 绑定会话注入最小 system prompt 段说明工作目录与删除边界；会话绑定的目录被移除后保留历史并提示重新绑定。
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。
-- 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。
+- 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs.delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
 
 ## 存储层
 
-- Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计。
-- App 私有目录作为 workspace，应用内自由读写。
+- Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计；另有 `workspaces` 表（`folder_path` 唯一）与 `session.workspace_id` 绑定。
+- App 私有目录作为未绑定会话的 workspace，应用内自由读写。
 - 用户文件通过系统文档选择器按需导入 workspace。
-- 本机存储分两类：专用目录经 SAF（`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile`）绑定单一根并持久化 URI 权限；设备目录经「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`）用 File API 直接访问绝对路径，默认预置 Download，可管理多个目录。两类共用 `storage.access` 按 `scope` 分流，与 `app.storage`（应用内存储）分开。
+- 本机存储分两类：专用目录经 SAF（`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile`）绑定单一根并持久化 URI 权限；设备目录经「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`）用 File API 直接访问绝对路径，默认预置 Download，可管理多个目录。两类共用 `storage.access` 按 `scope` 分流，与 `app.storage`（应用内存储）分开。未授予「所有文件访问权限」时 File API 只能枚举共享目录的目录名、看不到其他应用的文件，因此绑定设备目录的会话在执行工具前必须校验授权，未授权直接提示去开启、不调用模型。
 
 ## 模型层
 

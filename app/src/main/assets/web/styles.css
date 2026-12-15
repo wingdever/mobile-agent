@@ -58,9 +58,14 @@ body {
 }
 #sidebar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 #sidebar-actions button {
-  flex: 1 1 auto; display: inline-flex; align-items: center;
+  display: inline-flex; align-items: center;
   justify-content: center; gap: 4px;
 }
+/* 主页使用频率最高，独占一行；新对话/临时对话/搜索挤在下一行平分。 */
+#sidebar-actions #home-btn { flex: 1 1 100%; }
+#sidebar-actions #new-chat-btn,
+#sidebar-actions #temp-chat-btn,
+#sidebar-actions #sidebar-search-btn { flex: 1 1 0; min-width: 0; }
 #sidebar-sections { flex: 1; min-height: 0; overflow-y: auto; }
 #sidebar-footer {
   display: flex; align-items: center; gap: 8px;
@@ -167,6 +172,20 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .dir-entry-name { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir-entry-path { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir-entry-remove { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); padding: 4px 8px; cursor: pointer; min-height: 32px; }
+.dir-entry-chat { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--accent); padding: 4px 8px; cursor: pointer; min-height: 32px; }
+.dir-entry-sessions { padding: 4px 12px 8px 20px; border-bottom: 1px solid var(--line); }
+.dir-session-item, .dir-session-new { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); padding: 8px 4px; cursor: pointer; min-height: 36px; font-size: 13px; }
+.dir-session-new { color: var(--accent); font-weight: 600; }
+#chat-workspace { display: block; font-size: 12px; color: var(--muted); }
+#chat-workspace.invalid { color: var(--danger, #e5484d); }
+.perm-warning { color: var(--danger, #e5484d); font-weight: 600; }
+.perm-detail { color: var(--muted); font-size: 12px; word-break: break-all; }
+#session-action-sheet {
+  position: fixed; z-index: 45; background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.2); padding: 6px; min-width: 160px;
+}
+#session-action-sheet button { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); padding: 12px; cursor: pointer; min-height: 44px; }
+#session-action-sheet button.danger { color: var(--danger); }
 .dir-actions { display: flex; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
 .dir-actions button { flex: 1; }
 #device-unlock { padding: 12px; border-bottom: 1px solid var(--line); }
@@ -226,6 +245,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .feature-toggle.active {
   color: var(--accent); border-color: var(--accent); background: var(--user-bubble);
 }
+.feature-toggle.disabled { opacity: .5; cursor: not-allowed; }
 #message-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
 #welcome-state { text-align: center; padding-top: 18vh; }
 #welcome-avatar { width: 64px; height: 64px; font-size: 24px; margin: 0 auto 12px; }
@@ -323,6 +343,20 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .reasoning-chevron { transition: transform .2s; }
 .reasoning-block[open] .reasoning-chevron { transform: rotate(90deg); }
 .reasoning-content { padding: 4px 10px 8px; white-space: pre-wrap; }
+.system-block { margin-bottom: 8px; border-left: 2px solid var(--accent); color: var(--muted); font-size: 13px; }
+.tool-call-block { margin-bottom: 8px; border-left: 2px solid var(--accent); color: var(--text); font-size: 13px; }
+/* 工具调用三态：wait 灰、on 高亮、over 常规。 */
+.tool-call-block.state-wait { border-left-color: var(--muted); color: var(--muted); opacity: .7; }
+.tool-call-block.state-on { border-left-color: var(--warning, #f5a524); color: var(--warning, #f5a524); }
+.tool-call-block.state-over { border-left-color: var(--accent); color: var(--text); }
+.tool-result-block { margin-bottom: 8px; border-left: 2px solid var(--ok); color: var(--muted); font-size: 13px; }
+.system-block summary, .tool-call-block summary, .tool-result-block summary {
+  display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px 10px;
+  list-style: none; font-weight: 600;
+}
+.system-block summary::-webkit-details-marker, .tool-call-block summary::-webkit-details-marker, .tool-result-block summary::-webkit-details-marker { display: none; }
+.system-block[open] .reasoning-chevron, .tool-call-block[open] .reasoning-chevron, .tool-result-block[open] .reasoning-chevron { transform: rotate(90deg); }
+.block-content { padding: 4px 10px 8px; white-space: pre-wrap; word-break: break-all; font: 12px/1.5 ui-monospace, monospace; }
 .assistant-actions { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 6px; }
 .assistant-actions button {
   border: 0; background: transparent; color: var(--muted);
@@ -369,7 +403,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 
 /* 输入区三态 */
 #composer {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex: none;
+  display: flex; flex-direction: column; gap: 8px; flex: none;
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--line); background: var(--bg);
 }
@@ -377,30 +411,40 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   width: 44px; height: 44px; min-width: 44px; min-height: 44px;
   padding: 0; justify-content: center; align-items: center;
 }
-#input-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
-#attachment-tags { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+#attachment-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .attachment-tag { border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; font-size: 12px; background: var(--panel); cursor: pointer; }
+/* 输入条：文本框与语音条叠放，操作按钮绝对定位覆盖在两端，三种模式同一形态。 */
+#input-bar { position: relative; width: 100%; }
+#input-wrap { position: relative; width: 100%; display: flex; }
 #input-textarea {
   width: 100%; min-width: 0; min-height: 44px; resize: none; max-height: 120px; overflow-y: auto;
   border: 1px solid var(--line); border-radius: 18px;
-  padding: 9px 56px 9px 12px; font: inherit; line-height: 24px;
+  padding: 9px 100px 9px 12px; font: inherit; line-height: 24px;
   background: var(--bg); color: var(--text);
 }
+/* 常态按钮覆盖在输入框右侧；内容态发送按钮覆盖在右侧；语音态键盘按钮覆盖在语音条右侧。 */
 #composer #voice-btn, #composer #plus-btn, #composer #send-btn,
 #composer #hold-to-talk-btn, #composer #keyboard-btn { display: none; }
-#composer.mode-normal #voice-btn, #composer.mode-normal #plus-btn { display: flex; }
-#composer.mode-content #send-btn { display: flex; }
-#composer.mode-content #voice-btn, #composer.mode-content #plus-btn { display: none; }
-#composer.mode-voice #input-wrap { display: none; }
-#composer.mode-voice #hold-to-talk-btn { display: flex; flex: 1; align-items: center; justify-content: center; }
-#composer.mode-voice #keyboard-btn { display: flex; }
-#hold-to-talk-btn {
-  border: 1px solid var(--line); border-radius: 18px; background: var(--panel);
-  color: var(--text); height: 44px; min-height: 44px; font: inherit;
-  line-height: 1; cursor: pointer;
+#composer #voice-btn, #composer #plus-btn, #composer #send-btn, #composer #keyboard-btn {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
 }
+#composer.mode-normal #voice-btn { display: flex; right: 48px; }
+#composer.mode-normal #plus-btn { display: flex; right: 4px; }
+#composer.mode-normal #input-textarea { padding-right: 100px; }
+#composer.mode-content #send-btn { display: flex; right: 4px; }
+#composer.mode-content #voice-btn, #composer.mode-content #plus-btn { display: none; }
+#composer.mode-content #input-textarea { padding-right: 52px; }
+#composer.mode-voice #input-wrap { display: none; }
+#voice-bar { position: relative; width: 100%; display: none; }
+#composer.mode-voice #voice-bar { display: block; }
+#hold-to-talk-btn {
+  display: none; width: 100%; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--panel); color: var(--text); height: 44px; min-height: 44px;
+  font: inherit; line-height: 1; cursor: pointer;
+}
+#composer.mode-voice #hold-to-talk-btn { display: flex; align-items: center; justify-content: center; }
+#composer.mode-voice #keyboard-btn { display: flex; right: 4px; }
 #send-btn {
-  position: absolute; right: 4px; bottom: 4px;
   border: 0; border-radius: 50%; background: var(--accent); color: #fff;
   width: 36px; height: 36px; cursor: pointer; align-items: center; justify-content: center;
 }
@@ -472,10 +516,10 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #serving-row label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 #serving-row input { width: auto; }
 #serving-base-url, #serving-token { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; word-break: break-all; }
-#permission-modal {
+#permission-modal, #confirm-modal {
   position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.5);
   display: flex; align-items: center; justify-content: center; padding: 12px;
 }
-#permission-modal .panel { width: min(560px, 92vw); background: var(--bg); border-radius: 12px; padding: 18px; }
-#permission-modal h3 { margin: 0 0 10px; font-size: 17px; }
-#permission-text { word-break: break-all; }
+#permission-modal .panel, #confirm-modal .panel { width: min(560px, 92vw); background: var(--bg); border-radius: 12px; padding: 18px; }
+#permission-modal h3, #confirm-modal h3 { margin: 0 0 10px; font-size: 17px; }
+#permission-text, #confirm-text { word-break: break-all; }

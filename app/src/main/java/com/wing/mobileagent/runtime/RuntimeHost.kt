@@ -36,6 +36,7 @@ class RuntimeHost(context: Context) {
             providers = providers,
             llm = LlmClient(),
             tools = tools,
+            deviceStorage = deviceStorage,
         ),
         providers,
         workspace,
