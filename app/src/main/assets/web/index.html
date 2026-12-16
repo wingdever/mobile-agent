@@ -55,6 +55,9 @@
   <symbol id="i-spinner" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4l11-11-4-4L4 16v4zM14 6l4 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.3A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7c1 0 2-.2 2.8-.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="14" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 10h8M9 14h8M9 18h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
 </svg>
 
 <div id="app-shell">
@@ -63,6 +66,7 @@
     <div id="sidebar-actions">
       <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
       <button id="sidebar-note-btn" class="note-btn"><svg class="icon"><use href="#i-bulb"/></svg> 灵感记忆</button>
+      <button id="sidebar-voice-btn" class="voice-btn"><svg class="icon"><use href="#i-mic"/></svg> 语音转写</button>
       <button id="new-chat-btn" class="new-chat-btn"><svg class="icon"><use href="#i-plus"/></svg> 新对话</button>
       <button id="temp-chat-btn">临时对话</button>
       <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
@@ -145,6 +149,7 @@
             <button class="create-entry">music</button>
             <button class="create-entry">3d-model</button>
             <button id="note-create-entry" class="create-entry" data-create="note">note</button>
+            <button id="voice-create-entry" class="create-entry" data-create="voice">voice</button>
           </div>
           <p class="placeholder-note">其余创作入口未开放</p>
         </div>
@@ -263,6 +268,7 @@
           <button class="profile-menu-item">对话历史</button>
           <button class="profile-menu-item">使用额度</button>
           <button id="notes-menu-item" class="profile-menu-item">灵感记忆</button>
+          <button id="my-voice-menu-item" class="profile-menu-item">我的声音</button>
         </div>
       </section>
 
@@ -287,6 +293,39 @@
           <label for="note-description-input">内容</label>
           <textarea id="note-description-input" class="field" rows="8" placeholder="写下要记住的内容"></textarea>
           <div class="row"><button id="note-save-btn" class="primary">保存</button></div>
+        </div>
+      </section>
+
+      <section id="voice-page" class="down-page hidden">
+        <header id="voice-topbar" class="page-topbar">
+          <button id="voice-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">语音转写</span>
+          <button id="voice-export-all-btn" class="notes-new-btn">导出全部</button>
+        </header>
+        <p id="voice-empty" class="placeholder-note hidden">暂无录音</p>
+        <div id="voice-list"></div>
+      </section>
+
+      <section id="voice-detail-page" class="down-page hidden">
+        <header id="voice-detail-topbar" class="page-topbar">
+          <button id="voice-detail-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">录音详情</span>
+          <button id="voice-detail-delete-btn" class="icon-btn" aria-label="删除"><svg class="icon"><use href="#i-delete"/></svg></button>
+        </header>
+        <div id="voice-detail-body">
+          <div id="voice-play-bar">
+            <button id="voice-play-btn" class="primary"><svg class="icon"><use href="#i-mic"/></svg> 播放</button>
+            <span id="voice-duration" class="hint-text"></span>
+          </div>
+          <label for="voice-raw-text">原始转录</label>
+          <div id="voice-raw-text" class="voice-text-readonly"></div>
+          <label for="voice-corrected-input">修正文本</label>
+          <textarea id="voice-corrected-input" class="field" rows="6" placeholder="修正后的文本"></textarea>
+          <div id="voice-retry-row" class="row hidden"><button id="voice-retry-btn" class="ghost">重新转写</button></div>
+          <div class="row">
+            <button id="voice-save-btn" class="primary">保存</button>
+            <button id="voice-detail-export-btn" class="ghost">导出</button>
+          </div>
         </div>
       </section>
 
@@ -343,16 +382,12 @@
         </div>
         <div id="composer" class="mode-normal">
           <div id="attachment-tags"></div>
+          <div id="voice-status" class="hidden"></div>
           <div id="input-bar">
             <div id="input-wrap">
-              <textarea id="input-textarea" rows="1" placeholder="发消息或按住说话…"></textarea>
-              <button id="voice-btn" class="icon-btn" aria-label="语音输入"><svg class="icon"><use href="#i-mic"/></svg></button>
+              <textarea id="input-textarea" rows="1" placeholder="长按输入框录音…"></textarea>
               <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
               <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
-            </div>
-            <div id="voice-bar">
-              <button id="hold-to-talk-btn">按住说话</button>
-              <button id="keyboard-btn" class="icon-btn" aria-label="切换键盘"><svg class="icon"><use href="#i-keyboard"/></svg></button>
             </div>
           </div>
         </div>
@@ -445,8 +480,14 @@
       <button class="more-menu-item">导出</button>
     </div>
     <div id="settings-panel" class="hidden">
-      <h3>Provider 配置</h3>
-      <label for="providers-input">Provider 配置（JSON）</label>
+      <h3>Provider 配置（高级 JSON）</h3>
+      <label for="provider-type-select">类别</label>
+      <select id="provider-type-select" class="field">
+        <option value="llm">LLM</option>
+        <option value="asr">ASR</option>
+        <option value="t9n">T9N</option>
+      </select>
+      <label for="providers-input">Provider 配置（JSON 数组）</label>
       <textarea id="providers-input" class="field json"></textarea>
       <div class="row"><button id="save-config-btn" class="primary">保存</button></div>
       <div id="serving-row">
@@ -524,6 +565,20 @@
       <div class="row">
         <button id="rename-cancel-btn" class="ghost">取消</button>
         <button id="rename-ok-btn" class="primary">保存</button>
+      </div>
+    </section>
+  </div>
+
+  <div id="voice-transcript-modal" class="hidden">
+    <section class="panel">
+      <h3>语音转写</h3>
+      <div id="voice-transcript-hint" class="hint-text"></div>
+      <label for="voice-transcript-input">可编辑文本</label>
+      <textarea id="voice-transcript-input" class="field" rows="6"></textarea>
+      <div class="row">
+        <button id="voice-transcript-cancel-btn" class="ghost">取消</button>
+        <button id="voice-transcript-retry-btn" class="ghost hidden">重试</button>
+        <button id="voice-transcript-send-btn" class="primary">发送</button>
       </div>
     </section>
   </div>

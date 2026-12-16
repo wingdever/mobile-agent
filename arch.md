@@ -37,7 +37,7 @@ flowchart TB
     subgraph DB["存储层"]
         ROOM[("Room")]
         FS["Workspace 文件"]
-        CFG["providers.json / permissions.json"]
+        CFG["llm/asr/t9n-providers.json<br/>permissions.json"]
         SA["StorageAccess<br/>SAF 授权目录树"]
     end
 
@@ -166,6 +166,8 @@ flowchart LR
 | `storage.access` | 浏览 SAF 授权的本机目录；`op` 为 `status`/`list`/`read`/`import` |
 | `config.get` / `config.set` | 配置占位 |
 | `config.providers.get` / `.upsert` | provider 配置读写 |
+| `config.providers.presets` | 按 `type` 返回内置供应商预设清单（name/base_url/model），供 UI 新建 provider 时带出默认值 |
+| `voice.create` / `voice.list` / `voice.get` / `voice.transcribe` / `voice.update` / `voice.delete` | 语音转写记录的增删改查与转写 |
 | `control.confirm` | 审批确认（扩展 `approved:false` 拒绝） |
 
 约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面。`fs.read` 限定 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问用户授权的目录树，三者权限逐级放开。H5 的「文件面板」负责 workspace 读写与导入，云盘的「应用内存储」「本机存储」子页分别基于 `app.storage` 与 `storage.access`。
@@ -217,7 +219,7 @@ erDiagram
 ```mermaid
 flowchart LR
     FD["filesDir (App 私有)"] --> DB["agent.db"]
-    FD --> PJ["providers.json"]
+    FD --> PJ["llm/asr/t9n-providers.json"]
     FD --> MJ["permissions.json"]
     FD --> SS["serving 设置"]
     FD --> WS["workspace/"]
@@ -231,7 +233,7 @@ Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档�
 - H5 默认经 JS Bridge 与运行时通信，不经 HTTP；WebView 导航被限制在内置资源，避免 Bridge 暴露给外部页面。页面缩放被禁用，图表查看由 H5 自行处理局部缩放。
 - 自有静态资源为 `index.html`、`styles.css`、`app.js`，用相对路径兼容 file:// 与 HTTP 两种宿主。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并 gitignore，不占仓库空间；HttpAdapter 提供 `/vendor/<file>` 只读路由供 HTTP 宿主加载。
 - 模型输出以事件对象回调，Bridge 与 SSE 共用 `reasoning / token / approval-request / result / error` 形状。
-- provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。
+- provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。provider 配置按用途拆为三个独立文件 `llm-providers.json` / `asr-providers.json` / `t9n-providers.json`，各自顶层数组：LLM 按 `models[].enabled` 选模型，ASR/T9N 按 `model` 选（T9N 仅配置占位）。ASR 请求仅当 provider 配置 `language` 时才带该字段，以兼容硅基流动等不接受 `language` 的服务。各服务接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护。
 - 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树；路径均做规范化校验，越界拒绝。
 
 ## 10. 路线

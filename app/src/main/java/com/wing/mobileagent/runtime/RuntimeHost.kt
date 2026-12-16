@@ -1,10 +1,15 @@
 package com.wing.mobileagent.runtime
 
 import android.content.Context
+import com.wing.mobileagent.audio.AudioPlayer
+import com.wing.mobileagent.audio.AudioRecorder
 import com.wing.mobileagent.config.AppPaths
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.data.AppDatabase
 import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.VoiceExporter
+import com.wing.mobileagent.data.VoiceStore
+import com.wing.mobileagent.model.AsrClient
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.policy.ApprovalBus
@@ -30,11 +35,16 @@ class RuntimeHost(context: Context) {
     val workspace = Workspace(context, paths.workspaceRoot)
     val externalStorage = StorageAccess(context)
     val deviceStorage = DeviceStorage(context)
-    val providers = ProviderRegistry(paths.providersFile)
+    val providers = ProviderRegistry(paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile)
     val tools = ToolRegistry(workspace, permissions)
     val dao = AppDatabase.get(context).dao()
     val noteStore = NoteStore(dao)
     val noteTools = NoteTools(noteStore, permissions)
+    val voiceStore = VoiceStore(dao, paths.voicesDir)
+    val asrClient = AsrClient()
+    val voiceExporter = VoiceExporter(voiceStore, context.cacheDir)
+    val audioRecorder = AudioRecorder()
+    val audioPlayer = AudioPlayer()
     val router = RpcRouter(
         AgentCore(
             dao = dao,
@@ -49,6 +59,8 @@ class RuntimeHost(context: Context) {
         externalStorage,
         deviceStorage,
         noteStore,
+        voiceStore,
+        asrClient,
         context.filesDir,
         approvals,
         permissions,

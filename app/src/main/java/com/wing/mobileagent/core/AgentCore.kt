@@ -246,7 +246,7 @@ class AgentCore(
     }
 
     fun modelCapabilities(providerName: String?, modelName: String): JsonObject {
-        val candidates = providers.list()
+        val candidates = providers.listLlm()
         val providerConfig = if (!providerName.isNullOrBlank()) {
             candidates.firstOrNull { it.name == providerName }
         } else {

@@ -38,6 +38,23 @@ data class NoteEntity(
 )
 
 @Entity(
+    tableName = "voice_records",
+    indices = [Index("createdAt")],
+)
+data class VoiceRecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val audioPath: String,
+    val audioMime: String,
+    val durationMs: Long,
+    @ColumnInfo(defaultValue = "") val rawText: String = "",
+    @ColumnInfo(defaultValue = "") val correctedText: String = "",
+    @ColumnInfo(defaultValue = "pending") val status: String = "pending",
+    val error: String? = null,
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Entity(
     tableName = "turns",
     foreignKeys = [ForeignKey(
         entity = SessionEntity::class,
@@ -144,6 +161,30 @@ interface AgentDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNote(id: Long)
 
+    @Query("SELECT * FROM voice_records ORDER BY createdAt DESC")
+    suspend fun listVoiceRecords(): List<VoiceRecordEntity>
+
+    @Query("SELECT * FROM voice_records WHERE id = :id")
+    suspend fun getVoiceRecord(id: Long): VoiceRecordEntity?
+
+    @Insert
+    suspend fun insertVoiceRecord(record: VoiceRecordEntity): Long
+
+    @Query("UPDATE voice_records SET correctedText = :correctedText, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateVoiceCorrected(id: Long, correctedText: String, updatedAt: Long)
+
+    @Query(
+        "UPDATE voice_records SET rawText = :rawText, correctedText = :rawText, " +
+            "status = 'done', error = NULL, updatedAt = :updatedAt WHERE id = :id",
+    )
+    suspend fun markVoiceTranscribed(id: Long, rawText: String, updatedAt: Long)
+
+    @Query("UPDATE voice_records SET status = 'error', error = :error, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun markVoiceError(id: Long, error: String, updatedAt: Long)
+
+    @Query("DELETE FROM voice_records WHERE id = :id")
+    suspend fun deleteVoiceRecord(id: Long)
+
     @Insert
     suspend fun insertWorkspace(workspace: WorkspaceEntity): Long
 
@@ -204,8 +245,8 @@ interface AgentDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class],
-    version = 6,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, VoiceRecordEntity::class],
+    version = 7,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -230,13 +271,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `voice_records` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`audioPath` TEXT NOT NULL, " +
+                        "`audioMime` TEXT NOT NULL, " +
+                        "`durationMs` INTEGER NOT NULL, " +
+                        "`rawText` TEXT NOT NULL DEFAULT '', " +
+                        "`correctedText` TEXT NOT NULL DEFAULT '', " +
+                        "`status` TEXT NOT NULL DEFAULT 'pending', " +
+                        "`error` TEXT, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL" +
+                        ")",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_voice_records_createdAt` ON `voice_records` (`createdAt`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

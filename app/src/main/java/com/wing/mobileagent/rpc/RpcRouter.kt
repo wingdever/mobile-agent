@@ -6,8 +6,13 @@ import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.core.long
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.VoiceStore
+import com.wing.mobileagent.model.AsrClient
+import com.wing.mobileagent.model.AsrProviderConfig
 import com.wing.mobileagent.model.ProviderConfig
+import com.wing.mobileagent.model.ProviderPresets
 import com.wing.mobileagent.model.ProviderRegistry
+import com.wing.mobileagent.model.T9nProviderConfig
 import com.wing.mobileagent.policy.ApprovalBus
 import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.storage.DeviceStorage
@@ -28,6 +33,8 @@ class RpcRouter(
     private val externalStorage: StorageAccess,
     private val deviceStorage: DeviceStorage,
     private val noteStore: NoteStore,
+    private val voiceStore: VoiceStore,
+    private val asrClient: AsrClient,
     private val filesDir: File,
     private val approvals: ApprovalBus,
     private val permissions: PermissionGate,
@@ -49,14 +56,21 @@ class RpcRouter(
             "app.storage" to setOf("op", "path"),
             "config.get" to emptySet(),
             "config.set" to setOf("payload"),
-            "config.providers.get" to emptySet(),
-            "config.providers.upsert" to setOf("payload"),
+            "config.providers.get" to setOf("type"),
+            "config.providers.upsert" to setOf("type", "payload"),
+            "config.providers.presets" to setOf("type"),
             "control.confirm" to setOf("confirmationId", "approved"),
             "note.list" to emptySet(),
             "note.get" to setOf("id"),
             "note.delete" to setOf("id"),
             "note.create" to setOf("title", "description"),
             "note.update" to setOf("id", "title", "description"),
+            "voice.create" to setOf("audioPath", "audioMime", "durationMs"),
+            "voice.list" to emptySet(),
+            "voice.get" to setOf("id"),
+            "voice.transcribe" to setOf("id"),
+            "voice.update" to setOf("id", "correctedText"),
+            "voice.delete" to setOf("id"),
         )
     }
 
@@ -81,15 +95,53 @@ class RpcRouter(
             AppConfig.CMD_APP_STORAGE -> appStorage(params)
             AppConfig.CMD_CONFIG_GET -> buildJsonObject {}
             AppConfig.CMD_CONFIG_SET -> ok()
-            AppConfig.CMD_CONFIG_PROVIDERS_GET -> buildJsonObject {
-                put("providers", json.encodeToJsonElement(providers.list()))
+            AppConfig.CMD_CONFIG_PROVIDERS_GET -> {
+                val type = params.string("type") ?: "llm"
+                buildJsonObject {
+                    put("type", type)
+                    val list = when (type) {
+                        "llm" -> json.encodeToJsonElement(providers.listLlm())
+                        "asr" -> json.encodeToJsonElement(providers.listAsr())
+                        "t9n" -> json.encodeToJsonElement(providers.listT9n())
+                        else -> throw IllegalArgumentException("未知 provider 类型: $type")
+                    }
+                    put("providers", list)
+                }
             }
             AppConfig.CMD_CONFIG_PROVIDERS_UPSERT -> {
-                val next = runCatching {
-                    json.decodeFromJsonElement<List<ProviderConfig>>(params["payload"]!!)
-                }.getOrElse { throw IllegalArgumentException("payload 必须是 provider 数组") }
-                providers.save(next)
+                val type = params.string("type") ?: "llm"
+                val payload = params["payload"] ?: JsonArray(emptyList())
+                when (type) {
+                    "llm" -> providers.saveLlm(
+                        runCatching { json.decodeFromJsonElement<List<ProviderConfig>>(payload) }
+                            .getOrElse { throw IllegalArgumentException("payload 必须是 provider 数组") },
+                    )
+                    "asr" -> providers.saveAsr(
+                        runCatching { json.decodeFromJsonElement<List<AsrProviderConfig>>(payload) }
+                            .getOrElse { throw IllegalArgumentException("payload 必须是 ASR provider 数组") },
+                    )
+                    "t9n" -> providers.saveT9n(
+                        runCatching { json.decodeFromJsonElement<List<T9nProviderConfig>>(payload) }
+                            .getOrElse { throw IllegalArgumentException("payload 必须是 T9N provider 数组") },
+                    )
+                    else -> throw IllegalArgumentException("未知 provider 类型: $type")
+                }
                 ok()
+            }
+            AppConfig.CMD_CONFIG_PROVIDERS_PRESETS -> {
+                val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
+                require(type in setOf("llm", "asr", "t9n")) { "未知 provider 类型: $type" }
+                val list = ProviderPresets.forType(type).map { preset ->
+                    buildJsonObject {
+                        put("type", preset.type)
+                        put("name", preset.name)
+                        put("displayName", preset.displayName)
+                        put("base_url", preset.base_url)
+                        put("model", preset.model)
+                        preset.language?.let { put("language", it) }
+                    }
+                }
+                buildJsonObject { put("presets", json.encodeToJsonElement(list)) }
             }
             AppConfig.CMD_CONTROL_CONFIRM -> {
                 val id = params.string("confirmationId").orEmpty()
@@ -101,6 +153,12 @@ class RpcRouter(
             AppConfig.CMD_NOTE_DELETE -> noteDelete(params)
             AppConfig.CMD_NOTE_CREATE -> noteCreate(params)
             AppConfig.CMD_NOTE_UPDATE -> noteUpdate(params)
+            AppConfig.CMD_VOICE_CREATE -> voiceCreate(params)
+            AppConfig.CMD_VOICE_LIST -> voiceList()
+            AppConfig.CMD_VOICE_GET -> voiceGet(params)
+            AppConfig.CMD_VOICE_TRANSCRIBE -> voiceTranscribe(params)
+            AppConfig.CMD_VOICE_UPDATE -> voiceUpdate(params)
+            AppConfig.CMD_VOICE_DELETE -> voiceDelete(params)
             else -> throw IllegalArgumentException("未知命令: ${request.fn}")
         }
     }
@@ -126,11 +184,27 @@ class RpcRouter(
                 }
             }
             "app.storage" -> require(params["op"] != null) { "op 不能为空" }
-            "config.providers.upsert" -> require(params["payload"] is JsonArray) { "payload 必须是 provider 数组" }
+            "config.providers.upsert" -> {
+                val type = params.string("type") ?: "llm"
+                require(type in setOf("llm", "asr", "t9n")) { "未知 provider 类型: $type" }
+                require(params["payload"] is JsonArray) { "payload 必须是数组" }
+            }
+            "config.providers.presets" -> {
+                val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
+                require(type in setOf("llm", "asr", "t9n")) { "未知 provider 类型: $type" }
+            }
             "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
             "note.get", "note.delete", "note.update" -> require(params["id"] != null) { "id 不能为空" }
             "note.create", "note.update" ->
                 require(params.string("description")?.isNotBlank() == true) { "description 不能为空" }
+            "voice.create" -> {
+                require(params.string("audioPath") != null) { "audioPath 不能为空" }
+                require(params.string("audioMime") != null) { "audioMime 不能为空" }
+                require(params["durationMs"] != null) { "durationMs 不能为空" }
+            }
+            "voice.get", "voice.transcribe", "voice.delete", "voice.update" ->
+                require(params["id"] != null) { "id 不能为空" }
+            "voice.update" -> require(params["correctedText"] != null) { "correctedText 不能为空" }
         }
     }
 
@@ -327,6 +401,68 @@ class RpcRouter(
         val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
         val description = params.string("description")!!.trim()
         if (!noteStore.update(id, title, description)) throw IllegalArgumentException("笔记不存在: $id")
+        return ok()
+    }
+
+    private fun voiceRecordJson(record: com.wing.mobileagent.data.VoiceRecordEntity): JsonObject =
+        buildJsonObject {
+            put("id", record.id)
+            put("audioPath", record.audioPath)
+            put("audioMime", record.audioMime)
+            put("durationMs", record.durationMs)
+            put("rawText", record.rawText)
+            put("correctedText", record.correctedText)
+            put("status", record.status)
+            put("createdAt", record.createdAt)
+            put("updatedAt", record.updatedAt)
+            record.error?.let { put("error", it) }
+        }
+
+    private suspend fun voiceCreate(params: JsonObject): JsonObject {
+        val audioPath = params.string("audioPath")!!
+        val audioMime = params.string("audioMime")!!
+        val durationMs = params.long("durationMs") ?: throw IllegalArgumentException("durationMs 非法")
+        val id = voiceStore.create(audioPath, audioMime, durationMs)
+        return voiceRecordJson(voiceStore.get(id)!!)
+    }
+
+    private suspend fun voiceList(): JsonObject {
+        val records = voiceStore.list().map { voiceRecordJson(it) }
+        return buildJsonObject { put("records", json.encodeToJsonElement(records)) }
+    }
+
+    private suspend fun voiceGet(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
+        val record = voiceStore.get(id) ?: throw IllegalArgumentException("录音不存在: $id")
+        return buildJsonObject { put("record", voiceRecordJson(record)) }
+    }
+
+    private suspend fun voiceTranscribe(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
+        val record = voiceStore.get(id) ?: throw IllegalArgumentException("录音不存在: $id")
+        val text = runCatching {
+            val target = providers.resolveAsr(null)
+            val audio = voiceStore.resolveAudio(record.audioPath)
+            require(audio.exists()) { "音频文件不存在: ${record.audioPath}" }
+            asrClient.transcribe(target, audio)
+        }.getOrElse { e ->
+            voiceStore.markError(id, e.message ?: e::class.java.simpleName)
+            return voiceRecordJson(voiceStore.get(id)!!)
+        }
+        voiceStore.markTranscribed(id, text)
+        return voiceRecordJson(voiceStore.get(id)!!)
+    }
+
+    private suspend fun voiceUpdate(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
+        val correctedText = params.string("correctedText")!!
+        if (!voiceStore.updateCorrected(id, correctedText)) throw IllegalArgumentException("录音不存在: $id")
+        return voiceRecordJson(voiceStore.get(id)!!)
+    }
+
+    private suspend fun voiceDelete(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
+        if (!voiceStore.delete(id)) throw IllegalArgumentException("录音不存在: $id")
         return ok()
     }
 

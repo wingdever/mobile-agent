@@ -2,6 +2,7 @@ package com.wing.mobileagent.bridge
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,6 +19,7 @@ import com.wing.mobileagent.AgentService
 import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.runtime.RuntimeHost
@@ -135,6 +137,148 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
             emit(callbackId, event)
         }
     }
+
+    @JavascriptInterface
+    fun recordPermission(): Boolean =
+        androidx.core.content.ContextCompat.checkSelfPermission(appContext, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+
+    @JavascriptInterface
+    fun startRecording(callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法启动录音") }))
+            return
+        }
+        activity.requestRecordPermission { granted ->
+            if (!granted) {
+                emit(callbackId, RpcEvent("error", buildJsonObject {
+                    put("error", "permission_denied")
+                }))
+                return@requestRecordPermission
+            }
+            val result = runCatching {
+                val file = host.voiceStore.newAudioFile()
+                pendingAudioPath = file.name
+                host.audioRecorder.start(file)
+            }
+            result.fold(
+                onSuccess = { emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", true) }) })) },
+                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "启动录音失败") })) },
+            )
+        }
+    }
+
+    @JavascriptInterface
+    fun stopRecording(callbackId: String) {
+        val result = host.audioRecorder.stop()
+        if (result == null || pendingAudioPath == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "未在录音") }))
+            return
+        }
+        emit(callbackId, RpcEvent("result", buildJsonObject {
+            put("result", buildJsonObject {
+                put("audioPath", pendingAudioPath)
+                put("audioMime", result.mime)
+                put("durationMs", result.durationMs)
+            })
+        }))
+        pendingAudioPath = null
+    }
+
+    @JavascriptInterface
+    fun openAppSettings(callbackId: String) {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.parse("package:${appContext.packageName}")
+        }
+        val opened = runCatching {
+            if (context is Activity) context.startActivity(intent)
+            else appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        emit(callbackId, RpcEvent("result", buildJsonObject {
+            put("result", buildJsonObject { put("ok", opened) })
+        }))
+    }
+
+    @JavascriptInterface
+    fun playAudio(audioPath: String, callbackId: String) {
+        val result = runCatching {
+            val file = host.voiceStore.resolveAudio(audioPath)
+            require(file.exists()) { "音频文件不存在" }
+            host.audioPlayer.play(file) { emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", true) }) })) }
+        }
+        result.onFailure {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "播放失败") }))
+        }
+    }
+
+    @JavascriptInterface
+    fun stopAudio() {
+        host.audioPlayer.stop()
+    }
+
+    @JavascriptInterface
+    fun getClipboard(callbackId: String) {
+        Handler(Looper.getMainLooper()).post {
+            val text = runCatching {
+                val manager = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                manager?.primaryClip?.let { clip ->
+                    if (clip.itemCount > 0) clip.getItemAt(0).text?.toString() else null
+                }
+            }.getOrNull()
+            if (text == null) {
+                emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", false) }) }))
+            } else {
+                emit(callbackId, RpcEvent("result", buildJsonObject {
+                    put("result", buildJsonObject { put("ok", true); put("text", text) })
+                }))
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun exportVoice(idsJson: String, callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法导出") }))
+            return
+        }
+        host.scope.launch {
+            val ids = runCatching {
+                val array = org.json.JSONArray(idsJson)
+                (0 until array.length()).map { array.getLong(it) }
+            }.getOrDefault(emptyList())
+            val result = runCatching { host.voiceExporter.export(ids) }
+            result.fold(
+                onSuccess = { export ->
+                    activity.exportVoice(export.file, export.name) { uri ->
+                        if (uri == null) {
+                            emit(callbackId, RpcEvent("result", buildJsonObject {
+                                put("result", buildJsonObject { put("ok", false); put("cancelled", true) })
+                            }))
+                        } else {
+                            val written = runCatching {
+                                appContext.contentResolver.openOutputStream(uri)?.use { out ->
+                                    export.file.inputStream().use { it.copyTo(out) }
+                                } != null
+                            }.getOrDefault(false)
+                            export.file.delete()
+                            if (written) {
+                                emit(callbackId, RpcEvent("result", buildJsonObject {
+                                    put("result", buildJsonObject { put("ok", true); put("name", export.name) })
+                                }))
+                            } else {
+                                emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "写入导出文件失败") }))
+                            }
+                        }
+                    }
+                },
+                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "生成导出文件失败") })) },
+            )
+        }
+    }
+
+    private var pendingAudioPath: String? = null
 
     private fun emit(callbackId: String, event: RpcEvent) {
         val script = "window.__agentEmit(${org.json.JSONObject.quote(callbackId)}, ${event.toJsonObject()})"

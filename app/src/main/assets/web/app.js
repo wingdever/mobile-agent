@@ -38,7 +38,16 @@
     mermaidRotation: 0,
     mermaidScale: 1,
     mermaidPanX: 0,
-    mermaidPanY: 0
+    mermaidPanY: 0,
+    providerDraft: { llm: [], asr: [], t9n: [] },
+    providerPresets: { llm: [], asr: [], t9n: [] },
+    providerSub: "llm",
+    providerChoosing: null,
+    voiceDetailId: null,
+    voicePlaying: false,
+    voiceLongPressTimer: null,
+    voiceRecording: false,
+    voicePending: null
   };
   var pending = {};
   var config = { mode: "local", baseUrl: "", token: "" };
@@ -239,14 +248,19 @@
     setStatus("错误: " + error.message, false);
   }
 
-  function confirmDelete(message, onConfirm, title) {
+  function confirmAction(message, onConfirm, title, okLabel) {
     $("confirm-title").textContent = title || "删除会话";
     $("confirm-text").textContent = message || "确定删除这个会话吗？此操作不可恢复。";
+    $("confirm-ok-btn").textContent = okLabel || "删除";
     $("confirm-modal").classList.remove("hidden");
     $("confirm-ok-btn").onclick = function () {
       $("confirm-modal").classList.add("hidden");
       onConfirm();
     };
+  }
+
+  function confirmDelete(message, onConfirm, title) {
+    confirmAction(message, onConfirm, title, "删除");
   }
 
   function deleteSession(sessionId) {
@@ -368,7 +382,11 @@
     }
 
     if (page === "notes") openNotesPage();
-    else if (page === "settings") openPage("settings");
+    else if (page === "voice") openVoicePage();
+    else if (page === "voice-detail") {
+      if (saved.currentItem) openVoiceDetail(saved.currentItem);
+      else openVoicePage();
+    } else if (page === "settings") openPage("settings");
     else if (page === "settings-item") {
       if (saved.currentItem) openSettingsItem(saved.currentItem);
       else openPage("settings");
@@ -1170,6 +1188,207 @@
     }).catch(showError);
   }
 
+  function openVoicePage() {
+    openPage("voice");
+    loadVoiceList();
+  }
+
+  function loadVoiceList() {
+    return call("voice.list", {}).then(function (result) {
+      renderVoiceList((result && result.records) || []);
+    }).catch(function () { renderVoiceList([]); });
+  }
+
+  function formatDuration(ms) {
+    var total = Math.round((Number(ms) || 0) / 1000);
+    var m = Math.floor(total / 60);
+    var s = total % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  function closeRevealedVoices() {
+    var nodes = document.querySelectorAll(".voice-item.revealed");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("revealed");
+      var inner = nodes[i].querySelector(".voice-item-inner");
+      if (inner) inner.style.transform = "";
+    }
+  }
+
+  function renderVoiceList(items) {
+    var list = $("voice-list");
+    list.textContent = "";
+    $("voice-empty").classList.toggle("hidden", items.length > 0);
+    $("voice-export-all-btn").disabled = items.length === 0;
+    items.forEach(function (record) {
+      var item = document.createElement("div");
+      item.className = "voice-item";
+
+      var reveal = document.createElement("div");
+      reveal.className = "voice-delete-reveal";
+      var remove = document.createElement("button");
+      remove.className = "voice-reveal-btn";
+      remove.setAttribute("aria-label", "删除录音");
+      remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+      remove.onclick = function () {
+        confirmDelete(
+          "确定删除这条录音吗？音频与文本将被一并删除，不可恢复。",
+          function () {
+            call("voice.delete", { id: record.id }).then(loadVoiceList).catch(showError);
+          },
+          "删除录音",
+        );
+      };
+      reveal.appendChild(remove);
+
+      var inner = document.createElement("div");
+      inner.className = "voice-item-inner";
+      var preview = record.correctedText || record.rawText || "未转写";
+      var head = document.createElement("div");
+      head.className = "voice-item-head";
+      head.textContent = formatTime(record.createdAt) + " · " + formatDuration(record.durationMs);
+      var body = document.createElement("div");
+      body.className = "voice-item-preview";
+      body.textContent = preview;
+      inner.appendChild(head);
+      inner.appendChild(body);
+
+      var startX = 0, startY = 0, baseX = 0, dragging = false, decided = false;
+      item.addEventListener("touchstart", function (event) {
+        if (event.touches.length !== 1) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+        baseX = item.classList.contains("revealed") ? -64 : 0;
+        dragging = true;
+        decided = false;
+      }, { passive: true });
+      item.addEventListener("touchmove", function (event) {
+        if (!dragging || event.touches.length !== 1) return;
+        var dx = event.touches[0].clientX - startX;
+        var dy = event.touches[0].clientY - startY;
+        if (!decided) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; }
+          decided = true;
+          closeRevealedVoices();
+        }
+        if (event.cancelable) event.preventDefault();
+        var x = Math.max(-64, Math.min(0, baseX + dx));
+        inner.style.transition = "none";
+        inner.style.transform = "translateX(" + x + "px)";
+      }, { passive: false });
+      function finishSwipe() {
+        if (!dragging) return;
+        dragging = false;
+        inner.style.transition = "";
+        var match = /translateX\((-?\d+)px\)/.exec(inner.style.transform);
+        var x = match ? Number(match[1]) : (item.classList.contains("revealed") ? -64 : 0);
+        if (x <= -32) {
+          item.classList.add("revealed");
+          inner.style.transform = "translateX(-64px)";
+        } else {
+          item.classList.remove("revealed");
+          inner.style.transform = "";
+        }
+      }
+      item.addEventListener("touchend", finishSwipe);
+      item.addEventListener("touchcancel", finishSwipe);
+
+      inner.onclick = function () {
+        if (item.classList.contains("revealed")) { closeRevealedVoices(); return; }
+        openVoiceDetail(record.id);
+      };
+
+      item.appendChild(reveal);
+      item.appendChild(inner);
+      list.appendChild(item);
+    });
+  }
+
+  function openVoiceDetail(id) {
+    state.voiceDetailId = id;
+    state.currentItem = String(id);
+    state.voicePlaying = false;
+    $("voice-corrected-input").value = "";
+    $("voice-raw-text").textContent = "";
+    $("voice-duration").textContent = "";
+    $("voice-retry-row").classList.add("hidden");
+    $("voice-play-btn").textContent = "播放";
+    call("voice.get", { id: id }).then(function (result) {
+      var record = result && result.record;
+      if (!record) return;
+      $("voice-raw-text").textContent = record.rawText || "（无原始转录）";
+      $("voice-corrected-input").value = record.correctedText || "";
+      $("voice-duration").textContent = "时长 " + formatDuration(record.durationMs);
+      $("voice-retry-row").classList.toggle("hidden", record.status !== "error");
+    }).catch(showError);
+    openPage("voice-detail");
+  }
+
+  function saveVoiceDetail() {
+    var id = state.voiceDetailId;
+    if (!id) return;
+    var text = $("voice-corrected-input").value;
+    call("voice.update", { id: id, correctedText: text }).then(function () {
+      placeholder("已保存");
+    }).catch(showError);
+  }
+
+  function retryVoiceDetail() {
+    var id = state.voiceDetailId;
+    if (!id) return;
+    call("voice.transcribe", { id: id }).then(function (result) {
+      var record = result && result.record;
+      if (!record) return;
+      $("voice-raw-text").textContent = record.rawText || "（无原始转录）";
+      $("voice-corrected-input").value = record.correctedText || "";
+      $("voice-retry-row").classList.toggle("hidden", record.status !== "error");
+    }).catch(showError);
+  }
+
+  function toggleVoicePlay() {
+    if (state.voicePlaying) {
+      if (window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
+      state.voicePlaying = false;
+      $("voice-play-btn").textContent = "播放";
+      return;
+    }
+    if (!state.voiceDetailId) return;
+    call("voice.get", { id: state.voiceDetailId }).then(function (result) {
+      var record = result && result.record;
+      if (!record) return;
+      return nativeCall("playAudio")(record.audioPath).then(function () {
+        state.voicePlaying = false;
+        $("voice-play-btn").textContent = "播放";
+      });
+    }).then(function () {
+      if (!state.voicePlaying) {
+        state.voicePlaying = true;
+        $("voice-play-btn").textContent = "停止";
+      }
+    }).catch(showError);
+  }
+
+  function exportVoiceRecords(ids) {
+    if (!window.Agent || !window.Agent.exportVoice) { placeholder("当前环境不支持导出"); return; }
+    nativeCall("exportVoice")(JSON.stringify(ids)).then(function (result) {
+      if (result && result.cancelled) placeholder("已取消导出");
+      else if (result && result.ok) setStatus("已导出 " + (result.name || "文件"), true);
+    }).catch(showError);
+  }
+
+  function deleteVoiceDetail() {
+    var id = state.voiceDetailId;
+    if (!id) return;
+    confirmDelete("确定删除这条录音吗？音频与文本将被一并删除，不可恢复。", function () {
+      if (state.voicePlaying && window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
+      call("voice.delete", { id: id }).then(function () {
+        closePage();
+        openVoicePage();
+      }).catch(showError);
+    }, "删除录音");
+  }
+
   function newSession(inherit) {
     var snapshot = null;
     if (inherit) {
@@ -1252,32 +1471,162 @@
     persistUI();
   }
 
-  function enterVoiceMode() {
-    setComposerMode("voice");
-    $("hold-to-talk-btn").focus();
+  /* ---------- 语音转写 ---------- */
+
+  function nativeCall(method) {
+    return function () {
+      var args = Array.prototype.slice.call(arguments);
+      return new Promise(function (resolve, reject) {
+        var id = makeId();
+        pending[id] = function (event) {
+          if (event.type === "result") resolve(event.result);
+          else if (event.type === "error") reject(new Error(event.error || "调用失败"));
+        };
+        args.push(id);
+        window.Agent[method].apply(window.Agent, args);
+      });
+    };
   }
 
-  function exitVoiceMode(text) {
-    $("input-textarea").value = text || "";
-    updateComposerFromInput();
+  function hasRecordPermission() {
+    return !!(window.Agent && window.Agent.recordPermission && window.Agent.recordPermission());
   }
 
-  function startVoiceInput() {
-    var SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { placeholder("当前环境不支持语音输入"); exitVoiceMode(""); return; }
-    try {
-      var recognition = new SpeechRecognition();
-      recognition.lang = "zh-CN";
-      recognition.interimResults = false;
-      recognition.onresult = function (event) {
-        exitVoiceMode(event.results[0][0].transcript);
-      };
-      recognition.onerror = function () { exitVoiceMode(""); };
-      recognition.onend = function () {
-        if (state.composerMode === "voice") exitVoiceMode("");
-      };
-      recognition.start();
-    } catch (e) { placeholder("语音输入启动失败"); exitVoiceMode(""); }
+  function setVoiceStatus(text) {
+    var node = $("voice-status");
+    if (!node) return;
+    if (!text) { node.classList.add("hidden"); node.textContent = ""; return; }
+    node.classList.remove("hidden");
+    node.textContent = text;
+  }
+
+  var LONG_PRESS_MS = 450;
+
+  function bindVoiceLongPress(node) {
+    var startX = 0, startY = 0;
+    function cancelTimer() {
+      if (state.voiceLongPressTimer) { clearTimeout(state.voiceLongPressTimer); state.voiceLongPressTimer = null; }
+    }
+    function down(e) {
+      if (state.busy || state.voiceRecording) return;
+      var touch = e.touches && e.touches[0];
+      startX = touch ? touch.clientX : e.clientX;
+      startY = touch ? touch.clientY : e.clientY;
+      cancelTimer();
+      state.voiceLongPressTimer = setTimeout(function () {
+        state.voiceLongPressTimer = null;
+        beginVoiceRecording();
+      }, LONG_PRESS_MS);
+    }
+    function move(e) {
+      if (!state.voiceLongPressTimer) return;
+      var touch = e.touches && e.touches[0];
+      var x = touch ? touch.clientX : e.clientX;
+      var y = touch ? touch.clientY : e.clientY;
+      if (Math.abs(x - startX) > 10 || Math.abs(y - startY) > 10) cancelTimer();
+    }
+    function up() {
+      cancelTimer();
+      if (state.voiceRecording) finishVoiceRecording();
+    }
+    node.addEventListener("touchstart", down, { passive: true });
+    node.addEventListener("touchmove", move, { passive: true });
+    node.addEventListener("touchend", up);
+    node.addEventListener("touchcancel", up);
+    node.addEventListener("mousedown", down);
+    node.addEventListener("mousemove", move);
+    node.addEventListener("mouseup", up);
+    node.addEventListener("mouseleave", up);
+  }
+
+  function beginVoiceRecording() {
+    if (state.busy || state.voiceRecording) return;
+    if (!window.Agent || !window.Agent.startRecording) { placeholder("当前环境不支持录音"); return; }
+    if (!hasRecordPermission()) {
+      setVoiceStatus("需要麦克风权限，点输入框开启");
+      if (window.Agent.openAppSettings) nativeCall("openAppSettings")();
+      return;
+    }
+    state.voiceRecording = true;
+    $("input-textarea").blur();
+    nativeCall("startRecording")().then(function () {
+      setVoiceStatus("录音中… 松开结束");
+    }).catch(function (e) {
+      state.voiceRecording = false;
+      setVoiceStatus("");
+      placeholder(e.message || "录音启动失败");
+    });
+  }
+
+  function finishVoiceRecording() {
+    if (!state.voiceRecording) return;
+    setVoiceStatus("转写中…");
+    nativeCall("stopRecording")().then(function (audio) {
+      return call("voice.create", {
+        audioPath: audio.audioPath,
+        audioMime: audio.audioMime,
+        durationMs: audio.durationMs,
+      }).then(function (created) {
+        return call("voice.transcribe", { id: created.id });
+      });
+    }).then(function (record) {
+      setVoiceStatus("");
+      openTranscriptModal(record || {});
+    }).catch(function (e) {
+      setVoiceStatus("");
+      placeholder(e.message || "转写失败");
+    }).finally(function () {
+      state.voiceRecording = false;
+    });
+  }
+
+  function openTranscriptModal(record) {
+    state.voicePending = record;
+    var failed = record.status === "error";
+    var text = record.correctedText || record.rawText || "";
+    $("voice-transcript-input").value = text;
+    $("voice-transcript-hint").textContent = failed
+      ? (record.error || "转写失败，可重试或手动输入")
+      : "可编辑后发送；原始转录：" + (record.rawText || "（空）");
+    $("voice-transcript-retry-btn").classList.toggle("hidden", !failed);
+    $("voice-transcript-modal").classList.remove("hidden");
+    $("voice-transcript-input").focus();
+  }
+
+  function closeTranscriptModal() {
+    $("voice-transcript-modal").classList.add("hidden");
+    state.voicePending = null;
+  }
+
+  function sendTranscript() {
+    var record = state.voicePending;
+    if (!record || !record.id) { closeTranscriptModal(); return; }
+    var text = $("voice-transcript-input").value.trim();
+    if (!text) { placeholder("文本为空，已取消"); closeTranscriptModal(); return; }
+    call("voice.update", { id: record.id, correctedText: text }).catch(function () {}).finally(function () {
+      closeTranscriptModal();
+      $("input-textarea").value = text;
+      updateComposerFromInput();
+      send();
+    });
+  }
+
+  function retryTranscript() {
+    var record = state.voicePending;
+    if (!record || !record.id) return;
+    $("voice-transcript-retry-btn").classList.add("hidden");
+    $("voice-transcript-hint").textContent = "重新转写中…";
+    call("voice.transcribe", { id: record.id }).then(function (updated) {
+      state.voicePending = updated;
+      $("voice-transcript-input").value = updated.correctedText || updated.rawText || "";
+      $("voice-transcript-retry-btn").classList.toggle("hidden", updated.status !== "error");
+      $("voice-transcript-hint").textContent = updated.status === "error"
+        ? (updated.error || "转写失败，可重试或手动输入")
+        : "可编辑后发送；原始转录：" + (updated.rawText || "（空）");
+    }).catch(function (e) {
+      $("voice-transcript-retry-btn").classList.remove("hidden");
+      $("voice-transcript-hint").textContent = e.message || "重试失败";
+    });
   }
 
   function renderAttachmentTags() {
@@ -1429,12 +1778,12 @@
     var note = document.createElement("p");
     note.className = "placeholder-note";
     if (name === "provider") {
-      var button = document.createElement("button");
-      button.className = "primary";
-      button.textContent = "编辑 Provider 配置";
-      button.onclick = function () { openPanel("settings-panel"); loadProviders(); };
-      body.appendChild(button);
-      note.textContent = "配置本地模型服务的 providers.json";
+      $("danger-menu").classList.add("hidden");
+      openPage("settings-item");
+      loadProviders().then(function () {
+        if (state.page === "settings-item" && state.currentItem === "provider") renderProviderForm();
+      }).catch(showError);
+      return;
     } else if (name === "serving") {
       var servingButton = document.createElement("button");
       servingButton.className = "primary";
@@ -1481,18 +1830,344 @@
     persistUI();
   }
 
+  function clone(value) { return JSON.parse(JSON.stringify(value)); }
+
+  var PROVIDER_TYPES = [
+    { type: "llm", label: "LLM Provider（对话）", note: "模型每行一个：名称,是否启用；调用 <base_url>/chat/completions" },
+    { type: "asr", label: "ASR Provider（语音转写）", note: "示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions" },
+    { type: "t9n", label: "T9N Provider（翻译，配置占位）", note: "翻译调用暂未接入，先保存配置：name/base_url/api_key/model" },
+  ];
+
   function loadProviders() {
-    call("config.providers.get").then(function (result) {
-      $("providers-input").value = JSON.stringify((result && result.providers) || [], null, 2);
+    return Promise.all(PROVIDER_TYPES.map(function (kind) {
+      return Promise.all([
+        call("config.providers.get", { type: kind.type }),
+        call("config.providers.presets", { type: kind.type }),
+      ]).then(function (results) {
+        return {
+          providers: clone((results[0] && results[0].providers) || []),
+          presets: clone((results[1] && results[1].presets) || []),
+        };
+      });
+    })).then(function (groups) {
+      state.providerDraft = { llm: groups[0].providers, asr: groups[1].providers, t9n: groups[2].providers };
+      state.providerPresets = { llm: groups[0].presets, asr: groups[1].presets, t9n: groups[2].presets };
+      return state.providerDraft;
+    });
+  }
+
+  function presetFor(type, name) {
+    var list = state.providerPresets[type] || [];
+    for (var i = 0; i < list.length; i++) if (list[i].name === name) return list[i];
+    return null;
+  }
+
+  function providerFieldLabel(text) {
+    var label = document.createElement("label");
+    label.textContent = text;
+    return label;
+  }
+
+  function providerInput(value, placeholder) {
+    var input = document.createElement("input");
+    input.className = "field";
+    input.type = "text";
+    input.value = value || "";
+    if (placeholder) input.placeholder = placeholder;
+    return input;
+  }
+
+  function switchProviderSub(type) {
+    state.providerSub = type;
+    ["llm", "asr", "t9n"].forEach(function (name) {
+      var page = $("provider-subpage-" + name);
+      if (page) page.classList.toggle("hidden", name !== type);
+    });
+    var tabs = document.querySelectorAll(".provider-subtab");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle("active", tabs[i].dataset.sub === type);
+    }
+  }
+
+  var PROVIDER_SUBTITLES = { llm: "对话模型", asr: "语音识别", t9n: "翻译（配置占位）" };
+  var PROVIDER_EMPTY = { llm: "还没有大语言模型供应商", asr: "还没有语音识别供应商", t9n: "还没有翻译供应商" };
+  var PROVIDER_ICONS = { llm: "i-sparkle", asr: "i-mic", t9n: "i-globe" };
+
+  function renderProviderForm() {
+    var body = $("settings-item-body");
+    body.textContent = "";
+    var draft = state.providerDraft;
+
+    function statusBadge(item) {
+      var configured = !!(item.api_key && item.api_key.trim());
+      var badge = document.createElement("span");
+      badge.className = "provider-badge " + (configured ? "configured" : "pending");
+      badge.textContent = configured ? "已配置" : "待填 Key";
+      return badge;
+    }
+
+    function infoTag(label, value) {
+      var tag = document.createElement("div");
+      tag.className = "provider-info-tag";
+      var k = document.createElement("span");
+      k.className = "provider-info-key";
+      k.textContent = label;
+      var v = document.createElement("span");
+      v.textContent = value || "—";
+      tag.appendChild(k);
+      tag.appendChild(v);
+      return tag;
+    }
+
+    function providerCard(item, type, index) {
+      var card = document.createElement("div");
+      card.className = "provider-card";
+      var preset = presetFor(type, item.name);
+      var display = (preset && preset.displayName) || item.name || ("供应者 " + (index + 1));
+
+      var title = document.createElement("div");
+      title.className = "provider-card-title";
+      var nameWrap = document.createElement("div");
+      nameWrap.className = "provider-name-wrap";
+      var label = document.createElement("span");
+      label.textContent = display;
+      nameWrap.appendChild(label);
+      nameWrap.appendChild(statusBadge(item));
+      title.appendChild(nameWrap);
+      var remove = document.createElement("button");
+      remove.className = "provider-remove";
+      remove.setAttribute("aria-label", "删除该 provider");
+      remove.innerHTML = '<svg class="icon small"><use href="#i-delete"/></svg>';
+      remove.onclick = function () {
+        draft[type].splice(index, 1);
+        renderProviderForm();
+      };
+      title.appendChild(remove);
+      card.appendChild(title);
+
+      var info = document.createElement("div");
+      info.className = "provider-info";
+      info.appendChild(infoTag("接口", item.base_url));
+      var modelText = type === "llm"
+        ? (item.models || []).map(function (m) { return m.name; }).join("、")
+        : (item.model || "");
+      info.appendChild(infoTag("模型", modelText));
+      card.appendChild(info);
+
+      var keySection = document.createElement("div");
+      keySection.className = "provider-key-section";
+      keySection.appendChild(providerFieldLabel("API Key"));
+      var keyWrap = document.createElement("div");
+      keyWrap.className = "apikey-row";
+      var apiKey = providerInput(item.api_key || "", "填写 API Key");
+      apiKey.type = "password";
+      apiKey.oninput = function () { item.api_key = apiKey.value; };
+      keyWrap.appendChild(apiKey);
+
+      function iconButton(iconId, label, onClick) {
+        var btn = document.createElement("button");
+        btn.className = "apikey-icon-btn";
+        btn.type = "button";
+        btn.setAttribute("aria-label", label);
+        btn.title = label;
+        btn.innerHTML = '<svg class="icon small"><use href="#' + iconId + '"/></svg>';
+        btn.onclick = onClick;
+        return btn;
+      }
+
+      var eyeBtn = iconButton("i-eye", "显示", function () {
+        if (apiKey.type === "password") {
+          apiKey.type = "text";
+          eyeBtn.querySelector("use").setAttribute("href", "#i-eye-off");
+          eyeBtn.title = "隐藏";
+        } else {
+          apiKey.type = "password";
+          eyeBtn.querySelector("use").setAttribute("href", "#i-eye");
+          eyeBtn.title = "显示";
+        }
+      });
+      var editBtn = iconButton("i-edit", "编辑", function () { apiKey.focus(); apiKey.select(); });
+      var pasteBtn = iconButton("i-paste", "粘贴", function () {
+        var reading;
+        if (window.Agent && window.Agent.getClipboard) {
+          reading = nativeCall("getClipboard")().then(function (r) { return r && r.ok ? r.text : null; });
+        } else if (navigator.clipboard && navigator.clipboard.readText) {
+          reading = navigator.clipboard.readText().catch(function () { return null; });
+        } else {
+          reading = Promise.resolve(null);
+        }
+        reading.then(function (text) {
+          if (!text) { placeholder("剪贴板为空或读取失败"); return; }
+          confirmAction(
+            "确定使用剪贴板信息覆盖密钥？",
+            function () {
+              apiKey.value = text;
+              item.api_key = apiKey.value;
+              placeholder("已粘贴");
+            },
+            "粘贴 API Key",
+            "覆盖",
+          );
+        }).catch(function () { placeholder("粘贴失败"); });
+      });
+      var copyBtn = iconButton("i-copy", "复制", function () { copyText(apiKey.value); });
+
+      var actions = document.createElement("div");
+      actions.className = "apikey-actions";
+      actions.appendChild(editBtn);
+      actions.appendChild(eyeBtn);
+      actions.appendChild(pasteBtn);
+      actions.appendChild(copyBtn);
+      keyWrap.appendChild(actions);
+      keySection.appendChild(keyWrap);
+      card.appendChild(keySection);
+
+      return card;
+    }
+
+    function openAdvanced(type) {
+      $("provider-type-select").value = type;
+      fillProviderJson();
+      openPanel("settings-panel");
+    }
+
+    function startChoosing(type) {
+      state.providerChoosing = state.providerChoosing === type ? null : type;
+      renderProviderForm();
+    }
+
+    function addButton(type) {
+      var add = document.createElement("button");
+      add.className = "primary provider-add-btn";
+      add.textContent = "+ 添加供应商";
+      add.onclick = function () { startChoosing(type); };
+      return add;
+    }
+
+    // 子页切换栏（仿云盘）
+    var subtabs = document.createElement("div");
+    subtabs.id = "provider-subtabs";
+    PROVIDER_TYPES.forEach(function (kind) {
+      var tab = document.createElement("button");
+      tab.className = "provider-subtab";
+      tab.dataset.sub = kind.type;
+      tab.textContent = kind.type.toUpperCase();
+      tab.onclick = function () { switchProviderSub(kind.type); };
+      subtabs.appendChild(tab);
+    });
+    body.appendChild(subtabs);
+
+    // 三个子页容器
+    PROVIDER_TYPES.forEach(function (kind) {
+      var page = document.createElement("div");
+      page.className = "provider-subpage";
+      page.id = "provider-subpage-" + kind.type;
+
+      var subhead = document.createElement("div");
+      subhead.className = "provider-subhead";
+      var subtitle = document.createElement("span");
+      subtitle.textContent = PROVIDER_SUBTITLES[kind.type];
+      subhead.appendChild(subtitle);
+      var advancedLink = document.createElement("button");
+      advancedLink.className = "provider-advanced-link";
+      advancedLink.textContent = "高级 JSON";
+      advancedLink.onclick = function () { openAdvanced(kind.type); };
+      subhead.appendChild(advancedLink);
+      page.appendChild(subhead);
+
+      if (state.providerChoosing === kind.type) {
+        var chooser = document.createElement("div");
+        chooser.className = "provider-chooser";
+        var presets = state.providerPresets[kind.type] || [];
+        if (!presets.length) chooser.appendChild(document.createTextNode("暂无可用供应商预设"));
+        presets.forEach(function (preset) {
+          var option = document.createElement("button");
+          option.className = "provider-chooser-item";
+          option.textContent = preset.displayName + "（" + preset.model + "）";
+          option.onclick = function () {
+            var fresh = { name: preset.name, base_url: preset.base_url, api_key: "", model: preset.model };
+            if (kind.type === "llm") {
+              fresh.models = [{ name: preset.model, fee: "unknown", enabled: true }];
+              fresh.reasoning_param = null;
+            } else if (kind.type === "asr") {
+              fresh.language = preset.language || "";
+            }
+            draft[kind.type].push(fresh);
+            state.providerChoosing = null;
+            renderProviderForm();
+          };
+          chooser.appendChild(option);
+        });
+        var cancelChoose = document.createElement("button");
+        cancelChoose.className = "ghost";
+        cancelChoose.textContent = "取消";
+        cancelChoose.onclick = function () { state.providerChoosing = null; renderProviderForm(); };
+        chooser.appendChild(cancelChoose);
+        page.appendChild(chooser);
+      } else if (!draft[kind.type].length) {
+        var empty = document.createElement("div");
+        empty.className = "provider-empty";
+        var icon = document.createElement("div");
+        icon.className = "provider-empty-icon";
+        icon.innerHTML = '<svg class="icon"><use href="#' + PROVIDER_ICONS[kind.type] + '"/></svg>';
+        var text = document.createElement("div");
+        text.className = "provider-empty-text";
+        text.textContent = PROVIDER_EMPTY[kind.type];
+        empty.appendChild(icon);
+        empty.appendChild(text);
+        empty.appendChild(addButton(kind.type));
+        page.appendChild(empty);
+      } else {
+        draft[kind.type].forEach(function (item, i) { page.appendChild(providerCard(item, kind.type, i)); });
+        page.appendChild(addButton(kind.type));
+      }
+      body.appendChild(page);
+    });
+
+    // 统一保存按钮（吸底）
+    var saveBar = document.createElement("div");
+    saveBar.className = "provider-save-bar";
+    var save = document.createElement("button");
+    save.className = "primary";
+    save.textContent = "保存配置";
+    save.onclick = saveProviderForm;
+    saveBar.appendChild(save);
+    body.appendChild(saveBar);
+
+    switchProviderSub(state.providerSub);
+  }
+
+  function fillProviderJson() {
+    var type = $("provider-type-select").value;
+    $("providers-input").value = JSON.stringify(state.providerDraft[type] || [], null, 2);
+  }
+
+  function saveProviderForm() {
+    var draft = state.providerDraft;
+    var jobs = PROVIDER_TYPES.map(function (kind) {
+      var payload = draft[kind.type].filter(function (p) { return p.name && p.name.trim(); });
+      return call("config.providers.upsert", { type: kind.type, payload: payload });
+    });
+    Promise.all(jobs).then(function () {
+      setStatus("配置已保存", true);
+      return loadProviders();
+    }).then(function () {
+      renderProviderForm();
     }).catch(showError);
   }
 
   function saveConfig() {
-    var providers;
-    try { providers = JSON.parse($("providers-input").value); }
+    var type = $("provider-type-select").value;
+    var parsed;
+    try { parsed = JSON.parse($("providers-input").value); }
     catch (e) { showError(new Error("JSON 格式错误")); return; }
-    call("config.providers.upsert", { payload: providers })
-      .then(function () { setStatus("配置已保存", true); })
+    if (!Array.isArray(parsed)) { showError(new Error("必须是 provider 数组")); return; }
+    call("config.providers.upsert", { type: type, payload: parsed })
+      .then(function () {
+        setStatus("配置已保存", true);
+        return loadProviders();
+      })
+      .then(function () { renderProviderForm(); })
       .catch(showError);
   }
 
@@ -1958,7 +2633,7 @@
     if (kind === "file" || kind === "image") {
       $("file-import-input").click();
     } else if (kind === "voice") {
-      enterVoiceMode();
+      placeholder("请长按聊天输入框录音");
     } else if (kind === "camera") {
       placeholder("拍照入口未开放");
     } else {
@@ -1994,14 +2669,34 @@
     $("account-avatar").onclick = function () { showTab("profile"); };
     $("account-name").onclick = function () { showTab("profile"); };
     each(".profile-menu-item", function (node) {
-      if (node.id === "notes-menu-item") return;
+      if (node.id === "notes-menu-item" || node.id === "my-voice-menu-item") return;
       placeholder("功能未开放");
     });
     $("notes-menu-item").onclick = openNotesPage;
+    $("my-voice-menu-item").onclick = openVoicePage;
     $("notes-back-btn").onclick = closePage;
     $("notes-new-btn").onclick = function () { openNoteEditor(null); };
     $("note-editor-back-btn").onclick = openNotesPage;
     $("note-save-btn").onclick = saveNote;
+    $("sidebar-voice-btn").onclick = openVoicePage;
+    $("voice-create-entry").onclick = openVoicePage;
+    $("voice-back-btn").onclick = closePage;
+    $("voice-export-all-btn").onclick = function () { exportVoiceRecords([]); };
+    $("voice-detail-back-btn").onclick = function () {
+      if (state.voicePlaying && window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
+      state.voicePlaying = false;
+      openVoicePage();
+    };
+    $("voice-detail-delete-btn").onclick = deleteVoiceDetail;
+    $("voice-play-btn").onclick = toggleVoicePlay;
+    $("voice-save-btn").onclick = saveVoiceDetail;
+    $("voice-retry-btn").onclick = retryVoiceDetail;
+    $("voice-detail-export-btn").onclick = function () {
+      if (state.voiceDetailId) exportVoiceRecords([state.voiceDetailId]);
+    };
+    $("voice-transcript-cancel-btn").onclick = closeTranscriptModal;
+    $("voice-transcript-send-btn").onclick = sendTranscript;
+    $("voice-transcript-retry-btn").onclick = retryTranscript;
     each(".agent-category", function (node) {
       each(".agent-category", function (n) { n.classList.remove("active"); });
       node.classList.add("active");
@@ -2011,7 +2706,7 @@
       placeholder((node.dataset.agent || "智能体") + "（未开放）");
     });
     each(".create-entry", function (node) {
-      if (node.id === "note-create-entry") return;
+      if (node.id === "note-create-entry" || node.id === "voice-create-entry") return;
       placeholder(node.textContent + " 未开放");
     });
     $("note-create-entry").onclick = newNoteSession;
@@ -2062,6 +2757,7 @@
         $("workstation-menu").classList.add("hidden");
       }
       if (!event.target.closest(".notes-item")) closeRevealedNotes();
+      if (!event.target.closest(".voice-item")) closeRevealedVoices();
       if (!event.target.closest(".conversation-wrap")) closeRevealedConversations();
     });
     $("speak-toggle").onclick = function () { placeholder("语音播报已切换"); };
@@ -2101,9 +2797,7 @@
     $("create-project-btn").onclick = function () { placeholder("创建新项目未开放"); };
 
     $("input-textarea").oninput = updateComposerFromInput;
-    $("voice-btn").onclick = enterVoiceMode;
-    $("keyboard-btn").onclick = function () { exitVoiceMode(""); };
-    $("hold-to-talk-btn").onclick = startVoiceInput;
+    bindVoiceLongPress($("input-textarea"));
     $("plus-btn").onclick = function () { openPanel("attachment-menu"); };
     each(".attachment-item", function (node) { handleAttachment(node.dataset.kind); });
     $("send-btn").onclick = send;
@@ -2121,6 +2815,7 @@
     $("end-call-btn").onclick = closePage;
 
     $("save-config-btn").onclick = saveConfig;
+    $("provider-type-select").onchange = fillProviderJson;
     $("serving-enabled").onchange = toggleServing;
     $("file-read-btn").onclick = readFile;
     $("file-import-input").onchange = importFileFromInput;

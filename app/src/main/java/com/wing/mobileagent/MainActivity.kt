@@ -16,6 +16,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.wing.mobileagent.bridge.AgentBridge
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.runtime.RuntimeHost
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
@@ -23,6 +25,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var filePicker: ActivityResultLauncher<Intent>
     private var dirPickerCallback: ((Uri?) -> Unit)? = null
     private lateinit var dirPicker: ActivityResultLauncher<Intent>
+    private var recordPermCallback: ((Boolean) -> Unit)? = null
+    private lateinit var recordPermLauncher: ActivityResultLauncher<String>
+    private var exportCallback: ((Uri?) -> Unit)? = null
+    private lateinit var exportLauncher: ActivityResultLauncher<String>
+    private lateinit var runtime: RuntimeHost
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,7 +50,17 @@ class MainActivity : AppCompatActivity() {
             dirPickerCallback = null
         }
 
-        val runtime = (application as MobileAgentApp).runtime
+        recordPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            recordPermCallback?.invoke(granted)
+            recordPermCallback = null
+        }
+
+        exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+            exportCallback?.invoke(uri)
+            exportCallback = null
+        }
+
+        runtime = (application as MobileAgentApp).runtime
         val servingSettings = ServingSettings(this)
         if (servingSettings.enabled) {
             startForegroundService(Intent(this, AgentService::class.java))
@@ -99,9 +116,31 @@ class MainActivity : AppCompatActivity() {
         dirPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
     }
 
+    fun requestRecordPermission(callback: (Boolean) -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            callback(true)
+            return
+        }
+        recordPermCallback = callback
+        recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    fun exportVoice(file: File, name: String, callback: (Uri?) -> Unit) {
+        exportCallback = callback
+        exportLauncher.launch(name)
+    }
+
+    override fun onStop() {
+        if (runtime.audioRecorder.isRecording()) runtime.audioRecorder.cancel()
+        runtime.audioPlayer.stop()
+        super.onStop()
+    }
+
     override fun onDestroy() {
         filePathCallback?.onReceiveValue(null)
         dirPickerCallback?.invoke(null)
+        runtime.audioRecorder.cancel()
+        runtime.audioPlayer.stop()
         super.onDestroy()
     }
 }

@@ -21,17 +21,27 @@ object AppConfig {
     const val CMD_CONFIG_SET = "config.set"
     const val CMD_CONFIG_PROVIDERS_GET = "config.providers.get"
     const val CMD_CONFIG_PROVIDERS_UPSERT = "config.providers.upsert"
+    const val CMD_CONFIG_PROVIDERS_PRESETS = "config.providers.presets"
     const val CMD_CONTROL_CONFIRM = "control.confirm"
     const val CMD_NOTE_LIST = "note.list"
     const val CMD_NOTE_GET = "note.get"
     const val CMD_NOTE_DELETE = "note.delete"
     const val CMD_NOTE_CREATE = "note.create"
     const val CMD_NOTE_UPDATE = "note.update"
+    const val CMD_VOICE_CREATE = "voice.create"
+    const val CMD_VOICE_LIST = "voice.list"
+    const val CMD_VOICE_GET = "voice.get"
+    const val CMD_VOICE_TRANSCRIBE = "voice.transcribe"
+    const val CMD_VOICE_UPDATE = "voice.update"
+    const val CMD_VOICE_DELETE = "voice.delete"
 }
 
 class AppPaths(context: Context) {
     val files: File = context.filesDir
-    val providersFile: File = File(files, "providers.json")
+    val llmProvidersFile: File = File(files, "llm-providers.json")
+    val asrProvidersFile: File = File(files, "asr-providers.json")
+    val t9nProvidersFile: File = File(files, "t9n-providers.json")
     val permissionsFile: File = File(files, "permissions.json")
     val workspaceRoot: File = File(files, "workspace")
+    val voicesDir: File = File(files, "voices")
 }
