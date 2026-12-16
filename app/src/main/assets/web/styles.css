@@ -56,17 +56,16 @@ body {
   width: 44px; height: 44px; border-radius: 50%;
   background: var(--accent); color: #fff; font-weight: 600; flex: none;
 }
-#sidebar-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-#sidebar-actions button {
+#sidebar-actions { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.sidebar-action-row { display: flex; gap: 8px; }
+.sidebar-action-row button {
   display: inline-flex; align-items: center;
   justify-content: center; gap: 4px;
+  flex: 1 1 0; min-width: 0;
+  font-size: 12px; padding: 6px 2px;
 }
-/* 主页与灵感记忆独占一行；新对话/临时对话/搜索挤在下一行平分。 */
-#sidebar-actions #home-btn,
-#sidebar-actions #sidebar-note-btn { flex: 1 1 100%; }
-#sidebar-actions #new-chat-btn,
-#sidebar-actions #temp-chat-btn,
-#sidebar-actions #sidebar-search-btn { flex: 1 1 0; min-width: 0; }
+.sidebar-action-row .icon { width: 16px; height: 16px; }
+.sidebar-action-row #home-btn { font-size: 14px; }
 #sidebar-sections { flex: 1; min-height: 0; overflow-y: auto; }
 #sidebar-footer {
   display: flex; align-items: center; gap: 8px;
@@ -130,6 +129,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .topbar-title { flex: 1; font-weight: 600; font-size: 16px; }
 #chat-list-title { font-weight: 600; flex: 1; font-size: 17px; }
 .conversation-list { flex: 1; min-height: 0; overflow-y: auto; }
+.conversation-group-title { padding: 10px 12px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .conversation-item {
   display: flex; flex-direction: column; width: 100%; text-align: left;
   border: 0; border-bottom: 1px solid var(--line); background: transparent;
@@ -268,6 +268,21 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .notes-date { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .notes-new-btn { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--accent); padding: 6px 10px; min-height: 32px; cursor: pointer; }
 #note-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+
+/* 日常记录 */
+#records-empty { margin: 16px; }
+#records-list { flex: 1; min-height: 0; overflow-y: auto; }
+.records-item { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.records-item-inner { position: relative; z-index: 1; padding: 14px 16px; background: var(--bg); transition: transform .2s; }
+.records-item.revealed .records-item-inner { transform: translateX(-64px); }
+.records-delete-reveal { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; display: flex; align-items: center; justify-content: center; background: var(--danger); }
+.records-reveal-btn { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.records-heading { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
+.records-time { color: var(--muted); font-size: 12px; }
+.records-edit { border: 0; background: transparent; color: var(--accent); min-width: 28px; min-height: 28px; cursor: pointer; }
+.records-content { white-space: pre-wrap; word-break: break-word; font-size: 14px; margin-top: 6px; }
+#record-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+.record-time-label { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
 
 /* 聊天页 */
 #chat-topbar { position: relative; }

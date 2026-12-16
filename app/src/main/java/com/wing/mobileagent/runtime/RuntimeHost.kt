@@ -7,6 +7,7 @@ import com.wing.mobileagent.config.AppPaths
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.data.AppDatabase
 import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.RecordStore
 import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.data.VoiceStore
 import com.wing.mobileagent.model.AsrClient
@@ -20,6 +21,7 @@ import com.wing.mobileagent.rpc.RpcRouter
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.tools.NoteTools
+import com.wing.mobileagent.tools.RecordTools
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.workspace.Workspace
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +42,8 @@ class RuntimeHost(context: Context) {
     val dao = AppDatabase.get(context).dao()
     val noteStore = NoteStore(dao)
     val noteTools = NoteTools(noteStore, permissions)
+    val recordStore = RecordStore(dao)
+    val recordTools = RecordTools(recordStore, permissions)
     val voiceStore = VoiceStore(dao, paths.voicesDir)
     val asrClient = AsrClient()
     val voiceExporter = VoiceExporter(voiceStore, context.cacheDir)
@@ -52,6 +56,7 @@ class RuntimeHost(context: Context) {
             llm = LlmClient(),
             tools = tools,
             noteTools = noteTools,
+            recordTools = recordTools,
             deviceStorage = deviceStorage,
         ),
         providers,
@@ -59,6 +64,7 @@ class RuntimeHost(context: Context) {
         externalStorage,
         deviceStorage,
         noteStore,
+        recordStore,
         voiceStore,
         asrClient,
         context.filesDir,

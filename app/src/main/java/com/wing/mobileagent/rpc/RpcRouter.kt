@@ -6,6 +6,7 @@ import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.core.long
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.RecordStore
 import com.wing.mobileagent.data.VoiceStore
 import com.wing.mobileagent.model.AsrClient
 import com.wing.mobileagent.model.AsrProviderConfig
@@ -33,6 +34,7 @@ class RpcRouter(
     private val externalStorage: StorageAccess,
     private val deviceStorage: DeviceStorage,
     private val noteStore: NoteStore,
+    private val recordStore: RecordStore,
     private val voiceStore: VoiceStore,
     private val asrClient: AsrClient,
     private val filesDir: File,
@@ -65,6 +67,11 @@ class RpcRouter(
             "note.delete" to setOf("id"),
             "note.create" to setOf("title", "description"),
             "note.update" to setOf("id", "title", "description"),
+            "record.list" to emptySet(),
+            "record.get" to setOf("id"),
+            "record.add" to setOf("event"),
+            "record.update" to setOf("id", "event"),
+            "record.delete" to setOf("id"),
             "voice.create" to setOf("audioPath", "audioMime", "durationMs"),
             "voice.list" to emptySet(),
             "voice.get" to setOf("id"),
@@ -153,6 +160,11 @@ class RpcRouter(
             AppConfig.CMD_NOTE_DELETE -> noteDelete(params)
             AppConfig.CMD_NOTE_CREATE -> noteCreate(params)
             AppConfig.CMD_NOTE_UPDATE -> noteUpdate(params)
+            AppConfig.CMD_RECORD_LIST -> recordList()
+            AppConfig.CMD_RECORD_GET -> recordGet(params)
+            AppConfig.CMD_RECORD_ADD -> recordAdd(params)
+            AppConfig.CMD_RECORD_UPDATE -> recordUpdate(params)
+            AppConfig.CMD_RECORD_DELETE -> recordDelete(params)
             AppConfig.CMD_VOICE_CREATE -> voiceCreate(params)
             AppConfig.CMD_VOICE_LIST -> voiceList()
             AppConfig.CMD_VOICE_GET -> voiceGet(params)
@@ -197,6 +209,10 @@ class RpcRouter(
             "note.get", "note.delete", "note.update" -> require(params["id"] != null) { "id 不能为空" }
             "note.create", "note.update" ->
                 require(params.string("description")?.isNotBlank() == true) { "description 不能为空" }
+            "record.get", "record.update", "record.delete" ->
+                require(params["id"] != null) { "id 不能为空" }
+            "record.add", "record.update" ->
+                require(params.string("event")?.isNotBlank() == true) { "event 不能为空" }
             "voice.create" -> {
                 require(params.string("audioPath") != null) { "audioPath 不能为空" }
                 require(params.string("audioMime") != null) { "audioMime 不能为空" }
@@ -401,6 +417,45 @@ class RpcRouter(
         val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
         val description = params.string("description")!!.trim()
         if (!noteStore.update(id, title, description)) throw IllegalArgumentException("笔记不存在: $id")
+        return ok()
+    }
+
+    private fun recordJson(record: com.wing.mobileagent.data.RecordEntity): JsonObject =
+        buildJsonObject {
+            put("id", record.id)
+            put("time", record.time)
+            put("event", record.event)
+        }
+
+    private suspend fun recordList(): JsonObject {
+        val records = recordStore.list().map { recordJson(it) }
+        return buildJsonObject { put("records", json.encodeToJsonElement(records)) }
+    }
+
+    private suspend fun recordGet(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        val record = recordStore.get(id) ?: throw IllegalArgumentException("记录不存在: $id")
+        return buildJsonObject { put("record", recordJson(record)) }
+    }
+
+    private suspend fun recordDelete(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        if (!recordStore.delete(id)) throw IllegalArgumentException("记录不存在: $id")
+        return ok()
+    }
+
+    private suspend fun recordAdd(params: JsonObject): JsonObject {
+        val event = params.string("event")?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("event 不能为空")
+        val id = recordStore.add(event.trim())
+        return buildJsonObject { put("id", id) }
+    }
+
+    private suspend fun recordUpdate(params: JsonObject): JsonObject {
+        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        val event = params.string("event")?.takeIf { it.isNotBlank() }
+            ?: throw IllegalArgumentException("event 不能为空")
+        if (!recordStore.update(id, event.trim())) throw IllegalArgumentException("记录不存在: $id")
         return ok()
     }
 

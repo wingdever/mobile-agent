@@ -64,12 +64,19 @@
 
   <aside id="sidebar">
     <div id="sidebar-actions">
-      <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
-      <button id="sidebar-note-btn" class="note-btn"><svg class="icon"><use href="#i-bulb"/></svg> 灵感记忆</button>
-      <button id="sidebar-voice-btn" class="voice-btn"><svg class="icon"><use href="#i-mic"/></svg> 语音转写</button>
-      <button id="new-chat-btn" class="new-chat-btn"><svg class="icon"><use href="#i-plus"/></svg> 新对话</button>
-      <button id="temp-chat-btn">临时对话</button>
-      <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
+      <div class="sidebar-action-row">
+        <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
+      </div>
+      <div class="sidebar-action-row">
+        <button id="sidebar-note-btn" class="note-btn"><svg class="icon"><use href="#i-bulb"/></svg> 灵感记忆</button>
+        <button id="sidebar-record-btn" class="record-btn"><svg class="icon"><use href="#i-paste"/></svg> 日常记录</button>
+        <button id="sidebar-voice-btn" class="voice-btn"><svg class="icon"><use href="#i-mic"/></svg> 语音转写</button>
+      </div>
+      <div class="sidebar-action-row">
+        <button id="new-chat-btn" class="new-chat-btn"><svg class="icon"><use href="#i-plus"/></svg> 新对话</button>
+        <button id="temp-chat-btn">临时对话</button>
+        <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
+      </div>
     </div>
     <div id="sidebar-sections">
       <div id="sidebar-conversation-list" class="conversation-list"></div>
@@ -128,6 +135,12 @@
               <span class="agent-card-desc">记录并整理灵感记忆，把想记住的内容写成笔记。</span>
               <span class="agent-card-tag">灵感记忆</span>
             </button>
+            <button class="agent-card" data-agent="record-agent">
+              <svg class="icon agent-card-icon"><use href="#i-paste"/></svg>
+              <span class="agent-card-name">record-agent</span>
+              <span class="agent-card-desc">把用户说的话记为日常记录，含记录时刻和事件正文。</span>
+              <span class="agent-card-tag">日常记录</span>
+            </button>
           </div>
         </div>
       </section>
@@ -149,6 +162,7 @@
             <button class="create-entry">music</button>
             <button class="create-entry">3d-model</button>
             <button id="note-create-entry" class="create-entry" data-create="note">note</button>
+            <button id="record-create-entry" class="create-entry" data-create="record">record</button>
             <button id="voice-create-entry" class="create-entry" data-create="voice">voice</button>
           </div>
           <p class="placeholder-note">其余创作入口未开放</p>
@@ -268,6 +282,7 @@
           <button class="profile-menu-item">对话历史</button>
           <button class="profile-menu-item">使用额度</button>
           <button id="notes-menu-item" class="profile-menu-item">灵感记忆</button>
+          <button id="records-menu-item" class="profile-menu-item">日常记录</button>
           <button id="my-voice-menu-item" class="profile-menu-item">我的声音</button>
         </div>
       </section>
@@ -293,6 +308,29 @@
           <label for="note-description-input">内容</label>
           <textarea id="note-description-input" class="field" rows="8" placeholder="写下要记住的内容"></textarea>
           <div class="row"><button id="note-save-btn" class="primary">保存</button></div>
+        </div>
+      </section>
+
+      <section id="records-page" class="down-page hidden">
+        <header id="records-topbar" class="page-topbar">
+          <button id="records-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">日常记录</span>
+          <button id="records-new-btn" class="notes-new-btn">新建记录</button>
+        </header>
+        <p id="records-empty" class="placeholder-note hidden">暂无日常记录</p>
+        <div id="records-list"></div>
+      </section>
+
+      <section id="record-editor-page" class="down-page hidden">
+        <header id="record-editor-topbar" class="page-topbar">
+          <button id="record-editor-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="record-editor-title" class="topbar-title">新建记录</span>
+        </header>
+        <div id="record-editor-body">
+          <div id="record-time-label" class="record-time-label"></div>
+          <label for="record-event-input">事件</label>
+          <textarea id="record-event-input" class="field" rows="8" placeholder="写下刚发生的事"></textarea>
+          <div class="row"><button id="record-save-btn" class="primary">保存</button></div>
         </div>
       </section>
 

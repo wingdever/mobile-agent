@@ -38,6 +38,16 @@ data class NoteEntity(
 )
 
 @Entity(
+    tableName = "records",
+    indices = [Index("time")],
+)
+data class RecordEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val time: Long,
+    val event: String,
+)
+
+@Entity(
     tableName = "voice_records",
     indices = [Index("createdAt")],
 )
@@ -161,6 +171,21 @@ interface AgentDao {
     @Query("DELETE FROM notes WHERE id = :id")
     suspend fun deleteNote(id: Long)
 
+    @Query("SELECT * FROM records ORDER BY time DESC")
+    suspend fun listRecords(): List<RecordEntity>
+
+    @Query("SELECT * FROM records WHERE id = :id")
+    suspend fun getRecord(id: Long): RecordEntity?
+
+    @Insert
+    suspend fun insertRecord(record: RecordEntity): Long
+
+    @Query("UPDATE records SET event = :event WHERE id = :id")
+    suspend fun updateRecord(id: Long, event: String)
+
+    @Query("DELETE FROM records WHERE id = :id")
+    suspend fun deleteRecord(id: Long)
+
     @Query("SELECT * FROM voice_records ORDER BY createdAt DESC")
     suspend fun listVoiceRecords(): List<VoiceRecordEntity>
 
@@ -245,8 +270,8 @@ interface AgentDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, VoiceRecordEntity::class],
-    version = 7,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class],
+    version = 8,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -291,13 +316,26 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `records` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`time` INTEGER NOT NULL, " +
+                        "`event` TEXT NOT NULL" +
+                        ")",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_records_time` ON `records` (`time`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

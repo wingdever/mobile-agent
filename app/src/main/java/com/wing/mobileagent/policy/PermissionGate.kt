@@ -42,6 +42,11 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
             "note.create" to "allow",
             "note.update" to "allow",
             "note.delete" to "ask",
+            "record.list" to "allow",
+            "record.read" to "allow",
+            "record.add" to "allow",
+            "record.update" to "allow",
+            "record.delete" to "ask",
         ),
     )
 

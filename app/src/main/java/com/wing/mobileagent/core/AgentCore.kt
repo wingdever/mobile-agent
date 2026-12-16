@@ -13,6 +13,7 @@ import com.wing.mobileagent.model.ToolCall
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.tools.NoteTools
+import com.wing.mobileagent.tools.RecordTools
 import com.wing.mobileagent.tools.ToolRegistry
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -28,6 +29,7 @@ class AgentCore(
     private val llm: LlmClient,
     private val tools: ToolRegistry,
     private val noteTools: NoteTools,
+    private val recordTools: RecordTools,
     private val deviceStorage: DeviceStorage,
 ) {
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
@@ -45,6 +47,7 @@ class AgentCore(
         val session = dao.getSession(sessionId)
         val binding = resolveBinding(session)
         val noteMode = session?.agentKind == "note"
+        val recordMode = session?.agentKind == "record"
 
         // 会话绑定的目录已从设备目录移除：保留历史，提示重新绑定，不调用模型。
         if (binding != null && !binding.valid) {
@@ -71,13 +74,18 @@ class AgentCore(
                 MessageEntity(stepId = stepId, role = "system", content = noteSystemText(), createdAt = now),
             )
         }
+        if (recordMode && dao.getSystemPrompt(sessionId) == null) {
+            dao.insertMessage(
+                MessageEntity(stepId = stepId, role = "system", content = recordSystemText(), createdAt = now),
+            )
+        }
         if (binding != null && dao.getSystemPrompt(sessionId) == null) {
             dao.insertMessage(
                 MessageEntity(stepId = stepId, role = "system", content = workspaceSystemText(binding.name), createdAt = now),
             )
         }
         // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
-        if (noteMode || binding != null) {
+        if (noteMode || recordMode || binding != null) {
             dao.getSystemPrompt(sessionId)?.let { prompt ->
                 emit(RpcEvent("system", buildJsonObject { put("content", prompt) }))
             }
@@ -89,7 +97,11 @@ class AgentCore(
 
         val target = providers.resolve(params.string("provider"), params.string("model"))
         val effort = params.string("effort")
-        val specs = if (noteMode) noteTools.specs() else tools.specs(binding?.root)
+        val specs = when {
+            noteMode -> noteTools.specs()
+            recordMode -> recordTools.specs()
+            else -> tools.specs(binding?.root)
+        }
         fun onReasoning(chunk: String) {
             emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
         }
@@ -109,10 +121,10 @@ class AgentCore(
             reply.toolCalls.forEach { call ->
                 // on：标记该工具开始执行，其余仍保持 wait。
                 emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
-                val result = if (noteMode) {
-                    noteTools.execute(call, emit)
-                } else {
-                    tools.execute(call, binding?.root, emit)
+                val result = when {
+                    noteMode -> noteTools.execute(call, emit)
+                    recordMode -> recordTools.execute(call, emit)
+                    else -> tools.execute(call, binding?.root, emit)
                 }
                 // over：标记该工具执行完成，附带结果。
                 emit(RpcEvent("tool_end", buildJsonObject {
@@ -186,6 +198,12 @@ class AgentCore(
             "用户明确要求删除时用 note.delete，其余情况不要删除。" +
             "title 用 1 到 3 个小写英文单词，单词之间用 '-' 连接，例如 weekly-report-style。" +
             "description 只写用户想记住的内容。写好后用一句话向用户确认。"
+
+    private fun recordSystemText(): String =
+        "你在帮用户记录日常。用户说的话就是一条事件正文，用 record.add 新增；" +
+            "记录时刻由系统自动生成，不要编造或复述时间。" +
+            "用户要求修改或删除某条记录时，先用 record.list 找到目标 id，再用 record.update 修改正文或 record.delete 删除；" +
+            "其余情况不要删除。record.update 只改正文，记录时刻不变。写好后用一句话向用户确认。"
 
     suspend fun listSessions(workspacePath: String? = null): JsonObject {
         val sessions = if (workspacePath == null) {
@@ -334,9 +352,13 @@ class AgentCore(
 
     private suspend fun createSession(text: String, now: Long, workspacePath: String?, agentKind: String?): Long {
         val title = text.take(40).ifEmpty { "新会话" }
-        val kind = if (agentKind == "note") "note" else "chat"
+        val kind = when (agentKind) {
+            "note" -> "note"
+            "record" -> "record"
+            else -> "chat"
+        }
         var workspaceId: Long? = null
-        if (!workspacePath.isNullOrBlank()) {
+        if (kind != "record" && !workspacePath.isNullOrBlank()) {
             val canonical = File(workspacePath).canonicalFile.path
             if (deviceStorage.entries().any { it.path == canonical }) {
                 workspaceId = dao.getWorkspaceByPath(canonical)?.id ?: dao.insertWorkspace(

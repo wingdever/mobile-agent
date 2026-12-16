@@ -10,6 +10,7 @@
     sessionTitle: "Mobile Agent",
     agentKind: "chat",
     noteEditId: null,
+    recordEditId: null,
     renameTargetId: null,
     pendingWorkspacePath: "",
     activeWorkspacePath: "",
@@ -97,6 +98,14 @@
     return date.toLocaleString("zh-CN", {
       month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false,
     });
+  }
+
+  function formatRecordTime(ms) {
+    var d = new Date(Number(ms) || 0);
+    if (isNaN(d.getTime())) return "";
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
 
   function createBridgeTransport() {
@@ -345,6 +354,7 @@
         tab: state.tab || "chat",
         page: state.page || null,
         currentItem: state.currentItem || "",
+        recordEditId: state.recordEditId || null,
         sessionId: state.sessionId || null,
         draft: $("input-textarea") ? $("input-textarea").value : ""
       };
@@ -382,6 +392,8 @@
     }
 
     if (page === "notes") openNotesPage();
+    else if (page === "records") openRecordsPage();
+    else if (page === "record-editor") openRecordEditor(saved.recordEditId || null);
     else if (page === "voice") openVoicePage();
     else if (page === "voice-detail") {
       if (saved.currentItem) openVoiceDetail(saved.currentItem);
@@ -853,10 +865,33 @@
     }
   }
 
+  function conversationGroupOf(session) {
+    var kind = session.agentKind || "chat";
+    if (kind === "note") return "灵感记忆";
+    if (kind === "record") return "日常记录";
+    return session.workspacePath ? "workspace-agent" : "对话";
+  }
+
   function renderConversationList(containerId, items) {
     var list = $(containerId);
     list.textContent = "";
+    var grouped = {};
     items.forEach(function (s) {
+      var group = conversationGroupOf(s);
+      (grouped[group] = grouped[group] || []).push(s);
+    });
+    var groups = Object.keys(grouped).map(function (name) {
+      var sorted = grouped[name].slice().sort(function (a, b) {
+        return (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0);
+      });
+      return { name: name, items: sorted, latest: Number(sorted[0].updatedAt) || 0 };
+    }).sort(function (a, b) { return b.latest - a.latest; });
+    groups.forEach(function (group) {
+      var heading = document.createElement("div");
+      heading.className = "conversation-group-title";
+      heading.textContent = group.name;
+      list.appendChild(heading);
+      group.items.forEach(function (s) {
       var wrap = document.createElement("div");
       wrap.className = "conversation-wrap";
 
@@ -969,6 +1004,7 @@
       wrap.appendChild(reveal);
       wrap.appendChild(button);
       list.appendChild(wrap);
+      });
     });
   }
 
@@ -1185,6 +1221,149 @@
     }
     call(request, params).then(function () {
       openNotesPage();
+    }).catch(showError);
+  }
+
+  function openRecordsPage() {
+    openPage("records");
+    loadRecords();
+  }
+
+  function loadRecords() {
+    return call("record.list", {}).then(function (result) {
+      renderRecords((result && result.records) || []);
+    }).catch(function () { renderRecords([]); });
+  }
+
+  function closeRevealedRecords() {
+    var nodes = document.querySelectorAll(".records-item.revealed");
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.remove("revealed");
+      var inner = nodes[i].querySelector(".records-item-inner");
+      if (inner) inner.style.transform = "";
+    }
+  }
+
+  function renderRecords(items) {
+    var list = $("records-list");
+    list.textContent = "";
+    $("records-empty").classList.toggle("hidden", items.length > 0);
+    items.forEach(function (record) {
+      var item = document.createElement("div");
+      item.className = "records-item";
+
+      var reveal = document.createElement("div");
+      reveal.className = "records-delete-reveal";
+      var remove = document.createElement("button");
+      remove.className = "records-reveal-btn";
+      remove.setAttribute("aria-label", "删除记录");
+      remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+      remove.onclick = function () {
+        confirmDelete(
+          "确定删除这条记录吗？此操作不可恢复。",
+          function () {
+            call("record.delete", { id: record.id }).then(loadRecords).catch(showError);
+          },
+          "删除日常记录",
+        );
+      };
+      reveal.appendChild(remove);
+
+      var inner = document.createElement("div");
+      inner.className = "records-item-inner";
+      var heading = document.createElement("div");
+      heading.className = "records-heading";
+      var time = document.createElement("span");
+      time.className = "records-time";
+      time.textContent = formatRecordTime(record.time);
+      var edit = document.createElement("button");
+      edit.className = "records-edit";
+      edit.setAttribute("aria-label", "编辑记录");
+      edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
+      edit.onclick = function (e) { e.stopPropagation(); openRecordEditor(record.id); };
+      heading.appendChild(time);
+      heading.appendChild(edit);
+      var content = document.createElement("div");
+      content.className = "records-content";
+      content.textContent = record.event || "";
+      inner.appendChild(heading);
+      inner.appendChild(content);
+
+      var startX = 0, startY = 0, baseX = 0, dragging = false, decided = false;
+      item.addEventListener("touchstart", function (event) {
+        if (event.touches.length !== 1) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+        baseX = item.classList.contains("revealed") ? -64 : 0;
+        dragging = true;
+        decided = false;
+      }, { passive: true });
+      item.addEventListener("touchmove", function (event) {
+        if (!dragging || event.touches.length !== 1) return;
+        var dx = event.touches[0].clientX - startX;
+        var dy = event.touches[0].clientY - startY;
+        if (!decided) {
+          if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+          if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; }
+          decided = true;
+          closeRevealedRecords();
+        }
+        if (event.cancelable) event.preventDefault();
+        var x = Math.max(-64, Math.min(0, baseX + dx));
+        inner.style.transition = "none";
+        inner.style.transform = "translateX(" + x + "px)";
+      }, { passive: false });
+      function finishSwipe() {
+        if (!dragging) return;
+        dragging = false;
+        inner.style.transition = "";
+        var match = /translateX\((-?\d+)px\)/.exec(inner.style.transform);
+        var x = match ? Number(match[1]) : (item.classList.contains("revealed") ? -64 : 0);
+        if (x <= -32) {
+          item.classList.add("revealed");
+          inner.style.transform = "translateX(-64px)";
+        } else {
+          item.classList.remove("revealed");
+          inner.style.transform = "";
+        }
+      }
+      item.addEventListener("touchend", finishSwipe);
+      item.addEventListener("touchcancel", finishSwipe);
+
+      item.appendChild(reveal);
+      item.appendChild(inner);
+      list.appendChild(item);
+    });
+  }
+
+  function openRecordEditor(id) {
+    state.recordEditId = id ? Number(id) : null;
+    $("record-editor-title").textContent = id ? "编辑记录" : "新建记录";
+    $("record-event-input").value = "";
+    $("record-time-label").textContent = "记录于 " + formatRecordTime(Date.now()) + "（不可修改）";
+    if (id) {
+      call("record.get", { id: id }).then(function (result) {
+        var record = result && result.record;
+        if (!record) return;
+        $("record-event-input").value = record.event || "";
+        $("record-time-label").textContent = "记录于 " + formatRecordTime(record.time) + "（不可修改）";
+      }).catch(showError);
+    }
+    openPage("record-editor");
+  }
+
+  function saveRecord() {
+    var event = $("record-event-input").value.trim();
+    if (!event) { placeholder("事件不能为空"); return; }
+    var params = { event: event };
+    var request = "record.add";
+    if (state.recordEditId) {
+      request = "record.update";
+      params.id = state.recordEditId;
+    }
+    call(request, params).then(function () {
+      state.recordEditId = null;
+      openRecordsPage();
     }).catch(showError);
   }
 
@@ -1427,6 +1606,7 @@
       deep.setAttribute("aria-pressed", state.deepThink ? "true" : "false");
       if (snapshot.workspace) showWorkspaceBadge(workspaceNameForPath(snapshot.workspace), false);
       if (state.agentKind === "note") $("chat-title").textContent = "灵感记忆";
+      if (state.agentKind === "record") $("chat-title").textContent = "日常记录";
     }
     $("input-textarea").focus();
     persistUI();
@@ -1436,6 +1616,13 @@
     newSession();
     state.agentKind = "note";
     $("chat-title").textContent = "灵感记忆";
+    persistUI();
+  }
+
+  function newRecordSession() {
+    newSession();
+    state.agentKind = "record";
+    $("chat-title").textContent = "日常记录";
     persistUI();
   }
 
@@ -2660,6 +2847,7 @@
 
     $("home-btn").onclick = function () { showTab("chat"); };
     $("sidebar-note-btn").onclick = newNoteSession;
+    $("sidebar-record-btn").onclick = newRecordSession;
     each(".new-chat-btn", function (node) { newSession(node.id === "chat-new-btn"); });
     $("temp-chat-btn").onclick = function () { newSession(); placeholder("临时对话"); };
     each(".search-btn", function () { placeholder("搜索未开放"); });
@@ -2669,15 +2857,20 @@
     $("account-avatar").onclick = function () { showTab("profile"); };
     $("account-name").onclick = function () { showTab("profile"); };
     each(".profile-menu-item", function (node) {
-      if (node.id === "notes-menu-item" || node.id === "my-voice-menu-item") return;
+      if (node.id === "notes-menu-item" || node.id === "records-menu-item" || node.id === "my-voice-menu-item") return;
       placeholder("功能未开放");
     });
     $("notes-menu-item").onclick = openNotesPage;
+    $("records-menu-item").onclick = openRecordsPage;
     $("my-voice-menu-item").onclick = openVoicePage;
     $("notes-back-btn").onclick = closePage;
     $("notes-new-btn").onclick = function () { openNoteEditor(null); };
     $("note-editor-back-btn").onclick = openNotesPage;
     $("note-save-btn").onclick = saveNote;
+    $("records-back-btn").onclick = closePage;
+    $("records-new-btn").onclick = function () { openRecordEditor(null); };
+    $("record-editor-back-btn").onclick = openRecordsPage;
+    $("record-save-btn").onclick = saveRecord;
     $("sidebar-voice-btn").onclick = openVoicePage;
     $("voice-create-entry").onclick = openVoicePage;
     $("voice-back-btn").onclick = closePage;
@@ -2703,13 +2896,15 @@
     });
     $("create-agent-btn").onclick = function () { openPage("create-agent"); };
     each(".agent-card", function (node) {
+      if (node.dataset.agent === "record-agent") { newRecordSession(); return; }
       placeholder((node.dataset.agent || "智能体") + "（未开放）");
     });
     each(".create-entry", function (node) {
-      if (node.id === "note-create-entry" || node.id === "voice-create-entry") return;
+      if (node.id === "note-create-entry" || node.id === "record-create-entry" || node.id === "voice-create-entry") return;
       placeholder(node.textContent + " 未开放");
     });
     $("note-create-entry").onclick = newNoteSession;
+    $("record-create-entry").onclick = newRecordSession;
     each(".cloud-subtab", function (node) { switchCloudSub(node.dataset.sub); });
     $("cloud-up-btn").onclick = function () {
       var parts = state.cloudPath.split("/").filter(function (p) { return p; });
@@ -2757,6 +2952,7 @@
         $("workstation-menu").classList.add("hidden");
       }
       if (!event.target.closest(".notes-item")) closeRevealedNotes();
+      if (!event.target.closest(".records-item")) closeRevealedRecords();
       if (!event.target.closest(".voice-item")) closeRevealedVoices();
       if (!event.target.closest(".conversation-wrap")) closeRevealedConversations();
     });

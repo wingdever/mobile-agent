@@ -23,6 +23,7 @@
 - 会话可绑定设备目录对应的 workspace；绑定会话使用完整 `fs.*` 工具集（含 mkdir/move/delete/search/stat），未绑定会话使用基础三件套。工具 path 相对工作目录根解析，拒绝绝对与越界。
 - 绑定会话注入最小 system prompt 段说明工作目录与删除边界；会话绑定的目录被移除后保留历史并提示重新绑定。
 - 灵感记忆会话以 `sessions.agent_kind` 标记，与 workspace-agent 同为 `AgentCore` 的会话变体；持有 `note.list` / `note.read` / `note.create` / `note.update` / `note.delete` 工具并注入记录笔记的 system prompt 段。工具按 `id` 操作 `notes` 表，权限默认 allow，仅 `note.delete` 需逐次审批；审批文案含目标标题与不可恢复警示。
+- 日常记录会话以 `sessions.agent_kind = "record"` 标记，与 note 同为 `AgentCore` 的会话变体；持有 `record.list` / `record.read` / `record.add` / `record.update` / `record.delete` 工具并注入记录日常的 system prompt 段。每条记录由记录时刻与事件正文组成，时刻由 `RecordStore.add()` 在写入时生成，模型不传时间、`record.update` 不改时刻；权限默认 allow，仅 `record.delete` 需逐次审批，审批文案含事件摘要与不可恢复警示。
 - 语音转写不经审批总线、不作为 agent 工具：H5 长按聊天输入框调 Bridge 原生录音，音频写入 `filesDir/voices/`，再由 `voice.create` / `voice.transcribe` 落到 `voice_records` 表并调用云端 ASR。三份数据（音频文件、原始转录、修正文本）独立保留，修正文本可由弹框或记录详情页编辑。单条/全部导出由 `VoiceExporter` 打成 zip 经 SAF 另存。
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。provider 配置按用途拆为三个独立文件：`llm-providers.json`（LLM，按 `models[].enabled` 选模型）、`asr-providers.json`（语音转写，按 `model` 选）、`t9n-providers.json`（翻译，仅配置占位），各自顶层数组。ASR 请求仅当 provider 配置 `language` 时才携带该字段。各服务的接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护，mobile-agent 只消费配置、不含适配器层。
 - 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs.delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
@@ -31,6 +32,7 @@
 
 - Room 持久化 session / turn / message，逻辑字段与关系对齐 agent，表结构自行设计；另有 `workspaces` 表（`folder_path` 唯一）与 `session.workspace_id` 绑定；`sessions.agent_kind` 标记会话类型。
 - `notes` 表（`id` / `title` / `description` / `createdAt` / `updatedAt`）承载灵感记忆，按 `updatedAt` 倒序展示；`note.list` / `note.get` / `note.create` / `note.update` / `note.delete` 供 H5 读取与增删改，删除经前端二次确认，不经审批总线。
+- `records` 表（`id` / `time` / `event`，`time` 建索引）承载日常记录，按 `time` 倒序展示；`record.list` / `record.get` / `record.add` / `record.update` / `record.delete` 供 H5 读取与增删改，`time` 由写入时生成、编辑不改，前端展示为本地时区 `yyyy-MM-dd HH:mm`；删除经前端二次确认，不经审批总线。数据库版本 8，由 `Migration(7,8)` 保留数据升级。
 - `voice_records` 表（`id` / `audioPath` / `audioMime` / `durationMs` / `rawText` / `correctedText` / `status` / `error` / `createdAt` / `updatedAt`，`createdAt` 建索引）承载语音转写，按 `createdAt` 倒序展示。音频文件单独存 `filesDir/voices/`，表内只存相对该目录的文件名，删除记录时一并清文件。数据库版本 7，由 `Migration(6,7)` 保留数据升级。
 - App 私有目录作为未绑定会话的 workspace，应用内自由读写。
 - 用户文件通过系统文档选择器按需导入 workspace。
