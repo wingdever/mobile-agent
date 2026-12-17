@@ -20,6 +20,7 @@ import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
 import com.wing.mobileagent.data.VoiceExporter
+import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.runtime.RuntimeHost
@@ -53,6 +54,18 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
 
     @JavascriptInterface
     fun config(): String = buildJsonObject { put("mode", "local") }.toString()
+
+    @JavascriptInterface
+    fun deviceLinkStatus(): String = DeviceLinkTcpServer.status().toString()
+
+    @JavascriptInterface
+    fun setDeviceLink(enabled: Boolean, callbackId: String) {
+        if (enabled) DeviceLinkTcpServer.ensureStarted(host, host.scope)
+        else DeviceLinkTcpServer.current()?.stop()
+        emit(callbackId, RpcEvent("result", buildJsonObject {
+            put("result", DeviceLinkTcpServer.status())
+        }))
+    }
 
     @JavascriptInterface
     fun servingConfig(): String {

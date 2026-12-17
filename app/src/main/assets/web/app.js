@@ -2937,6 +2937,43 @@
     if (sub === "storage") loadCloudPath(state.cloudPath);
     if (sub === "dedicated") refreshDedicated();
     if (sub === "device") refreshDevice();
+    if (sub === "adb") refreshAdbStatus();
+  }
+
+  // Kotlin pushes status changes here via H5UiBridge.emit (no polling).
+  window.__deviceLinkStatusChanged = function (result) { renderAdbStatus(result); };
+
+  function renderAdbStatus(result) {
+    var box = $("cloud-adb-status");
+    var btn = $("cloud-adb-toggle");
+    if (!box || !result) return;
+    var lines = [
+      "监听：" + (result.running ? "运行中（端口 " + result.port + "）" : "已停止"),
+      "对端：" + (result.connected ? "已连接" : "未连接"),
+      "协议版本：" + (result.protocolVersion || "—"),
+      "对端能力：" + ((result.peerCapabilities || []).join(", ") || "—"),
+    ];
+    box.textContent = lines.join("\n");
+    if (btn) {
+      btn.textContent = result.running ? "停止监听" : "启动监听";
+      btn.onclick = function () {
+        var id = makeId();
+        pending[id] = function (event) {
+          var payload = event && event.result;
+          renderAdbStatus((payload && payload.result) || payload || result);
+        };
+        window.Agent.setDeviceLink(!result.running, id);
+      };
+    }
+  }
+
+  function refreshAdbStatus() {
+    if (!window.Agent.deviceLinkStatus) return;
+    try { renderAdbStatus(JSON.parse(window.Agent.deviceLinkStatus())); }
+    catch (e) {
+      var box = $("cloud-adb-status");
+      if (box) box.textContent = "状态读取失败：" + e.message;
+    }
   }
 
   function readFile() {

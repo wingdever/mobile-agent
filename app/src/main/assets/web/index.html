@@ -259,7 +259,12 @@
           <p class="placeholder-note">SSH 远程访问（待实现）。后续将支持连接远程主机浏览与传输文件。</p>
         </div>
         <div id="cloud-adb" class="cloud-subpage hidden">
-          <p class="placeholder-note">ADB 设备访问（待实现）。后续将支持通过 ADB 浏览设备文件。</p>
+          <div class="adb-status-panel">
+            <h4>device-link 服务状态</h4>
+            <div id="cloud-adb-status" class="adb-status-body">读取中…</div>
+            <button id="cloud-adb-toggle" class="primary">停止监听</button>
+            <p class="placeholder-note">手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。</p>
+          </div>
         </div>
       </section>
 
@@ -633,5 +638,6 @@
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/mermaid.min.js"></script>
 <script src="app.js"></script>
+<script src="device-ui.js"></script>
 </body>
 </html>

@@ -17,6 +17,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.wing.mobileagent.bridge.AgentBridge
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
+import com.wing.mobileagent.devicelink.H5UiBridge
 import com.wing.mobileagent.runtime.RuntimeHost
 import java.io.File
 
@@ -31,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private var exportCallback: ((Uri?) -> Unit)? = null
     private lateinit var exportLauncher: ActivityResultLauncher<String>
     private lateinit var runtime: RuntimeHost
+    private var deviceLinkServer: DeviceLinkTcpServer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -109,6 +112,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         setContentView(webView)
+        H5UiBridge.register(webView)
         webView.loadUrl("file:///android_asset/web/index.html")
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -118,6 +122,13 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+
+        startDeviceLinkServer()
+    }
+
+    // device-link: 应用启动时在 loopback 监听，等待桌面经 adb forward 连入。
+    private fun startDeviceLinkServer() {
+        deviceLinkServer = DeviceLinkTcpServer.ensureStarted(runtime, runtime.scope)
     }
 
     fun pickStorageDir(callback: (Uri?) -> Unit) {
@@ -146,6 +157,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        H5UiBridge.unregister(webView)
+        deviceLinkServer?.stop()
+        deviceLinkServer = null
         filePathCallback?.onReceiveValue(null)
         dirPickerCallback?.invoke(null)
         runtime.audioRecorder.cancel()

@@ -36,6 +36,21 @@ class StorageAccess(private val context: Context) {
         prefs.edit().remove("tree_uri").apply()
     }
 
+    val resolver = context.contentResolver
+
+    fun docFile(relative: String): DocumentFile? = resolve(relative)
+
+    fun createFile(relative: String, mime: String): DocumentFile? {
+        val clean = relative.trim().trimStart('/').replace('\\', '/')
+        val pos = clean.lastIndexOf('/')
+        val parent = if (pos < 0) rootUri?.let { DocumentFile.fromTreeUri(context, it) }
+        else resolve(clean.substring(0, pos))?.takeIf { it.isDirectory }
+        val name = if (pos < 0) clean else clean.substring(pos + 1)
+        return if (parent != null && name.isNotBlank()) parent.createFile(mime, name) else null
+    }
+
+    fun deleteFile(relative: String): Boolean = resolve(relative)?.delete() ?: false
+
     private fun resolve(relative: String): DocumentFile? {
         var current = rootUri?.let { DocumentFile.fromTreeUri(context, it) } ?: return null
         val clean = relative.trim().trimStart('/').replace('\\', '/')

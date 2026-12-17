@@ -101,7 +101,9 @@
 | **device-picker-select-btn** | 把当前浏览目录选为设备目录（调 `managed.add`） |
 | **device-picker-cancel-btn** | 关闭内置目录浏览器 |
 | **cloud-ssh** | SSH 子页，占位说明（待实现） |
-| **cloud-adb** | ADB 子页，占位说明（待实现） |
+| **cloud-adb** | ADB 子页：device-link 服务状态面板——显示 TCP 监听状态、对端连接状态与能力集，提供启动/停止监听开关 |
+| **cloud-adb-status** | 服务状态区：监听中/已停止、是否已连接对端、对端能力集 |
+| **cloud-adb-toggle** | 启动/停止 device-link 监听按钮（调 `setDeviceLink`） |
 | **profile-tab?** | 我的标签页：个人中心 |
 | **profile-header** | 个人信息头部：头像、昵称、用户号、编辑资料、设置入口 |
 | **profile-avatar** | 个人头像 |
@@ -429,6 +431,8 @@ app-shell
 │  │  │  │  └─ cloud-import-btn
 │  │  │  ├─ cloud-ssh
 │  │  │  └─ cloud-adb
+│  │  │     ├─ cloud-adb-status
+│  │  │     └─ cloud-adb-toggle
 │  │  ├─ profile-tab?
 │  │  │  ├─ page-topbar
 │  │  │  │  ├─ fold-btn
@@ -732,7 +736,7 @@ app-shell
 - **voice-retry-btn**：调 `voice.transcribe` 重新转写并回显。
 - **voice-detail-export-btn / voice-export-all-btn**：调 `exportVoice`，参数为当前 id 的数组或空数组（全部）；`VoiceExporter` 把每条录音的音频、`raw.txt`、`corrected.txt`、`meta.json` 打成 zip，经 `CreateDocument` 让用户另存；取消不产生文件，完成提示已导出。
 - **voice-detail-delete-btn**：以 `confirm-modal` 二次确认后调 `voice.delete`，音频文件一并删除，返回并刷新列表。
-- **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `llm-providers.json` 等配置、`permissions.json`、`workspace/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。`cloud-ssh` 与 `cloud-adb` 为占位说明。
+- **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `llm-providers.json` 等配置、`permissions.json`、`workspace/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。`cloud-ssh` 为占位说明。`cloud-adb` 切到时调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。手机为被动 responder，不主动连接桌面。
 - **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
 - **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
