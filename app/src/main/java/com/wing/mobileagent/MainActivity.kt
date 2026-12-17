@@ -11,6 +11,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -109,6 +110,14 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(webView)
         webView.loadUrl("file:///android_asset/web/index.html")
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                webView.evaluateJavascript("window.__agentBack && window.__agentBack() === true") { result ->
+                    if (result != "true") finish()
+                }
+            }
+        })
     }
 
     fun pickStorageDir(callback: (Uri?) -> Unit) {

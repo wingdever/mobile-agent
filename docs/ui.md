@@ -21,7 +21,7 @@
 | Name | Desc |
 |---|---|
 | **app-shell** | 根容器，横向铺满视口，分为 `sidebar` 与 `main-stage` 两栏；顶部用 `env(safe-area-inset-top)` 让出系统状态栏区域 |
-| **sidebar** | 左侧折叠栏，默认收起；打开时占据左侧，把 `main-stage` 推到右边 |
+| **sidebar** | 左侧折叠栏，默认收起；点击折叠按钮或在主视图右滑打开，打开时占据左侧并把 `main-stage` 推到右边；侧栏左滑收起 |
 | **main-stage** | 主舞台，承载状态栏占位、页面容器与底部导航；侧栏打开时被推到右侧只露出一条边 |
 | **sidebar-scrim** | 侧栏打开时覆盖主舞台的蒙版，阻止点击主视图内元素；点击后收起侧栏 |
 | **edge-toggle-btn** | 侧栏打开、主舞台被推到右侧时显示在露出边上的折叠按钮，点击收起侧栏 |
@@ -170,11 +170,11 @@
 | **voice-transcript-cancel-btn** | 关闭弹框、不发消息，编辑不写回记录 |
 | **voice-transcript-send-btn** | 把框内文本写回修正文本并作为本轮消息发送 |
 | **chat-page?** | 聊天页：会话详情，全屏无底部导航 |
-| **chat-topbar** | 聊天页顶栏：折叠按钮、新建、标题与副标题、通话、朗读开关、更多 |
+| **chat-topbar** | 聊天页顶栏：折叠按钮、新建、标题与副标题、当前 agent 的数据页入口、更多 |
 | **chat-title** | 当前会话标题，点击下拉会话菜单 |
 | **session-menu?** | 会话标题下拉菜单：重命名、复制、归档、删除 |
 | **session-menu-item*** | 单个会话操作项；重命名触发 `rename-modal`，复制/归档未开放，删除项以警示色显示并触发 `confirm-modal` |
-| **speak-toggle** | 全局语音播报开关，开启后逐条朗读助手回复 |
+| **speak-toggle** | 当前 agent 的数据管理入口：note-agent 显示灯泡图标指向灵感记忆，record-agent 显示记录图标指向日常记录，workspace-agent 显示文件夹图标指向云盘设备目录；普通对话隐藏。图标与文案随会话切换，从该按钮进入的数据页返回时回到原会话页 |
 | **more-btn** | 顶栏三个点按钮：聊天页展开会话操作菜单；设置项子页展开风险操作菜单 |
 | **confirm-modal?** | 删除会话或笔记的二次确认弹层：标题取 `confirm-title`，正文含目标名称与不可恢复警示，取消/删除按钮 |
 | **rename-modal?** | 重命名会话的弹层：标题输入框与取消/保存按钮 |
@@ -191,6 +191,7 @@
 | **message*** | 单条消息；用户右对齐蓝底气泡，助手左对齐灰底气泡 |
 | **message-bubble** | 消息正文气泡，保留换行并对内容做 HTML 转义 |
 | **reasoning-block?** | 助手消息的思考过程折叠区，来自 `reasoning` 事件，默认折叠；当前最后一条消息生成中时折叠摘要显示转圈与「思考中…」 |
+| **reasoning-collapse-btn?** | 思考块展开后显示在内容右下角的向上箭头按钮，点击折叠该块 |
 | **system-block?** | 会话系统提示词折叠区，来自 system 消息与 `system` 事件，默认折叠、用户可展开查看 |
 | **tool-result-block*** | 工具调用结果折叠区，来自 tool 消息，按 `tool_call_id` 归到对应调用，默认展开 |
 | **assistant-actions?** | 轮次完成后才在最后一条助手消息下方渲染的 SVG 图标操作行；生成中与中间步骤不显示 |
@@ -273,10 +274,10 @@
 | **settings-panel?** | provider 配置的高级 JSON 编辑面板，从 provider 子页的「高级：编辑当前 JSON」进入，类别由当前子页决定 |
 | **providers-input** | 当前类别的 provider 配置 JSON 数组；类别由 `provider-type-select` 选择（llm/asr/t9n） |
 | **save-config-btn** | 保存 provider JSON 编辑内容 |
-| **provider-subtabs** | provider 设置项内的子页切换栏，含 LLM/ASR/T9N 三个标签，样式仿云盘 `cloud-subtabs` |
+| **provider-subtabs** | provider 设置项内的子页切换栏，含 LLM/ASR/T9N/TTS 四个标签，TTS 为静态占位，样式仿云盘 `cloud-subtabs` |
 | **provider-subtab*** | 单个子页标签，点击切到对应类别内容 |
-| **provider-subpage*** | 单个子页容器（id 为 `provider-subpage-<type>`），非当前子页加 `hidden`；含该类说明、provider 卡片、添加与高级 JSON 按钮 |
-| **provider-subhead*** | 子页顶部副标题行（对话模型/语音识别/翻译）与右侧「高级 JSON」文字链 |
+| **provider-subpage*** | 单个子页容器（id 为 `provider-subpage-<type>`），非当前子页加 `hidden`；配置类子页含该类说明、provider 卡片、添加与高级 JSON 按钮，TTS 占位子页只有说明文案 |
+| **provider-subhead*** | 配置类子页顶部副标题行（对话模型/语音识别/翻译）与右侧「高级 JSON」文字链；TTS 占位子页只有副标题 |
 | **provider-advanced-link*** | 打开当前类别高级 JSON 弹层的文字链 |
 | **provider-card*** | 单条 provider 卡片：标题行（供应商显示名 + 状态徽章 + 删除按钮），信息区为接口/模型小标签行，底部独立 API Key 区（屏蔽输入框 + 编辑/显示/粘贴/复制四个 SVG 图标按钮）；name/base_url/model 不在卡片编辑，走高级 JSON |
 | **apikey-icon-btn*** | API Key 区的图标按钮：编辑（`i-edit`，聚焦并全选）、显示（`i-eye`/`i-eye-off`，切换明文/密文）、粘贴（`i-paste`，经 Bridge `getClipboard` 读剪贴板——`file://` 宿主用 `ClipboardManager`，HTTP 宿主回退 `navigator.clipboard`；读到后弹确认「确定使用剪贴板信息覆盖密钥？」、确认按钮「覆盖」才填入）、复制（`i-copy`，写入剪贴板） |
@@ -646,6 +647,8 @@ app-shell
 - **nav-item**：切换一级标签，移除目标页的 `hidden` 并给其余页加上，显示 `bottom-nav`；对话标签切换时刷新会话列表。
 - **fold-btn**：顶栏最左的折叠按钮，打开 `sidebar`，`main-stage` 连同顶栏被推到右侧。五个标签页、聊天页与设置页顶栏共用此行为。
 - **sidebar-scrim** 与 **edge-toggle-btn**：侧栏打开时蒙版覆盖主舞台，点击蒙版或露出边上的折叠按钮均收起 `sidebar`，主舞台复位。
+- **侧栏滑动手势**：在主视图任意位置单指右滑打开 `sidebar`，侧栏显示时单指左滑回主视图。`touchmove` 以捕获阶段裁决方向：竖向滑动交给列表滚动，侧栏关闭时只响应右滑、侧栏打开时只响应左滑。手指横向移动时 `sidebar` 与 `main-stage` 实时跟手平移，拖动期间取消过渡动画；松手位移达到侧栏宽度的 30%（56–120px）则切换侧栏状态并吸附，未达阈值回弹。手势期间抑制会话条目的长按操作表；侧栏内的会话列表不渲染左滑删除图标、不绑定左滑处理器，主视图会话列表的左滑删除保持可用。输入框内及浮层、图表查看页显示时不触发该手势。
+- **系统返回键**：`MainActivity` 把返回键交给 `window.__agentBack()` 处理，返回 `true` 表示页面已回退，返回 `false` 时由 Native 退出应用。JS 按层级依次处理：可见浮层（`mermaid-viewer` 查看页、项目面板、会话菜单与操作表、工作站菜单、更多菜单、风险菜单、转写弹框、重命名弹框、确认弹框）先关闭其一，`overlay` 面板再关闭；`permission-modal` 不参与，避免绕过审批；侧栏打开时先收起侧栏；有下钻页时按 `note-editor`→灵感记忆、`record-editor`→日常记录、`voice-detail`→语音转写、`settings-item`→设置、其余下钻页→来源标签页回退；已在根页面则退出应用。
 - **back-btn**：从设置项子页、通话页或智能体创建页返回来源页；从设置项子页返回时该页顶栏左角恢复为 `fold-btn`。
 - **home-btn**：切换回对话标签页并显示会话列表；从任意下钻页均可通过侧栏进入。
 - **sidebar-note-btn**：从侧栏直接新建灵感记忆会话，聊天页标题显示「灵感记忆」；从任意下钻页均可使用。
@@ -697,6 +700,8 @@ app-shell
 输入框两态：常态显示 `input-textarea` 与右侧 `plus-btn`，内容态隐藏 `plus-btn`、右下角出现 `send-btn`。`send-btn` 发送后清空输入并回到常态，生成中由 `stop-btn` 取代。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则引导去应用设置；录音期间 `voice-status` 显示「录音中…松开结束」，松开后显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入。
 
 - **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
+- **speak-toggle**：聊天页顶栏的数据管理入口，按当前会话身份切换图标与文案，并在会话身份或工作区路径变化时同步。note-agent 显示灯泡图标并打开灵感记忆页，record-agent 显示记录图标并打开日常记录页，workspace-agent 显示文件夹图标并切到云盘「设备目录」子页；普通对话隐藏该按钮。经此入口进入数据页时记下返回目标，该页的返回按钮或系统返回键回到原会话的聊天页，而非标签页列表；打开其它会话、新建会话或切换标签时清除该目标。单条助手消息的语音播放由操作行的 `speak-btn` 承担。
+- **reasoning-collapse-btn**：思考块展开后显示在内容右下角，点击折叠该块并同步把消息的展开状态置为折叠，流式重绘不再重新展开；点击横栏摘要仍可再次展开。
 - **smart-search-toggle**：因未接入联网搜索工具而置灰禁用，点击提示「智能搜索暂未接入」，不写入 `search` 参数、不改变状态。
 - **suggestion-chip**：把文案填入 `input-textarea` 并触发发送。
 - **workstation-btn**：展开 `workstation-menu`，在移动端与云端之间切换，当前项高亮；点击菜单外区域收起。
@@ -704,7 +709,7 @@ app-shell
 - **input-textarea**：Enter 换行，不触发发送；发送仅通过 `send-btn`；长按录音见「语音转写」小节。
 - **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`、新会话绑定目录时带 `workspacePath`、灵感记忆会话新建时带 `agent="note"`，日常记录会话新建时带 `agent="record"`。收到 `system` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_start` 把对应工具标为 on；收到 `tool_end` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
 - **stop-btn**：生成中可见，点击中止当前流并保留已收到的内容。
-- **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 与 **speak-toggle** 语音朗读、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。操作行仅在轮次完成后渲染，生成中该位置为空。
+- **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 语音播放、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。操作行仅在轮次完成后渲染，生成中该位置为空。
 - **mermaid 块工具栏**：每个图表块带三个图标按钮——切换源码/图像、复制源码、放大查看；SVG 块额外带「重播动画」按钮以重置 SMIL 时间线。放大后打开 `mermaid-viewer`，其顶栏提供返回、复制源码、源码/图表切换、旋转。消息发送完成（忙碌结束）后重新渲染一次，确保图表块在流式结束后正确生成。`mermaid-rotate-btn` 每点一次把内容 +90°（0/90/180/270 循环），用于长宽比很大的图在窄屏上查看；打开查看页时旋转角重置为 0。
 - **mermaid 查看页缩放**：双指捏合只缩放 `mermaid-viewer-content` 中的图表（scale 范围 0.5–5），放大后单指拖动平移；WebView 页面级缩放被禁用（viewport `user-scalable=no` 与 `supportZoom=false`），其它界面元素不随之缩放。打开查看页时缩放与位移重置。
 - **attachment-tag**：移除对应附件并更新 `messages` 参数。
@@ -742,7 +747,7 @@ app-shell
 - **more-btn**（设置项子页顶栏）：点击下拉 `danger-menu`，列出该项的风险操作。
 - **danger-action**：执行对应的风险操作。
 - **status-row**：初始化时以 `session.list` 探测服务；成功显示「就绪」，失败显示「等待服务…」；其它操作的错误在此显示「错误: …」。
-- **provider 设置项**：进入时以 `config.providers.get`（分别传 `type=llm/asr/t9n`）取三类数组填入 `state.providerDraft`，并以 `config.providers.presets`（按 type）取内置供应商预设填入 `state.providerPresets`；后端不再预填任何 provider，空配置显示引导空态卡。在 `settings-item-body` 内渲染子页切换栏与三个子页容器（id 为 `provider-subpage-<type>`），每个子页顶部为副标题行（对话模型/语音识别/翻译）与右侧「高级 JSON」文字链。`switchProviderSub` 按 `state.providerSub` 切换子页显隐与标签高亮，切换不重新拉取、不丢失未保存的 draft。无 provider 时显示带类别图标的引导空态卡（文案如「还没有语音识别供应商」+「添加供应商」按钮）；有 provider 时显示卡片列表并在下方留「添加供应商」按钮。点「添加供应商」展开该类预设选择列表（`provider-chooser`），点选后带出 name/base_url/model（LLM 生成一个启用的默认模型）加入 draft，`api_key` 留空待填。provider 卡片标题行为供应商显示名 + 状态徽章（`已配置`/`待填 Key`，按 api_key 是否非空）+ 删除按钮；信息区用接口/模型小标签行展示；底部独立 API Key 区用 password 输入框填写，右侧四个 SVG 图标按钮：编辑（聚焦并全选）、显示（`i-eye`↔`i-eye-off` 切换明文/密文）、粘贴（经 Bridge `getClipboard` 读剪贴板，读到后弹确认「确定使用剪贴板信息覆盖密钥？」、点「覆盖」才填入）、复制（写入剪贴板）；标签仅为「API Key」。name/base_url/model 的完整编辑走「高级 JSON」文字链。底部「保存配置」栏以 `position:sticky` 吸底，以三次 `config.providers.upsert`（各带 `type` 与 `payload`）提交三类数组（过滤掉名称为空的条目），成功后重新拉取并重绘表单。T9N 子页仅配置占位，未接入翻译调用。
+- **provider 设置项**：进入时以 `config.providers.get`（分别传 `type=llm/asr/t9n`）取三类数组填入 `state.providerDraft`，并以 `config.providers.presets`（按 type）取内置供应商预设填入 `state.providerPresets`；后端不再预填任何 provider，空配置显示引导空态卡。在 `settings-item-body` 内渲染子页切换栏与四个子页容器（id 为 `provider-subpage-<type>`），三个配置子页顶部为副标题行（对话模型/语音识别/翻译）与右侧「高级 JSON」文字链，TTS 占位子页顶部只有副标题。`switchProviderSub` 按 `state.providerSub` 切换子页显隐与标签高亮，切换不重新拉取、不丢失未保存的 draft。无 provider 时显示带类别图标的引导空态卡（文案如「还没有语音识别供应商」+「添加供应商」按钮）；有 provider 时显示卡片列表并在下方留「添加供应商」按钮。点「添加供应商」展开该类预设选择列表（`provider-chooser`），点选后带出 name/base_url/model（LLM 生成一个启用的默认模型）加入 draft，`api_key` 留空待填。provider 卡片标题行为供应商显示名 + 状态徽章（`已配置`/`待填 Key`，按 api_key 是否非空）+ 删除按钮；信息区用接口/模型小标签行展示；底部独立 API Key 区用 password 输入框填写，右侧四个 SVG 图标按钮：编辑（聚焦并全选）、显示（`i-eye`↔`i-eye-off` 切换明文/密文）、粘贴（经 Bridge `getClipboard` 读剪贴板，读到后弹确认「确定使用剪贴板信息覆盖密钥？」、点「覆盖」才填入）、复制（写入剪贴板）；标签仅为「API Key」。name/base_url/model 的完整编辑走「高级 JSON」文字链。底部「保存配置」栏以 `position:sticky` 吸底，以三次 `config.providers.upsert`（各带 `type` 与 `payload`）提交三类数组（过滤掉名称为空的条目），成功后重新拉取并重绘表单。T9N 子页仅配置占位，未接入翻译调用。TTS 子页为静态占位，显示「语音合成暂未接入」空态，不读取或保存配置、不显示添加供应商与「高级 JSON」，切换该标签时吸底保存栏隐藏；高级 JSON 面板的类别下拉不包含 TTS。
 - **settings-panel**：从当前 provider 子页的「高级：编辑当前 JSON」进入，类别由当前子页决定（写入 `provider-type-select`）并把该类 draft 数组填入 `providers-input`；切换下拉时 `fillProviderJson` 刷新内容。`save-config-btn` 解析 JSON 数组并以 `config.providers.upsert`（带当前 `type`）提交，格式错误时在 `status-row` 提示，返回后重绘表单。
 - **serving-enabled**：本地模式显示。以 `window.Agent.servingConfig()` 回显开关、地址与令牌；勾选后调 `window.Agent.setServing(true, callbackId)`，运行时开启 HttpAdapter 与前台 Service；取消则停止服务。HTTP 模式下整行隐藏。
 - **permission-modal**：收到 `approval-request` 帧时记录 `id`，把「工具 <name> 请求执行，参数 <arguments>」写入 `permission-text` 并显示弹层；`perm-allow-btn` 与 `perm-deny-btn` 以 `control.confirm` 提交 `confirmationId` 与 `approved`，随后关闭弹层。
@@ -754,11 +759,11 @@ app-shell
 
 五个标签页占满 `page-stack`，内部各自滚动。下钻页 `chat-page`、`notes-page`、`note-editor-page`、`records-page`、`record-editor-page`、`voice-page`、`voice-detail-page`、`settings-page`、`settings-item-page`、`call-page`、`create-agent-page` 覆盖整个 `main-stage` 并隐藏 `bottom-nav`。`bottom-nav` 固定在视口底部，高度含 `env(safe-area-inset-bottom)`，五个标签等分宽度。
 
-`chat-page` 纵向为固定顶栏、可滚动消息区、固定技能栏与输入区。`message-list` 内部滚动并在新消息后滚到底部；`skill-bar` 为工作站与项目两个入口，`workstation-menu` 从工作站按钮上方展开；`composer` 始终贴在 `chat-page` 底部，输入时随键盘上移。`welcome-state` 仅在无消息时显示，首条消息发送后移除。`notes-page` 纵向为固定顶栏与可滚动的笔记列表，列表项默认展开完整描述。`note-editor-page` 纵向为固定顶栏与可滚动的表单区，标题、内容输入与保存按钮依次排列。`records-page` 纵向为固定顶栏与可滚动的记录列表，列表项默认展开记录时刻与事件正文。`record-editor-page` 纵向为固定顶栏与可滚动的表单区，只读时刻、事件输入与保存按钮依次排列。`voice-page` 纵向为固定顶栏与可滚动的录音列表，`voice-detail-page` 纵向为固定顶栏与可滚动的播放/文本/操作区。`voice-transcript-modal` 浮在聊天页之上，含可编辑文本与取消/重试/发送按钮。`settings-item-page` 顶栏左角为 `back-btn`、右角为 `more-btn`，内容区承载该项控件，`danger-menu` 从右角下拉。provider 设置项的内容区纵向为固定子页切换栏、可滚动的当前子页内容与固定底部保存按钮；三个子页同级，用 `hidden` 控制显隐，切换栏样式与云盘 `cloud-subtabs` 一致。
+`chat-page` 纵向为固定顶栏、可滚动消息区、固定技能栏与输入区。`message-list` 内部滚动并在新消息后滚到底部；`skill-bar` 为工作站与项目两个入口，`workstation-menu` 从工作站按钮上方展开；`composer` 始终贴在 `chat-page` 底部，输入时随键盘上移。`welcome-state` 仅在无消息时显示，首条消息发送后移除。`notes-page` 纵向为固定顶栏与可滚动的笔记列表，列表项默认展开完整描述。`note-editor-page` 纵向为固定顶栏与可滚动的表单区，标题、内容输入与保存按钮依次排列。`records-page` 纵向为固定顶栏与可滚动的记录列表，列表项默认展开记录时刻与事件正文。`record-editor-page` 纵向为固定顶栏与可滚动的表单区，只读时刻、事件输入与保存按钮依次排列。`voice-page` 纵向为固定顶栏与可滚动的录音列表，`voice-detail-page` 纵向为固定顶栏与可滚动的播放/文本/操作区。`voice-transcript-modal` 浮在聊天页之上，含可编辑文本与取消/重试/发送按钮。`settings-item-page` 顶栏左角为 `back-btn`、右角为 `more-btn`，内容区承载该项控件，`danger-menu` 从右角下拉。provider 设置项的内容区纵向为固定子页切换栏、可滚动的当前子页内容与固定底部保存按钮；四个子页同级，用 `hidden` 控制显隐，切换栏样式与云盘 `cloud-subtabs` 一致；TTS 占位子页显示时底部保存按钮隐藏。
 
-`sidebar` 默认宽度为零并隐藏，顶栏 `fold-btn` 打开后占据视口左侧，宽度取视口的 80% 与 320px 的较小值；`main-stage` 同步向右平移同样的距离，仅露出一条窄边，`edge-toggle-btn` 固定在该露出边上。`sidebar-scrim` 覆盖主舞台，层级高于页面内容且低于 `edge-toggle-btn`，使主视图元素不可点击；点击蒙版或露出边上的按钮均收起侧栏、主舞台复位。侧栏打开时主视图不被覆盖而是被推到一侧。`overlay` 覆盖 `main-stage`，层级高于主舞台；`mermaid-viewer` 覆盖整个视口、层级高于 `overlay`；`permission-modal` 覆盖整个视口且层级最高。
+`sidebar` 默认宽度为零并隐藏，顶栏 `fold-btn` 打开或主视图右滑后占据视口左侧，宽度取视口的 80% 与 320px 的较小值；`main-stage` 同步向右平移同样的距离，仅露出一条窄边，`edge-toggle-btn` 固定在该露出边上。`sidebar-scrim` 覆盖主舞台，层级高于页面内容且低于 `edge-toggle-btn`，使主视图元素不可点击；点击蒙版、露出边上的按钮或在侧栏上左滑均收起侧栏、主舞台复位。侧栏打开时主视图不被覆盖而是被推到一侧；手势拖动期间 `#sidebar` 与 `#main-stage` 取消 transition 以跟手，松手后恢复 .2s 动画吸附到开或合的终态。`overlay` 覆盖 `main-stage`，层级高于主舞台；`mermaid-viewer` 覆盖整个视口、层级高于 `overlay`；`permission-modal` 覆盖整个视口且层级最高。
 
-用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；当前最后一条助手消息生成中且该块折叠时，摘要显示旋转图标与「思考中…」，生成结束后恢复普通摘要。`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能，轮次完成后才渲染。笔记条目的内层用 `transform` 跟随左滑平移，右侧删除动作层以危险色铺底；旋转图标由 `@keyframes spin` 驱动。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn` 为 36px 紧凑样式。
+用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；展开后内容右下角显示向上箭头形收起按钮，点击即折叠。当前最后一条助手消息生成中且该块折叠时，摘要显示旋转图标与「思考中…」，生成结束后恢复普通摘要。`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能，轮次完成后才渲染。笔记条目的内层用 `transform` 跟随左滑平移，右侧删除动作层以危险色铺底；旋转图标由 `@keyframes spin` 驱动。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn` 为 36px 紧凑样式。
 
 ## 6. 元素样式
 
@@ -778,8 +783,10 @@ app-shell
 - 顶栏完整可见，不与系统状态栏重叠；顶栏最左为折叠按钮，不显示「内容由 AI 生成」副标题。
 - 会话标题下拉菜单含重命名、复制、归档、删除，重命名可保存并同步标题与列表，删除项为红色警示；设置页含开发路线图与通话入口。
 - 顶栏菜单与长按菜单的重命名都能弹层、预填与保存，空标题不保存，重命名不改变列表排序。
-- 侧栏与主会话列表都能左滑露出删除图标并吸附，点别处收起；删除弹二次确认；竖向滚动与长按操作表不受影响。
+- 主会话列表左滑露出删除图标并吸附，点别处收起；删除弹二次确认；竖向滚动与长按操作表不受影响。侧栏内的会话列表左滑只回主视图，不露出删除图标，点击会话与长按操作表仍可用。
 - 点击折叠按钮打开侧栏，主视图被推到右侧只露出一条边并覆盖蒙版，蒙版下的主视图元素不可点击；点击蒙版或露出边上的折叠按钮可收起侧栏并复位主视图。
+- 主视图任意位置右滑打开侧栏，侧栏显示时左滑回主视图；侧栏与主视图在手指拖动时实时跟手，松手位移达标吸附、不足回弹；竖向滑动只滚动列表不触发侧栏；输入框内与浮层显示时手势不生效。
+- 系统返回键从下钻页逐层回退：笔记编辑回灵感记忆、记录编辑回日常记录、录音详情回语音转写、设置项回设置、其余下钻页回来源标签页；从聊天页顶栏数据按钮进入的灵感记忆、日常记录与设备目录页返回原会话聊天页；浮层打开时先关浮层，侧栏打开时先收侧栏；在根页面按返回退出应用。
 - 侧栏的「主页」按钮可从任意下钻页回到对话会话列表；「灵感记忆」按钮可直接新建灵感记忆会话，「日常记录」按钮可直接新建日常记录会话。
 - 侧栏底边栏最右的设置按钮打开设置页，侧栏同时收起；点击侧栏头像或昵称进入「我的」标签页。
 - 五个标签页顶栏的折叠按钮均可打开侧栏，蒙版与露出边上的按钮均可收起。
@@ -791,6 +798,7 @@ app-shell
 - 输入框常态右侧只有添加按钮；输入内容后添加按钮隐藏、右下角输入框内出现覆盖其上的发送按钮；输入框高度随内容增长至上限；回车只换行不发送，发送仅通过发送按钮；短按输入框保持正常文本输入，长按超过阈值触发录音。
 - 模式栏深度思考默认高亮启用、可点击切换，切换会话后重置回启用；智能搜索置灰禁用，点击提示未接入。
 - 深度思考默认启用产生 `reasoning` 事件（思考块）；关闭时不产生思维链。
+- 展开思考块后内容右下角出现收起按钮，点击即折叠且流式重绘不再自动展开；点击横栏摘要仍可再次展开。
 - 一个 turn 内多步工具调用时，各步消息连续排列、不渲染分隔线或步次标签；操作行在轮次完成后才出现在最后一条助手消息，生成中该位置为空。工具调用块默认折叠，并以颜色区分 wait（灰）/on（高亮）/over（常规）：模型一次返回全部调用时先全部置 wait，随后逐个 on→over，其余保持 wait。
 - 发送一条消息后出现用户与助手两条消息，助手消息随 `token` 增量增长并出现回复操作行。
 - 助手回复中的 Markdown 表格、mermaid 图与 svg 代码块正确渲染；图表块可切换源码/图像、复制源码、放大全屏查看并旋转 0/90/180/270；查看页双指只缩放图表、不缩放其它界面元素；第三方库缺失时降级为纯文本。
@@ -799,11 +807,13 @@ app-shell
 - 侧边栏能列出会话，点击后载入对应会话并自动收起。
 - 附件菜单能导入本地文件并在输入框显示文件名标签；文件面板能读取 workspace 文件内容。
 - 云盘「应用内存储」能浏览应用私有目录 `filesDir`（含 `llm-providers.json` 等配置）与文件并导入；「专用目录」经 SAF 绑定目录后可浏览文件并导入；「设备目录」预置 Download、可添加/切换/移除多个目录，经「所有文件访问权限」用 File API 浏览与导入，未授权时常驻显示授权引导条、不提供新建会话，绑定会话无法进入。
-- provider 设置项内以 LLM/ASR/T9N 三个标签切换子页，每个子页只显示该类 provider，样式与交互仿云盘子页切换栏；切换不丢失未保存改动。
+- provider 设置项内以 LLM/ASR/T9N/TTS 四个标签切换子页，前三类各显示对应 provider 配置，TTS 为静态占位页，样式与交互仿云盘子页切换栏；切换不丢失未保存改动。
+- 聊天页顶栏的数据按钮在灵感记忆会话显示灯泡图标并打开灵感记忆页，在日常记录会话显示记录图标并打开日常记录页，在绑定设备目录的会话显示文件夹图标并跳到云盘设备目录，普通对话不显示；从这三个数据页返回都回到进入前的会话聊天页，而不是标签页列表。
 - 首次进入无任何 provider 时显示带图标的引导空态卡，不预填模板；点「添加供应商」展开内置供应商列表，选一个后自动带出接口与默认模型，用户只填 API Key（屏蔽显示、可切「显示」），保存后生效。
 - 每个子页顶部为简短副标题与「高级 JSON」文字链，卡片按标题（供应商名 + 已配置/待填 Key 徽章 + 删除）、接口/模型小标签、独立 API Key 区分组展示；「保存配置」栏吸底，内容滚动时始终可见。
 - 各子页可增删条目、编辑字段（LLM 含模型启用开关，ASR 含 model 与可选 language，T9N 含 model），底部统一保存三类，保存后重开仍回显；每个子页的高级 JSON 入口按当前类别读写。
 - 高级 JSON 入口能按类别（llm/asr/t9n）读回并保存对应 provider 数组；格式错误时提示。
+- TTS 标签下只显示「语音合成暂未接入」占位文案，没有添加供应商与高级 JSON 入口，底部保存栏隐藏，不发 provider 配置请求。
 - 配置 ASR provider（如硅基流动 `FunAudioLLM/SenseVoiceSmall`）后长按转写可用，未配置 language 时请求不带该字段。
 - 背景设置提供跟随系统、浅色模式、深色模式三选一，默认跟随系统；选择后即时生效并在重启后保留。
 - 设置面板能开启对外服务并回显地址与令牌，开启后另一终端经 HTTP/SSE 完成一次对话；无令牌请求被拒绝。

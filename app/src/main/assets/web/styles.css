@@ -88,6 +88,7 @@ body {
   transition: transform .2s ease;
 }
 #app-shell.sidebar-open #main-stage { transform: translateX(var(--sidebar-w)); }
+#app-shell.dragging #sidebar, #app-shell.dragging #main-stage { transition: none; }
 #sidebar-scrim {
   position: absolute; inset: 0; z-index: 15; background: rgba(0,0,0,.35);
 }
@@ -411,6 +412,13 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 @keyframes spin { to { transform: rotate(360deg); } }
 .reasoning-spinner { animation: spin .9s linear infinite; }
 .reasoning-content { padding: 4px 10px 8px; white-space: pre-wrap; }
+.reasoning-collapse { display: flex; justify-content: flex-end; padding: 0 8px 6px; }
+.reasoning-collapse-btn {
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+  min-width: 28px; min-height: 28px; padding: 2px; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.reasoning-collapse-btn .icon { transform: rotate(-90deg); }
 .system-block { margin-bottom: 8px; border-left: 2px solid var(--accent); color: var(--muted); font-size: 13px; }
 .tool-call-block { margin-bottom: 8px; border-left: 2px solid var(--accent); color: var(--text); font-size: 13px; }
 /* 工具调用三态：wait 灰、on 高亮、over 常规。 */

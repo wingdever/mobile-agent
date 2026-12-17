@@ -5,6 +5,8 @@
     tab: "chat",
     page: null,
     sidebarOpen: false,
+    dataReturnToChat: false,
+    navGestureActive: false,
     composerMode: "normal",
     sessionId: null,
     sessionTitle: "Mobile Agent",
@@ -213,6 +215,48 @@
     entry(event);
   };
 
+  window.__agentBack = function () {
+    if (!$("mermaid-viewer").classList.contains("hidden")) {
+      closeMermaidViewer();
+      return true;
+    }
+    var dismissable = [
+      "project-sheet", "session-action-sheet", "session-menu", "workstation-menu",
+      "more-menu", "danger-menu", "voice-transcript-modal", "rename-modal", "confirm-modal",
+    ];
+    for (var i = 0; i < dismissable.length; i++) {
+      var node = $(dismissable[i]);
+      if (!node.classList.contains("hidden")) {
+        if (dismissable[i] === "voice-transcript-modal") closeTranscriptModal();
+        else node.classList.add("hidden");
+        return true;
+      }
+    }
+    if (!$("overlay").classList.contains("hidden")) {
+      closeOverlay();
+      return true;
+    }
+    if (state.sidebarOpen) {
+      toggleSidebar(false);
+      return true;
+    }
+    var page = state.page;
+    if (!page) {
+      if (state.dataReturnToChat) {
+        state.dataReturnToChat = false;
+        openPage("chat");
+        return true;
+      }
+      return false;
+    }
+    if (page === "note-editor") openNotesPage();
+    else if (page === "record-editor") openRecordsPage();
+    else if (page === "voice-detail") backFromVoiceDetail();
+    else if (page === "settings-item") backFromSettingsItem();
+    else closePage();
+    return true;
+  };
+
   function call(fn, params, onEvent) {
     var request = { fn: fn, params: params || {}, callId: makeId() };
     return transport.call(request, function (event) {
@@ -411,6 +455,7 @@
   function showTab(name) {
     state.tab = name;
     state.page = null;
+    state.dataReturnToChat = false;
     hideAllPages();
     var tab = $(name + "-tab");
     if (tab) tab.classList.remove("hidden");
@@ -438,6 +483,11 @@
 
   function closePage() {
     state.page = null;
+    if (state.dataReturnToChat) {
+      state.dataReturnToChat = false;
+      openPage("chat");
+      return;
+    }
     showTab(state.tab);
   }
 
@@ -446,6 +496,39 @@
     $("app-shell").classList.toggle("sidebar-open", open);
     $("sidebar-scrim").classList.toggle("hidden", !open);
     $("edge-toggle-btn").classList.toggle("hidden", !open);
+  }
+
+  function syncDataPageButton() {
+    var btn = $("speak-toggle");
+    var target = "";
+    var icon = "";
+    var label = "";
+    if (state.agentKind === "note") {
+      target = "notes"; icon = "i-bulb"; label = "查看灵感记忆";
+    } else if (state.agentKind === "record") {
+      target = "records"; icon = "i-paste"; label = "查看日常记录";
+    } else if (state.activeWorkspacePath || state.pendingWorkspacePath) {
+      target = "device"; icon = "i-folder"; label = "查看设备目录";
+    }
+    btn.classList.toggle("hidden", !target);
+    if (target) {
+      btn.dataset.target = target;
+      btn.querySelector("use").setAttribute("href", "#" + icon);
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    } else {
+      delete btn.dataset.target;
+    }
+  }
+
+  function openDataPage(target) {
+    if (target === "notes") openNotesPage();
+    else if (target === "records") openRecordsPage();
+    else if (target === "device") {
+      showTab("cloud");
+      switchCloudSub("device");
+    } else return;
+    state.dataReturnToChat = true;
   }
 
   /* ---------- 弹层 ---------- */
@@ -794,6 +877,19 @@
         content.textContent = m.thought;
         details.appendChild(summary);
         details.appendChild(content);
+        var collapse = document.createElement("div");
+        collapse.className = "reasoning-collapse";
+        var collapseBtn = document.createElement("button");
+        collapseBtn.type = "button";
+        collapseBtn.className = "reasoning-collapse-btn";
+        collapseBtn.setAttribute("aria-label", "收起思考");
+        collapseBtn.innerHTML = '<svg class="icon small"><use href="#i-chevron"/></svg>';
+        collapseBtn.onclick = function () {
+          details.open = false;
+          m.thoughtExpanded = false;
+        };
+        collapse.appendChild(collapseBtn);
+        details.appendChild(collapse);
         row.appendChild(details);
       }
       var bubble = document.createElement("div");
@@ -874,6 +970,7 @@
 
   function renderConversationList(containerId, items) {
     var list = $(containerId);
+    var swipeToDelete = containerId !== "sidebar-conversation-list";
     list.textContent = "";
     var grouped = {};
     items.forEach(function (s) {
@@ -895,19 +992,22 @@
       var wrap = document.createElement("div");
       wrap.className = "conversation-wrap";
 
-      var reveal = document.createElement("div");
-      reveal.className = "conversation-delete-reveal";
-      var remove = document.createElement("button");
-      remove.className = "conversation-reveal-btn";
-      remove.setAttribute("aria-label", "删除会话");
-      remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
-      remove.onclick = function () {
-        confirmDelete(
-          "确定删除会话「" + (s.title || "未命名会话") + "」吗？此操作不可恢复。",
-          function () { deleteSession(Number(s.sessionId)); },
-        );
-      };
-      reveal.appendChild(remove);
+      var reveal = null;
+      if (swipeToDelete) {
+        reveal = document.createElement("div");
+        reveal.className = "conversation-delete-reveal";
+        var remove = document.createElement("button");
+        remove.className = "conversation-reveal-btn";
+        remove.setAttribute("aria-label", "删除会话");
+        remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+        remove.onclick = function () {
+          confirmDelete(
+            "确定删除会话「" + (s.title || "未命名会话") + "」吗？此操作不可恢复。",
+            function () { deleteSession(Number(s.sessionId)); },
+          );
+        };
+        reveal.appendChild(remove);
+      }
 
       var button = document.createElement("button");
       button.className = "conversation-item conversation-item-inner";
@@ -939,6 +1039,7 @@
         startX = x; startY = y;
         pressTimer = setTimeout(function () {
           pressTimer = null;
+          if (state.navGestureActive) return;
           state.suppressClickUntil = Date.now() + 600;
           var rect = button.getBoundingClientRect();
           openSessionActions(Number(button.dataset.id), button.dataset.title, rect.left + 40, rect.bottom);
@@ -951,7 +1052,7 @@
         swipeX = e.touches[0].clientX;
         swipeY = e.touches[0].clientY;
         baseX = wrap.classList.contains("revealed") ? -64 : 0;
-        swiping = true;
+        swiping = swipeToDelete;
         decided = false;
         beginPress(swipeX, swipeY);
       }, { passive: true });
@@ -1001,7 +1102,7 @@
         state.suppressClickUntil = Date.now() + 600;
         openSessionActions(Number(button.dataset.id), button.dataset.title, e.clientX, e.clientY);
       });
-      wrap.appendChild(reveal);
+      if (reveal) wrap.appendChild(reveal);
       wrap.appendChild(button);
       list.appendChild(wrap);
       });
@@ -1020,6 +1121,7 @@
     return requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
+      state.dataReturnToChat = false;
       state.sessionId = id;
       state.sessionTitle = title || "Mobile Agent";
       state.agentKind = agentKind || "chat";
@@ -1580,6 +1682,7 @@
       };
     }
     resetSessionToggles();
+    state.dataReturnToChat = false;
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
     state.agentKind = "chat";
@@ -1607,6 +1710,7 @@
       if (snapshot.workspace) showWorkspaceBadge(workspaceNameForPath(snapshot.workspace), false);
       if (state.agentKind === "note") $("chat-title").textContent = "灵感记忆";
       if (state.agentKind === "record") $("chat-title").textContent = "日常记录";
+      syncDataPageButton();
     }
     $("input-textarea").focus();
     persistUI();
@@ -1616,6 +1720,7 @@
     newSession();
     state.agentKind = "note";
     $("chat-title").textContent = "灵感记忆";
+    syncDataPageButton();
     persistUI();
   }
 
@@ -1623,6 +1728,7 @@
     newSession();
     state.agentKind = "record";
     $("chat-title").textContent = "日常记录";
+    syncDataPageButton();
     persistUI();
   }
 
@@ -2017,6 +2123,12 @@
     persistUI();
   }
 
+  function backFromVoiceDetail() {
+    if (state.voicePlaying && window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
+    state.voicePlaying = false;
+    openVoicePage();
+  }
+
   function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
   var PROVIDER_TYPES = [
@@ -2024,6 +2136,11 @@
     { type: "asr", label: "ASR Provider（语音转写）", note: "示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions" },
     { type: "t9n", label: "T9N Provider（翻译，配置占位）", note: "翻译调用暂未接入，先保存配置：name/base_url/api_key/model" },
   ];
+
+  var PROVIDER_PLACEHOLDER_TABS = [
+    { type: "tts", subtitle: "语音合成（占位）", empty: "语音合成暂未接入", icon: "i-speaker" },
+  ];
+  var PROVIDER_TABS = PROVIDER_TYPES.concat(PROVIDER_PLACEHOLDER_TABS);
 
   function loadProviders() {
     return Promise.all(PROVIDER_TYPES.map(function (kind) {
@@ -2066,10 +2183,12 @@
 
   function switchProviderSub(type) {
     state.providerSub = type;
-    ["llm", "asr", "t9n"].forEach(function (name) {
-      var page = $("provider-subpage-" + name);
-      if (page) page.classList.toggle("hidden", name !== type);
+    PROVIDER_TABS.forEach(function (kind) {
+      var page = $("provider-subpage-" + kind.type);
+      if (page) page.classList.toggle("hidden", kind.type !== type);
     });
+    var saveBar = $("provider-save-bar");
+    if (saveBar) saveBar.classList.toggle("hidden", type === "tts");
     var tabs = document.querySelectorAll(".provider-subtab");
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].classList.toggle("active", tabs[i].dataset.sub === type);
@@ -2234,7 +2353,7 @@
     // 子页切换栏（仿云盘）
     var subtabs = document.createElement("div");
     subtabs.id = "provider-subtabs";
-    PROVIDER_TYPES.forEach(function (kind) {
+    PROVIDER_TABS.forEach(function (kind) {
       var tab = document.createElement("button");
       tab.className = "provider-subtab";
       tab.dataset.sub = kind.type;
@@ -2244,7 +2363,7 @@
     });
     body.appendChild(subtabs);
 
-    // 三个子页容器
+    // 配置类子页容器
     PROVIDER_TYPES.forEach(function (kind) {
       var page = document.createElement("div");
       page.className = "provider-subpage";
@@ -2311,8 +2430,33 @@
       body.appendChild(page);
     });
 
+    PROVIDER_PLACEHOLDER_TABS.forEach(function (kind) {
+      var page = document.createElement("div");
+      page.className = "provider-subpage";
+      page.id = "provider-subpage-" + kind.type;
+      var subhead = document.createElement("div");
+      subhead.className = "provider-subhead";
+      var subtitle = document.createElement("span");
+      subtitle.textContent = kind.subtitle;
+      subhead.appendChild(subtitle);
+      page.appendChild(subhead);
+      var empty = document.createElement("div");
+      empty.className = "provider-empty";
+      var icon = document.createElement("div");
+      icon.className = "provider-empty-icon";
+      icon.innerHTML = '<svg class="icon"><use href="#' + kind.icon + '"/></svg>';
+      var text = document.createElement("div");
+      text.className = "provider-empty-text";
+      text.textContent = kind.empty;
+      empty.appendChild(icon);
+      empty.appendChild(text);
+      page.appendChild(empty);
+      body.appendChild(page);
+    });
+
     // 统一保存按钮（吸底）
     var saveBar = document.createElement("div");
+    saveBar.id = "provider-save-bar";
     saveBar.className = "provider-save-bar";
     var save = document.createElement("button");
     save.className = "primary";
@@ -2686,6 +2830,7 @@
     return requireDeviceAuthForSession(path).then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
+      state.dataReturnToChat = false;
       state.sessionId = null;
       state.sessionTitle = "Mobile Agent";
       state.pendingWorkspacePath = path;
@@ -2710,6 +2855,7 @@
 
   function showWorkspaceBadge(name, invalid) {
     var badge = $("chat-workspace");
+    syncDataPageButton();
     if (!state.activeWorkspacePath && !state.pendingWorkspacePath) {
       badge.classList.add("hidden");
       return;
@@ -2837,6 +2983,103 @@
     }
   }
 
+  var navDrag = null;
+
+  function bindNavigationGesture() {
+    var shell = $("app-shell");
+    var sidebar = $("sidebar");
+    var stage = $("main-stage");
+
+    function visible(id) {
+      var node = $(id);
+      return !!node && !node.classList.contains("hidden");
+    }
+
+    function eligible(target) {
+      if (target && target.closest && target.closest("input, textarea")) return false;
+      var blockers = [
+        "mermaid-viewer", "overlay", "permission-modal", "confirm-modal",
+        "rename-modal", "voice-transcript-modal", "project-sheet", "session-action-sheet",
+      ];
+      for (var i = 0; i < blockers.length; i++) {
+        if (visible(blockers[i])) return false;
+      }
+      return true;
+    }
+
+    function clearInline() {
+      sidebar.style.transform = "";
+      stage.style.transform = "";
+    }
+
+    function applyDrag(mode, dist, width) {
+      if (mode === "open") {
+        sidebar.style.transform = "translateX(" + (dist - width) + "px)";
+        stage.style.transform = "translateX(" + dist + "px)";
+      } else {
+        sidebar.style.transform = "translateX(" + (-dist) + "px)";
+        stage.style.transform = "translateX(" + (width - dist) + "px)";
+      }
+    }
+
+    function decide(dx, dy) {
+      if (Math.abs(dy) > Math.abs(dx)) return "";
+      if (state.sidebarOpen) return dx < 0 ? "close" : "";
+      return dx > 0 ? "open" : "";
+    }
+
+    document.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1 || !eligible(e.target)) return;
+      navDrag = {
+        x: e.touches[0].clientX, y: e.touches[0].clientY,
+        x2: e.touches[0].clientX, mode: "", decided: false, width: 0,
+      };
+    }, { passive: true, capture: true });
+
+    document.addEventListener("touchmove", function (e) {
+      if (!navDrag || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - navDrag.x;
+      var dy = e.touches[0].clientY - navDrag.y;
+      navDrag.x2 = e.touches[0].clientX;
+      if (!navDrag.decided) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        var mode = decide(dx, dy);
+        if (!mode) { navDrag = null; return; }
+        navDrag.decided = true;
+        navDrag.mode = mode;
+        navDrag.width = sidebar.getBoundingClientRect().width;
+        state.navGestureActive = true;
+        closeRevealedConversations();
+        shell.classList.add("dragging");
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      var dist = Math.max(0, Math.min(navDrag.width, Math.abs(dx)));
+      applyDrag(navDrag.mode, dist, navDrag.width);
+    }, { passive: false, capture: true });
+
+    function finish(e) {
+      if (!navDrag) return;
+      var drag = navDrag;
+      navDrag = null;
+      if (!drag.mode) return;
+      state.navGestureActive = false;
+      state.suppressClickUntil = Date.now() + 400;
+      if (e && e.cancelable) e.preventDefault();
+      if (e && e.stopPropagation) e.stopPropagation();
+      var total = drag.x2 - drag.x;
+      var threshold = Math.max(56, Math.min(120, drag.width * 0.3));
+      var open = drag.mode === "open" ? total >= threshold : total > -threshold;
+      toggleSidebar(open);
+      shell.classList.remove("dragging");
+      if (window.requestAnimationFrame) window.requestAnimationFrame(clearInline);
+      else clearInline();
+    }
+
+    document.addEventListener("touchend", finish, { capture: true });
+    document.addEventListener("touchcancel", finish, { capture: true });
+  }
+
   function bindEvents() {
     each(".fold-btn", function () { toggleSidebar(true); });
     $("edge-toggle-btn").onclick = function () { toggleSidebar(false); };
@@ -2875,11 +3118,7 @@
     $("voice-create-entry").onclick = openVoicePage;
     $("voice-back-btn").onclick = closePage;
     $("voice-export-all-btn").onclick = function () { exportVoiceRecords([]); };
-    $("voice-detail-back-btn").onclick = function () {
-      if (state.voicePlaying && window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
-      state.voicePlaying = false;
-      openVoicePage();
-    };
+    $("voice-detail-back-btn").onclick = backFromVoiceDetail;
     $("voice-detail-delete-btn").onclick = deleteVoiceDetail;
     $("voice-play-btn").onclick = toggleVoicePlay;
     $("voice-save-btn").onclick = saveVoiceDetail;
@@ -2956,7 +3195,7 @@
       if (!event.target.closest(".voice-item")) closeRevealedVoices();
       if (!event.target.closest(".conversation-wrap")) closeRevealedConversations();
     });
-    $("speak-toggle").onclick = function () { placeholder("语音播报已切换"); };
+    $("speak-toggle").onclick = function () { openDataPage(this.dataset.target); };
     $("chat-more-btn").onclick = function () { openPanel("more-menu"); };
     function bindToggle(id, key) {
       var node = $(id);
@@ -3033,6 +3272,7 @@
     bindEvents();
     resetSessionToggles();
     bindMermaidTouch();
+    bindNavigationGesture();
     renderMessages();
     renderAttachmentTags();
     autoResizeInput();
