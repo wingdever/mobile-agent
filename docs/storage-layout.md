@@ -13,8 +13,10 @@ filesDir/
 ├── providers/
 │   ├── llm.json
 │   ├── asr.json
-│   └── t9n.json
+│   ├── t9n.json
+│   └── web.json
 ├── permissions.json
+├── memory.json
 ├── workspaces/
 │   └── default/
 └── voices/
@@ -22,7 +24,8 @@ filesDir/
 
 ### 2.2 各项职责
 
-- `providers/`：LLM、ASR、T9N 三份 provider 配置，各自顶层为数组，字段与取值不变。
+- `providers/`：LLM、ASR、T9N、WEB 四份 provider 配置，各自顶层为数组，字段与取值不变。`web.json` 是联网工具用的服务（agent-specs v2 `config/web.md`）；曾短暂命名为 `search.json`，启动时若只有旧文件则改名迁移。
+- `memory.json`：跨对话记忆（关于用户的简短事实），顶层为数组。
 - `permissions.json`：审批状态文件，保持原位。
 - `workspaces/`：内置工作区容器，一级子目录代表一个工作区；当前仅有 `default/`，`Workspace` 实例的根指向它。
 - `voices/`：录音文件目录，保持原位。
@@ -40,6 +43,8 @@ class AppPaths(context: Context) {
     val llmProvidersFile: File = File(providersDir, "llm.json")
     val asrProvidersFile: File = File(providersDir, "asr.json")
     val t9nProvidersFile: File = File(providersDir, "t9n.json")
+    val webProvidersFile: File = File(providersDir, "web.json")
+    val memoryFile: File = File(files, "memory.json")
     val permissionsFile: File = File(files, "permissions.json")
     val workspacesRoot: File = File(files, "workspaces/default")
     val voicesDir: File = File(files, "voices")

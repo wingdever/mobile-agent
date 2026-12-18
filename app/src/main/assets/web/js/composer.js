@@ -103,14 +103,14 @@
   function toggleSearch() {
     App.closeOverlay();
     if (state.search) { state.search = false; syncSearchToggle(); return; }
-    call("config.providers.get", { type: "search" }).then(function (result) {
+    call("config.providers.get", { type: "web" }).then(function (result) {
       var usable = ((result && result.providers) || []).some(function (p) {
         var kind = String(p.model || p.name || "").toLowerCase();
         return p.base_url && (kind === "searxng" || (p.api_key && p.api_key.trim()));
       });
       if (!usable) {
-        placeholder("先添加一个搜索服务并填写 API Key");
-        App.openSettingsItem("provider", "search");
+        placeholder("先添加一个联网服务并填写 API Key");
+        App.openSettingsItem("provider", "web");
         return;
       }
       state.search = true;

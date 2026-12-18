@@ -36,7 +36,7 @@ class AgentStudioTest {
 
     private fun studio(user: File, builtin: File): Pair<AgentStudio, ProfileRegistry> {
         val registry = ProfileRegistry(listOf(DirProfileStore(user), DirProfileStore(builtin)))
-        val providers = ProviderRegistry(File(tmp.root, "llm.json"), File(tmp.root, "asr.json"), File(tmp.root, "t9n.json"), File(tmp.root, "search.json"))
+        val providers = ProviderRegistry(File(tmp.root, "llm.json"), File(tmp.root, "asr.json"), File(tmp.root, "t9n.json"), File(tmp.root, "web.json"))
         return AgentStudio(user, DirProfileStore(builtin), registry, { tools }, providers, LlmClient()) to registry
     }
 

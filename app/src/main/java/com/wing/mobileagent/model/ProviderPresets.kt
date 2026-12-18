@@ -21,9 +21,9 @@ object ProviderPresets {
         ProviderPreset("llm", "radeon", "AMD Radeon", "https://developer.amd.com.cn/radeon/api/v1", "Clef"),
         ProviderPreset("llm", "xf-yun", "讯飞星火", "https://maas-api.cn-huabei-1.xf-yun.com/v2", "spark-x2.6-4b"),
         ProviderPreset("asr", "silicon-flow", "硅基流动", "https://api.siliconflow.cn/v1", "FunAudioLLM/SenseVoiceSmall"),
-        ProviderPreset("search", "bocha", "博查", "https://api.bochaai.com/v1", "bocha"),
-        ProviderPreset("search", "tavily", "Tavily", "https://api.tavily.com", "tavily"),
-        ProviderPreset("search", "brave", "Brave Search", "https://api.search.brave.com/res/v1", "brave"),
+        ProviderPreset("web", "bocha", "博查", "https://api.bochaai.com/v1", "bocha"),
+        ProviderPreset("web", "tavily", "Tavily", "https://api.tavily.com", "tavily"),
+        ProviderPreset("web", "brave", "Brave Search", "https://api.search.brave.com/res/v1", "brave"),
         ProviderPreset("t9n", "bilibili", "哔哩哔哩", "https://index-translate.bilibili.com/v1", "Index-Translate-35B-A3B"),
     )
 

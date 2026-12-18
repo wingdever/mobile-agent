@@ -364,7 +364,7 @@
     { type: "llm", label: "LLM Provider（对话）", note: "模型每行一个：名称,是否启用；调用 <base_url>/chat/completions" },
     { type: "asr", label: "ASR Provider（语音转写）", note: "示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions" },
     { type: "t9n", label: "T9N Provider（翻译，配置占位）", note: "翻译调用暂未接入，先保存配置：name/base_url/api_key/model" },
-    { type: "search", label: "Search Provider（联网搜索）", note: "model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用" },
+    { type: "web", label: "WEB Provider（联网服务）", note: "model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用" },
   ];
 
   var PROVIDER_PLACEHOLDER_TABS = [
@@ -429,9 +429,9 @@
     }
   }
 
-  var PROVIDER_SUBTITLES = { llm: "对话模型", asr: "语音识别", t9n: "翻译（配置占位）", search: "联网搜索（智能搜索用）" };
-  var PROVIDER_EMPTY = { llm: "还没有大语言模型供应商", asr: "还没有语音识别供应商", t9n: "还没有翻译供应商", search: "还没有搜索服务" };
-  var PROVIDER_ICONS = { llm: "i-sparkle", asr: "i-mic", t9n: "i-globe", search: "i-search" };
+  var PROVIDER_SUBTITLES = { llm: "对话模型", asr: "语音识别", t9n: "翻译（配置占位）", web: "联网服务（智能搜索用）" };
+  var PROVIDER_EMPTY = { llm: "还没有大语言模型供应商", asr: "还没有语音识别供应商", t9n: "还没有翻译供应商", web: "还没有联网服务" };
+  var PROVIDER_ICONS = { llm: "i-sparkle", asr: "i-mic", t9n: "i-globe", web: "i-search" };
 
   function renderProviderForm() {
     var body = $("settings-item-body");
@@ -494,7 +494,7 @@
       var modelText = type === "llm"
         ? (item.models || []).map(function (m) { return m.name; }).join("、")
         : (item.model || "");
-      info.appendChild(infoTag(type === "search" ? "类型" : "模型", modelText));
+      info.appendChild(infoTag(type === "web" ? "类型" : "模型", modelText));
       card.appendChild(info);
 
       var keySection = document.createElement("div");

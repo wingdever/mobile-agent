@@ -60,7 +60,7 @@ class RuntimeHost(context: Context) {
     val externalStorage = StorageAccess(context)
     val deviceStorage = DeviceStorage(context)
     val providers = ProviderRegistry(
-        paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile, paths.searchProvidersFile,
+        paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile, paths.webProvidersFile,
     )
     val tools = ToolRegistry(workspace, permissions)
     val dao = AppDatabase.get(context).dao()

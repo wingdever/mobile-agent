@@ -43,9 +43,12 @@ data class T9nProviderConfig(
     val description: String? = null,
 )
 
-/** A web search service; `model` names its API: bocha, tavily, brave or searxng. */
+/**
+ * A web service for the web tools (provider type "web", agent-specs v2
+ * config/web.md). `model` names its API, not a model: tavily, bocha, brave or searxng.
+ */
 @Serializable
-data class SearchProviderConfig(
+data class WebProviderConfig(
     val name: String,
     val base_url: String? = null,
     val api_key: String? = null,
@@ -81,7 +84,7 @@ class ProviderRegistry(
     private val llmFile: File,
     private val asrFile: File,
     private val t9nFile: File,
-    private val searchFile: File,
+    private val webFile: File,
 ) {
     private val json = JsonCodec.json
 
@@ -107,21 +110,19 @@ class ProviderRegistry(
 
     fun saveT9n(list: List<T9nProviderConfig>) = saveList(t9nFile, list)
 
-    fun listSearch(): List<SearchProviderConfig> = loadList(searchFile)
+    fun listWeb(): List<WebProviderConfig> = loadList(webFile)
 
-    fun saveSearch(list: List<SearchProviderConfig>) = saveList(searchFile, list)
+    fun saveWeb(list: List<WebProviderConfig>) = saveList(webFile, list)
 
     /** The first usable search service. SearXNG needs no key; the others do. */
     fun resolveSearch(): SearchTarget {
-        val provider = listSearch().firstOrNull { p ->
+        val provider = listWeb().firstOrNull { p ->
             !p.base_url.isNullOrBlank() && (p.kind() == "searxng" || !p.api_key.isNullOrBlank())
-        } ?: throw IllegalStateException("未配置搜索服务，请在 设置 › Provider 配置 › SEARCH 添加并填写 API Key")
+        } ?: throw IllegalStateException("未配置搜索服务，请在 设置 › Provider 配置 › WEB 添加并填写 API Key")
         return SearchTarget(provider.kind(), provider.base_url!!.trim().trimEnd('/'), provider.api_key?.trim().orEmpty())
     }
 
-    fun hasSearch(): Boolean = runCatching { resolveSearch() }.isSuccess
-
-    private fun SearchProviderConfig.kind(): String = (model ?: name).trim().lowercase()
+    private fun WebProviderConfig.kind(): String = (model ?: name).trim().lowercase()
 
     fun resolve(providerName: String?, modelName: String?): ModelTarget {
         val provider = if (!providerName.isNullOrBlank()) {

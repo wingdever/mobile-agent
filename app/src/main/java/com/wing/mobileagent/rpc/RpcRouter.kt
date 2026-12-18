@@ -18,7 +18,7 @@ import com.wing.mobileagent.model.ProviderConfig
 import com.wing.mobileagent.model.ProviderPresets
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.model.T9nProviderConfig
-import com.wing.mobileagent.model.SearchProviderConfig
+import com.wing.mobileagent.model.WebProviderConfig
 import com.wing.mobileagent.memory.MemoryItem
 import com.wing.mobileagent.memory.MemoryStore
 import com.wing.mobileagent.policy.ApprovalBus
@@ -176,7 +176,7 @@ class RpcRouter(
                         "llm" -> json.encodeToJsonElement(providers.listLlm())
                         "asr" -> json.encodeToJsonElement(providers.listAsr())
                         "t9n" -> json.encodeToJsonElement(providers.listT9n())
-                        "search" -> json.encodeToJsonElement(providers.listSearch())
+                        "web" -> json.encodeToJsonElement(providers.listWeb())
                         else -> throw IllegalArgumentException("未知 provider 类型: $type")
                     }
                     put("providers", list)
@@ -198,9 +198,9 @@ class RpcRouter(
                         runCatching { json.decodeFromJsonElement<List<T9nProviderConfig>>(payload) }
                             .getOrElse { throw IllegalArgumentException("payload 必须是 T9N provider 数组") },
                     )
-                    "search" -> providers.saveSearch(
-                        runCatching { json.decodeFromJsonElement<List<SearchProviderConfig>>(payload) }
-                            .getOrElse { throw IllegalArgumentException("payload 必须是搜索 provider 数组") },
+                    "web" -> providers.saveWeb(
+                        runCatching { json.decodeFromJsonElement<List<WebProviderConfig>>(payload) }
+                            .getOrElse { throw IllegalArgumentException("payload 必须是 WEB provider 数组") },
                     )
                     else -> throw IllegalArgumentException("未知 provider 类型: $type")
                 }
@@ -208,7 +208,7 @@ class RpcRouter(
             }
             AppConfig.CMD_CONFIG_PROVIDERS_PRESETS -> {
                 val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
-                require(type in setOf("llm", "asr", "t9n", "search")) { "未知 provider 类型: $type" }
+                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
                 val list = ProviderPresets.forType(type).map { preset ->
                     buildJsonObject {
                         put("type", preset.type)
@@ -288,12 +288,12 @@ class RpcRouter(
             "app.storage" -> require(params["op"] != null) { "op 不能为空" }
             "config.providers.upsert" -> {
                 val type = params.string("type") ?: "llm"
-                require(type in setOf("llm", "asr", "t9n", "search")) { "未知 provider 类型: $type" }
+                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
                 require(params["payload"] is JsonArray) { "payload 必须是数组" }
             }
             "config.providers.presets" -> {
                 val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
-                require(type in setOf("llm", "asr", "t9n", "search")) { "未知 provider 类型: $type" }
+                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
             }
             "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
             "note.get", "note.delete", "note.update" -> require(params["id"] != null) { "id 不能为空" }
