@@ -5,7 +5,6 @@ import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.obj
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.core.stringOrNull
-import com.wing.mobileagent.tools.ToolNames
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -58,15 +57,8 @@ data class AgentProfile(
     fun toJson(): String = JsonCodec.json.encodeToString(serializer(), this)
 
     companion object {
-        /** Session snapshots made before the snake_case rename read with today's names. */
         fun fromJson(text: String): AgentProfile? =
-            runCatching { JsonCodec.json.decodeFromString(serializer(), text) }.getOrNull()?.let { p ->
-                p.copy(
-                    tools = p.tools.map(ToolNames::canonical).distinct(),
-                    permissions = p.permissions.mapKeys { ToolNames.canonical(it.key) },
-                    instructions = ToolNames.rewriteText(p.instructions),
-                )
-            }
+            runCatching { JsonCodec.json.decodeFromString(serializer(), text) }.getOrNull()
     }
 }
 
@@ -145,8 +137,6 @@ class ProfileRegistry(private val stores: List<ProfileStore>) {
             .let { it as? JsonArray }
             ?.mapNotNull { it.stringOrNull()?.trim()?.takeIf(String::isNotEmpty) }
             .orEmpty()
-            .map(ToolNames::canonical) // a user profile saved with dotted names
-            .distinct()
 
         return AgentProfile(
             id = id,
@@ -171,7 +161,7 @@ class ProfileRegistry(private val stores: List<ProfileStore>) {
     private fun toolPermissions(value: kotlinx.serialization.json.JsonElement?): Map<String, String> {
         val out = linkedMapOf<String, String>()
         fun add(name: String?, level: String?) {
-            val key = name?.let(ToolNames::canonical).orEmpty()
+            val key = name?.trim().orEmpty()
             if (key.isNotEmpty()) out[key] = if (level in LEVELS) level!! else "ask"
         }
         when (value) {

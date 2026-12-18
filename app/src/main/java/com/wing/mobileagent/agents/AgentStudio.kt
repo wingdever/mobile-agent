@@ -3,7 +3,6 @@ package com.wing.mobileagent.agents
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.askJson
 import com.wing.mobileagent.core.string
-import com.wing.mobileagent.tools.ToolNames
 import com.wing.mobileagent.core.stringOrNull
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
@@ -82,8 +81,7 @@ class AgentStudio(
         val instructions = params.string("instructions")?.trim().orEmpty()
         require(instructions.length <= INSTRUCTIONS_MAX) { "指令过长" }
         val known = toolInfo().map { it.name }.toSet()
-        val chosen = (params["tools"] as? JsonArray)?.mapNotNull { it.stringOrNull()?.let(ToolNames::canonical) }
-            .orEmpty().distinct()
+        val chosen = (params["tools"] as? JsonArray)?.mapNotNull { it.stringOrNull()?.trim() }.orEmpty().distinct()
         val unknown = chosen.filterNot { it in known }
         require(unknown.isEmpty()) { "未知工具: ${unknown.joinToString()}" }
 

@@ -60,11 +60,7 @@ class AppPaths(context: Context) {
     val llmProvidersFile: File = File(providersDir, "llm.json")
     val asrProvidersFile: File = File(providersDir, "asr.json")
     val t9nProvidersFile: File = File(providersDir, "t9n.json")
-    val webProvidersFile: File = File(providersDir, "web.json").also { web ->
-        // Briefly named "search" before agent-specs settled on "web": move it once.
-        val old = File(providersDir, "search.json")
-        if (old.exists() && !web.exists()) old.renameTo(web)
-    }
+    val webProvidersFile: File = File(providersDir, "web.json")
     val memoryFile: File = File(files, "memory.json")
     val permissionsFile: File = File(files, "permissions.json")
     val workspacesRoot: File = File(files, "workspaces/default")

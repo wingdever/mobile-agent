@@ -24,7 +24,6 @@ import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolCatalog.Companion.toolName
 import com.wing.mobileagent.memory.MemoryStore
-import com.wing.mobileagent.tools.ToolNames
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -505,8 +504,7 @@ class AgentCore(
                 val calls = if (message.role == "assistant") dao.listCallsByReply(message.id) else emptyList()
                 result.add(buildJsonObject {
                     put("role", message.role)
-                    // A system prompt stored before the snake_case rename names old tools.
-                    put("content", if (message.role == "system") ToolNames.rewriteText(message.content) else message.content)
+                    put("content", message.content)
                     if (calls.isNotEmpty()) put("tool_calls", storedToolCalls(calls))
                     if (message.toolCallId != null) put("tool_call_id", message.toolCallId)
                 })
@@ -586,7 +584,7 @@ class AgentCore(
                 put("id", call.callId.orEmpty())
                 put("type", "function")
                 put("function", buildJsonObject {
-                    put("name", ToolNames.canonical(call.name)) // stored before the rename: fs.read
+                    put("name", call.name)
                     put("arguments", call.arguments)
                 })
             })

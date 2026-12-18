@@ -2,7 +2,6 @@ package com.wing.mobileagent.policy
 
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.rpc.RpcEvent
-import com.wing.mobileagent.tools.ToolNames
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import java.io.File
@@ -44,8 +43,7 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
             // 用户在文件里显式设置的工具项优先保留。合并后写回完成迁移。
             config = PermissionsConfig(
                 default = template().default,
-                // Keys saved before the snake_case rename (fs.delete) carry over.
-                tools = template().tools + loaded.tools.mapKeys { ToolNames.canonical(it.key) },
+                tools = template().tools + loaded.tools,
             )
             save()
         } else {

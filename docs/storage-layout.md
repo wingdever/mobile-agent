@@ -24,7 +24,7 @@ filesDir/
 
 ### 2.2 各项职责
 
-- `providers/`：LLM、ASR、T9N、WEB 四份 provider 配置，各自顶层为数组，字段与取值不变。`web.json` 是联网工具用的服务（agent-specs v2 `config/web.md`）；曾短暂命名为 `search.json`，启动时若只有旧文件则改名迁移。
+- `providers/`：LLM、ASR、T9N、WEB 四份 provider 配置，各自顶层为数组，字段与取值不变。`web.json` 是联网工具用的服务（agent-specs v2 `config/web.md`）。
 - `memory.json`：跨对话记忆（关于用户的简短事实），顶层为数组。
 - `permissions.json`：审批状态文件，保持原位。
 - `workspaces/`：内置工作区容器，一级子目录代表一个工作区；当前仅有 `default/`，`Workspace` 实例的根指向它。

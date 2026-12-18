@@ -27,7 +27,7 @@
 - 语音转写不经审批总线、不作为 agent 工具：H5 长按聊天输入框调 Bridge 原生录音，音频写入 `filesDir/voices/`，再由 `voice.create` / `voice.transcribe` 落到 `voice_records` 表并调用云端 ASR。三份数据（音频文件、原始转录、修正文本）独立保留，修正文本可由弹框或记录详情页编辑。单条/全部导出由 `VoiceExporter` 打成 zip 经 SAF 另存。
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json`（LLM，按 `models[].enabled` 选模型）、`asr.json`（语音转写，按 `model` 选）、`t9n.json`（翻译，仅配置占位）、`web.json`（联网工具用的服务，`model` 填接口种类 tavily/bocha/brave/searxng，见 agent-specs v2 `config/web.md`；工具 `web_search`/`web_fetch` 按 v1 `tools/web.md` 与 agent 对齐），各自顶层数组。ASR 请求仅当 provider 配置 `language` 时才携带该字段。各服务的接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护，mobile-agent 只消费配置、不含适配器层。
 - 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs_delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
-- 工具名一律 snake_case（`group_verb`，如 `fs_read`、`app_sessions_rename`），只用 `[a-zA-Z0-9_-]`、不超过 64 字符：OpenAI、Anthropic 等拒收含点号的工具名（agent-specs v1 `tools/README.md`）。RPC 命令（`note.list`、`chat.send`）不进模型，仍用点号。2026-12 之前存下的点号工具名（用户智能体、会话快照、`permissions.json`、历史里的工具调用与系统提示词）在读取时由 `ToolNames` 改成新名。
+- 工具名一律 snake_case（`group_verb`，如 `fs_read`、`app_sessions_rename`），只用 `[a-zA-Z0-9_-]`、不超过 64 字符：OpenAI、Anthropic 等拒收含点号的工具名（agent-specs v1 `tools/README.md`）。RPC 命令（`note.list`、`chat.send`）不进模型，仍用点号。应用里不写旧数据的兼容转换：改名或改格式时，设备上已有的数据由 agent 一次性转换（Room 的表结构迁移除外）。
 
 ## 存储层
 
