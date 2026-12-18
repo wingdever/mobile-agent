@@ -7,7 +7,7 @@ Android 端离线自足的 agent 客户端：本地运行 core，云端只提供
 ```mermaid
 flowchart TB
     subgraph P["表现层"]
-        H5["H5 界面<br/>index.html / styles.css / app.js"]
+        H5["H5 界面<br/>index.html / styles.css / js/*.js"]
         VD["vendor 第三方库<br/>marked / DOMPurify / mermaid"]
     end
     subgraph S["壳层"]
@@ -97,7 +97,7 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant H as H5 app.js
+    participant H as H5 js/chat.js
     participant B as BridgeTransport
     participant G as AgentBridge
     participant C as AgentCore

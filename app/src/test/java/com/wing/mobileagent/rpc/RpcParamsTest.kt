@@ -8,7 +8,7 @@ import java.io.File
 class RpcParamsTest {
     @Test fun chatSendAcceptsEveryParamTheAppSends() {
         val allowed = RpcRouter.ALLOWED_PARAMS.getValue("chat.send")
-        val js = File("src/main/assets/web/app.js").readText()
+        val js = File("src/main/assets/web/js/chat.js").readText()
         val send = js.substringAfter("function send() {").substringBefore("function stop() {")
         val sent = Regex("""\bparams\.(\w+)\s*=""").findAll(send).map { it.groupValues[1] }.toSet()
         assertTrue("no params found in app.js", sent.isNotEmpty())

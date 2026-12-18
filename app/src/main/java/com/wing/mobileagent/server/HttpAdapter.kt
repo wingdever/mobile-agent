@@ -111,8 +111,17 @@ class HttpAdapter(
                         serveIndex(output, hostHeader)
                     }
                 }
-                method == "GET" && path == "/app.js" ->
-                    serveAsset(output, "web/app.js", "application/javascript; charset=utf-8")
+                method == "GET" && path.startsWith("/js/") -> {
+                    val name = path.removePrefix("/js/")
+                    if (name.endsWith(".js") && !name.contains('/') && !name.contains("..")) {
+                        serveAsset(output, "web/js/$name", "application/javascript; charset=utf-8")
+                    } else {
+                        writeResponse(
+                            output, "404 Not Found", "text/plain; charset=utf-8",
+                            "not found".toByteArray(),
+                        )
+                    }
+                }
                 method == "GET" && path == "/styles.css" ->
                     serveAsset(output, "web/styles.css", "text/css; charset=utf-8")
                 method == "GET" && path.startsWith("/vendor/") -> {

@@ -1,0 +1,389 @@
+// Pages, sidebar, overlays, back handling and UI-state persistence.
+// Part of the H5 app: scripts load in order and share window.App (see index.html).
+(function (App) {
+  "use strict";
+  // From core.js (loaded first).
+  var $ = App.$, call = App.call, state = App.state;
+
+  // device-link UI tree (device-ui.js): what is on screen, in the app's terms.
+  window.__uiScreen = function () {
+    var page = state.page ? state.page + "-page" : state.tab + "-tab";
+    var section = $(page);
+    var titleNode = page === "chat-page" ? $("chat-title") :
+      section && section.querySelector(".topbar-title, [id$='-title']");
+    var screen = {
+      page: page,
+      title: titleNode ? titleNode.textContent.trim() : "",
+      busy: !!(state.busy || state.voiceRecording || state.pendingWork > 0),
+    };
+    if (page === "chat-page") {
+      screen.agent = state.agentKind === "chat" ? "main" : state.agentKind;
+      screen.sessionId = state.sessionId;
+      screen.messages = state.messages.length;
+    }
+    return screen;
+  };
+
+  window.__agentBack = function () {
+    if (!$("mermaid-viewer").classList.contains("hidden")) {
+      App.closeMermaidViewer();
+      return true;
+    }
+    var dismissable = [
+      "project-sheet", "session-action-sheet", "session-menu", "workstation-menu",
+      "more-menu", "danger-menu", "usage-modal", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
+    ];
+    for (var i = 0; i < dismissable.length; i++) {
+      var node = $(dismissable[i]);
+      if (!node.classList.contains("hidden")) {
+        if (dismissable[i] === "voice-transcript-modal") App.closeTranscriptModal();
+        else if (PANELS.indexOf(dismissable[i]) >= 0) closeOverlay();
+        else node.classList.add("hidden");
+        return true;
+      }
+    }
+    if (!$("overlay").classList.contains("hidden")) {
+      closeOverlay();
+      return true;
+    }
+    if (state.sidebarOpen) {
+      toggleSidebar(false);
+      return true;
+    }
+    var page = state.page;
+    if (!page) {
+      if (state.dataReturnToChat) {
+        state.dataReturnToChat = false;
+        openPage("chat");
+        return true;
+      }
+      // Agents, create, cloud and profile sit beside the home composer.
+      showTab("chat");
+      return true;
+    }
+    if (page === "chat" && !state.returnToRouter) {
+      // An open conversation backs out to a fresh composer; the fresh one exits.
+      if (isFreshChat()) return false;
+      App.newSession();
+      return true;
+    }
+    if (page === "note-editor") App.openNotesPage();
+    else if (page === "record-editor") App.openRecordsPage();
+    else if (page === "voice-detail") App.backFromVoiceDetail();
+    else if (page === "settings-item") App.backFromSettingsItem();
+    else closePage();
+    return true;
+  };
+
+  /* ---------- 导航 ---------- */
+
+  function hideAllPages() {
+    var pages = document.querySelectorAll(".tab-page, .down-page");
+    for (var i = 0; i < pages.length; i++) pages[i].classList.add("hidden");
+  }
+
+  var UI_STATE_KEY = "ui.state";
+
+  function persistUI() {
+    try {
+      var value = {
+        tab: state.tab || "chat",
+        page: state.page || null,
+        currentItem: state.currentItem || "",
+        recordEditId: state.recordEditId || null,
+        editAgentId: state.editAgentId || null,
+        sessionId: state.sessionId || null,
+        draft: $("input-textarea") ? $("input-textarea").value : ""
+      };
+      localStorage.setItem(UI_STATE_KEY, JSON.stringify(value));
+    } catch (e) {}
+  }
+
+  function restoreUI() {
+    var saved = null;
+    try {
+      var raw = localStorage.getItem(UI_STATE_KEY);
+      if (raw) saved = JSON.parse(raw);
+    } catch (e) { saved = null; }
+    if (!saved || typeof saved !== "object") saved = {};
+    var knownTabs = ["chat", "agents", "create", "cloud", "profile"];
+    var tab = knownTabs.indexOf(saved.tab) >= 0 ? saved.tab : "chat";
+    var page = typeof saved.page === "string" ? saved.page : null;
+    var draft = typeof saved.draft === "string" ? saved.draft : "";
+    // Home is a fresh composer: the first message goes through the router.
+    App.newSession();
+    $("input-textarea").value = draft;
+    App.updateComposerFromInput();
+    showTab(tab);
+
+    function openSavedSession() {
+      if (!saved.sessionId) { showTab(tab); return; }
+      call("session.list").then(function (result) {
+        var items = (result && result.sessions) || [];
+        var found = null;
+        for (var i = 0; i < items.length; i++) {
+          if (Number(items[i].sessionId) === Number(saved.sessionId)) { found = items[i]; break; }
+        }
+        if (!found) { showTab(tab); return; }
+        App.openSession(
+          Number(found.sessionId), found.stepIds || [], found.title,
+          found.workspacePath, found.agentKind,
+        );
+      }).catch(function () { showTab(tab); });
+    }
+
+    if (page === "notes") App.openNotesPage();
+    else if (page === "records") App.openRecordsPage();
+    else if (page === "record-editor") App.openRecordEditor(saved.recordEditId || null);
+    else if (page === "router") { showTab("agents"); App.openRouterPage(); }
+    else if (page === "create-agent") { showTab("agents"); App.openAgentEditor(saved.editAgentId || null); }
+    else if (page === "voice") App.openVoicePage();
+    else if (page === "voice-detail") {
+      if (saved.currentItem) App.openVoiceDetail(saved.currentItem);
+      else App.openVoicePage();
+    } else if (page === "settings") openPage("settings");
+    else if (page === "settings-item") {
+      if (saved.currentItem) App.openSettingsItem(saved.currentItem);
+      else openPage("settings");
+    } else if (page === "chat" && tab === "chat") openSavedSession();
+    else showTab(tab);
+    App.autoResizeInput();
+    persistUI();
+  }
+
+  // "chat" is the home composer (the chat page as it stands); the other tabs
+  // are side pages reached from the sidebar.
+  function showTab(name) {
+    state.dataReturnToChat = false;
+    if (name === "chat") {
+      toggleSidebar(false);
+      openPage("chat");
+      return;
+    }
+    state.tab = name;
+    state.page = null;
+    hideAllPages();
+    var tab = $(name + "-tab");
+    if (tab) tab.classList.remove("hidden");
+    if (name === "agents") App.loadAgents();
+    syncNavActive();
+    App.syncComposer();
+    toggleSidebar(false);
+    closeOverlay();
+    if (name === "cloud") App.loadCloudPath(state.cloudPath);
+    persistUI();
+  }
+
+  function syncNavActive() {
+    var current = state.page === "chat" ? "chat" : state.page ? "" : state.tab;
+    var items = document.querySelectorAll(".nav-item");
+    for (var i = 0; i < items.length; i++) {
+      // 新对话 lights up only on an untouched composer.
+      var on = items[i].dataset.tab === current && (current !== "chat" || isFreshChat());
+      items[i].classList.toggle("active", on);
+    }
+  }
+
+  function isFreshChat() {
+    return state.page === "chat" && !state.sessionId && !state.busy && state.messages.length === 0;
+  }
+
+  // Sidebar 新对话: reuse an untouched composer, otherwise start one.
+  function goHome() {
+    if (isFreshChat()) { showTab("chat"); return; }
+    App.newSession();
+  }
+
+  function openPage(name) {
+    state.page = name;
+    if (name === "chat") state.tab = "chat";
+    hideAllPages();
+    var page = $(name + "-page");
+    if (page) page.classList.remove("hidden");
+    closeOverlay();
+    syncNavActive();
+    App.syncComposer();
+    persistUI();
+  }
+
+  function closePage() {
+    if (state.page === "chat" && state.returnToRouter) {
+      state.returnToRouter = false;
+      App.openRouterPage();
+      return;
+    }
+    state.page = null;
+    if (state.dataReturnToChat) {
+      state.dataReturnToChat = false;
+      openPage("chat");
+      return;
+    }
+    showTab(state.tab);
+  }
+
+  function toggleSidebar(open) {
+    state.sidebarOpen = open;
+    $("app-shell").classList.toggle("sidebar-open", open);
+    $("sidebar-scrim").classList.toggle("hidden", !open);
+    $("edge-toggle-btn").classList.toggle("hidden", !open);
+  }
+
+  function syncDataPageButton() {
+    var btn = $("speak-toggle");
+    var target = "";
+    var icon = "";
+    var label = "";
+    if (state.agentKind === "note") {
+      target = "notes"; icon = "i-bulb"; label = "查看灵感记忆";
+    } else if (state.agentKind === "record") {
+      target = "records"; icon = "i-paste"; label = "查看日常记录";
+    } else if (state.activeWorkspacePath || state.pendingWorkspacePath) {
+      target = "device"; icon = "i-folder"; label = "查看设备目录";
+    }
+    btn.classList.toggle("hidden", !target);
+    if (target) {
+      btn.dataset.target = target;
+      btn.querySelector("use").setAttribute("href", "#" + icon);
+      btn.setAttribute("aria-label", label);
+      btn.title = label;
+    } else {
+      delete btn.dataset.target;
+    }
+  }
+
+  function openDataPage(target) {
+    if (target === "notes") App.openNotesPage();
+    else if (target === "records") App.openRecordsPage();
+    else if (target === "device") {
+      showTab("cloud");
+      App.switchCloudSub("device");
+    } else return;
+    state.dataReturnToChat = true;
+  }
+
+  /* ---------- 弹层 ---------- */
+
+  var PANELS = ["attachment-menu", "more-menu", "settings-panel", "files-panel"];
+
+  function openPanel(id) {
+    $("overlay").classList.remove("hidden");
+    PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
+    $(id).classList.remove("hidden");
+  }
+
+  function closeOverlay() {
+    $("overlay").classList.add("hidden");
+    PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
+  }
+
+  var navDrag = null;
+
+  function bindNavigationGesture() {
+    var shell = $("app-shell");
+    var sidebar = $("sidebar");
+    var stage = $("main-stage");
+
+    function visible(id) {
+      var node = $(id);
+      return !!node && !node.classList.contains("hidden");
+    }
+
+    function eligible(target) {
+      if (target && target.closest && target.closest("input, textarea")) return false;
+      var blockers = [
+        "mermaid-viewer", "overlay", "permission-modal", "confirm-modal",
+        "rename-modal", "voice-transcript-modal", "project-sheet", "session-action-sheet",
+      ];
+      for (var i = 0; i < blockers.length; i++) {
+        if (visible(blockers[i])) return false;
+      }
+      return true;
+    }
+
+    function clearInline() {
+      sidebar.style.transform = "";
+      stage.style.transform = "";
+    }
+
+    function applyDrag(mode, dist, width) {
+      if (mode === "open") {
+        sidebar.style.transform = "translateX(" + (dist - width) + "px)";
+        stage.style.transform = "translateX(" + dist + "px)";
+      } else {
+        sidebar.style.transform = "translateX(" + (-dist) + "px)";
+        stage.style.transform = "translateX(" + (width - dist) + "px)";
+      }
+    }
+
+    function decide(dx, dy) {
+      if (Math.abs(dy) > Math.abs(dx)) return "";
+      if (state.sidebarOpen) return dx < 0 ? "close" : "";
+      return dx > 0 ? "open" : "";
+    }
+
+    document.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1 || !eligible(e.target)) return;
+      navDrag = {
+        x: e.touches[0].clientX, y: e.touches[0].clientY,
+        x2: e.touches[0].clientX, mode: "", decided: false, width: 0,
+      };
+    }, { passive: true, capture: true });
+
+    document.addEventListener("touchmove", function (e) {
+      if (!navDrag || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - navDrag.x;
+      var dy = e.touches[0].clientY - navDrag.y;
+      navDrag.x2 = e.touches[0].clientX;
+      if (!navDrag.decided) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        var mode = decide(dx, dy);
+        if (!mode) { navDrag = null; return; }
+        navDrag.decided = true;
+        navDrag.mode = mode;
+        navDrag.width = sidebar.getBoundingClientRect().width;
+        state.navGestureActive = true;
+        App.closeRevealedConversations();
+        shell.classList.add("dragging");
+      }
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      var dist = Math.max(0, Math.min(navDrag.width, Math.abs(dx)));
+      applyDrag(navDrag.mode, dist, navDrag.width);
+    }, { passive: false, capture: true });
+
+    function finish(e) {
+      if (!navDrag) return;
+      var drag = navDrag;
+      navDrag = null;
+      if (!drag.mode) return;
+      state.navGestureActive = false;
+      state.suppressClickUntil = Date.now() + 400;
+      if (e && e.cancelable) e.preventDefault();
+      if (e && e.stopPropagation) e.stopPropagation();
+      var total = drag.x2 - drag.x;
+      var threshold = Math.max(56, Math.min(120, drag.width * 0.3));
+      var open = drag.mode === "open" ? total >= threshold : total > -threshold;
+      toggleSidebar(open);
+      shell.classList.remove("dragging");
+      if (window.requestAnimationFrame) window.requestAnimationFrame(clearInline);
+      else clearInline();
+    }
+
+    document.addEventListener("touchend", finish, { capture: true });
+    document.addEventListener("touchcancel", finish, { capture: true });
+  }
+
+  App.bindNavigationGesture = bindNavigationGesture;
+  App.closeOverlay = closeOverlay;
+  App.closePage = closePage;
+  App.goHome = goHome;
+  App.openDataPage = openDataPage;
+  App.openPage = openPage;
+  App.openPanel = openPanel;
+  App.persistUI = persistUI;
+  App.restoreUI = restoreUI;
+  App.showTab = showTab;
+  App.syncDataPageButton = syncDataPageButton;
+  App.syncNavActive = syncNavActive;
+  App.toggleSidebar = toggleSidebar;
+})(window.App = window.App || {});

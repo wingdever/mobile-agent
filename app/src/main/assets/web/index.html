@@ -114,7 +114,7 @@
             <button class="agent-category" data-ui="category" data-ui-key="生活">生活</button>
             <button class="agent-category" data-ui="category" data-ui-key="情感">情感</button>
           </div>
-          <!-- 由 agent.list 渲染（app.js renderAgentGrid）；来源为 assets/agents 与 filesDir/agents。 -->
+          <!-- 由 agent.list 渲染（js/agents.js renderAgentGrid）；来源为 assets/agents 与 filesDir/agents。 -->
           <div class="agent-grid" id="agent-grid"></div>
         </div>
       </section>
@@ -676,7 +676,20 @@
 <script src="vendor/marked.umd.js"></script>
 <script src="vendor/purify.min.js"></script>
 <script src="vendor/mermaid.min.js"></script>
-<script src="app.js"></script>
+<!-- The app, split by area. Order matters: core first, main (which starts it) last.
+     They share one namespace, window.App; see js/core.js. -->
+<script src="js/core.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/render.js"></script>
+<script src="js/sessions.js"></script>
+<script src="js/composer.js"></script>
+<script src="js/chat.js"></script>
+<script src="js/agents.js"></script>
+<script src="js/records.js"></script>
+<script src="js/assistant.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/main.js"></script>
 <script src="device-ui.js"></script>
 </body>
 </html>

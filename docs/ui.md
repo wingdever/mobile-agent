@@ -777,9 +777,28 @@ app-shell
 
 ## 7. 文件构成与调用约束
 
-自有静态资源为三个：`web/index.html` 声明布局树节点与样式/脚本引用，`web/styles.css` 实现样式，`web/app.js` 在单一闭包内持有状态、Transport、渲染与事件绑定。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并加入 `.gitignore`，不占仓库空间；HttpAdapter 提供只读的 `/vendor/<file>` 路由（限定单文件名、拒绝 `..` 与子路径），使 HTTP 宿主也能加载。`file://` 宿主与 HTTP 宿主均用相对路径引用，换机或首次构建前先执行下载脚本。
+自有静态资源为三个：`web/index.html` 声明布局树节点与样式/脚本引用，`web/styles.css` 实现样式，`web/js/*.js` 是按功能拆分的脚本（见下）。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并加入 `.gitignore`，不占仓库空间；HttpAdapter 提供只读的 `/vendor/<file>` 与 `/js/<file>.js` 路由（限定单文件名、拒绝 `..` 与子路径），使 HTTP 宿主也能加载。`file://` 宿主与 HTTP 宿主均用相对路径引用，换机或首次构建前先执行下载脚本。
 
-`app.js` 的调用层次：`call()` 统一发起请求并把事件分给帧处理；`createBridgeTransport()` 与 `createHttpTransport()` 实现可替换的 `Transport`；`window.__agentEmit()` 按 `callId` 把 Kotlin 回调路由回 Promise；`showTab()` 切换一级标签与下钻页，`toggleSidebar()` 控制侧栏推拉与主舞台位移，`openSettingsPage()` 与 `openSettingsItem()` 处理设置页与设置项子页及其顶栏切换；`loadSessions()` 与 `openSession()` 处理会话列表与历史消息；`newNoteSession()` 创建灵感记忆会话，`openNotesPage()` / `loadNotes()` / `renderNotes()` 处理灵感记忆列表与删除，`openNoteEditor()` / `saveNote()` 处理笔记新建与编辑；`nativeCall()` 封装原生 Bridge 方法，`bindVoiceLongPress()` / `beginVoiceRecording()` / `finishVoiceRecording()` 处理长按录音与转写，`openTranscriptModal()` / `sendTranscript()` / `retryTranscript()` 处理转写弹框，`openVoicePage()` / `openVoiceDetail()` / `saveVoiceDetail()` / `toggleVoicePlay()` / `exportVoiceRecords()` / `deleteVoiceDetail()` 处理录音记录管理与导出；`persistUI()` 与 `restoreUI()` 处理页面、会话与草稿的持久化恢复；`send()` 与 `stop()` 处理对话流；`showPermission()` 与 `answerPermission()` 处理工具确认；`openSettings()` 与 `openFiles()` 处理面板；初始化段选择 Transport、绑定事件、渲染空态并做 `session.list` 探测。共享状态只有当前标签、当前下钻页、当前会话 ID、会话类型、正在编辑的笔记 ID、消息数组、忙碌标记与待确认 ID。
+脚本拆分：`web/js/` 下十二个普通脚本按顺序加载（不用 ES module：页面经 `file://` 加载），各自包在一个闭包里，共享命名空间 `window.App`：
+
+| 文件 | 内容 |
+| --- | --- |
+| `core.js` | 共享状态 `state`、Transport、`call()`、格式化与确认框等小工具；最先加载 |
+| `nav.js` | 页面与侧栏切换、弹层、返回键、界面状态持久化与恢复 |
+| `render.js` | 消息渲染（markdown / mermaid / svg）、回合状态行、token 用量弹窗 |
+| `sessions.js` | 会话列表、打开与新建会话、会话操作 |
+| `composer.js` | 共用输入框：@ 指定、智能体标签、侧页发送、语音输入与转写 |
+| `chat.js` | `send()` 与流事件处理、`stop()`、重新生成 |
+| `agents.js` | 智能体网格、编辑页、路由页 |
+| `records.js` | 灵感记忆、日常记录、语音转写页 |
+| `assistant.js` | 界面助手：指令面板、录音、悬浮按钮 |
+| `settings.js` | 设置页、Provider、对外服务 |
+| `cloud.js` | 云盘：应用内存储、专用目录、设备目录与目录会话、ADB |
+| `main.js` | 事件绑定与启动（`init()`），最后加载 |
+
+约定：一个文件要用的别的文件的函数写作 `App.name()`（调用时才取值，所以加载顺序只影响加载时就执行的代码）；`core.js` 的导出在各文件开头用 `var x = App.x` 取一次别名。会被重新赋值的共享变量（`config`、`transport`、`themeSetting`、`uiAssistant`、`chatSettings`、`uiAssistantReady`）只存在 `App` 上，一律写 `App.x`。每个文件末尾用 `App.name = name` 导出别处用到的名字。
+
+调用层次（函数现分布在上述文件中）：`call()` 统一发起请求并把事件分给帧处理；`createBridgeTransport()` 与 `createHttpTransport()` 实现可替换的 `Transport`；`window.__agentEmit()` 按 `callId` 把 Kotlin 回调路由回 Promise；`showTab()` 切换一级标签与下钻页，`toggleSidebar()` 控制侧栏推拉与主舞台位移，`openSettingsPage()` 与 `openSettingsItem()` 处理设置页与设置项子页及其顶栏切换；`loadSessions()` 与 `openSession()` 处理会话列表与历史消息；`newNoteSession()` 创建灵感记忆会话，`openNotesPage()` / `loadNotes()` / `renderNotes()` 处理灵感记忆列表与删除，`openNoteEditor()` / `saveNote()` 处理笔记新建与编辑；`nativeCall()` 封装原生 Bridge 方法，`bindVoiceLongPress()` / `beginVoiceRecording()` / `finishVoiceRecording()` 处理长按录音与转写，`openTranscriptModal()` / `sendTranscript()` / `retryTranscript()` 处理转写弹框，`openVoicePage()` / `openVoiceDetail()` / `saveVoiceDetail()` / `toggleVoicePlay()` / `exportVoiceRecords()` / `deleteVoiceDetail()` 处理录音记录管理与导出；`persistUI()` 与 `restoreUI()` 处理页面、会话与草稿的持久化恢复；`send()` 与 `stop()` 处理对话流；`showPermission()` 与 `answerPermission()` 处理工具确认；`openSettings()` 与 `openFiles()` 处理面板；初始化段选择 Transport、绑定事件、渲染空态并做 `session.list` 探测。共享状态只有当前标签、当前下钻页、当前会话 ID、会话类型、正在编辑的笔记 ID、消息数组、忙碌标记与待确认 ID。
 
 ## 8. 验收清单
 
