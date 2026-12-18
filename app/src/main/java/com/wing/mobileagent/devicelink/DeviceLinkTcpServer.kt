@@ -29,7 +29,7 @@ class DeviceLinkTcpServer(
 ) {
     private val router = DeviceCommandRouter(
         runtime.providers, runtime.workspace, runtime.paths.files,
-        runtime.externalStorage, runtime.deviceStorage, protocolVersion,
+        runtime.externalStorage, runtime.deviceStorage, protocolVersion, runtime.phone,
     )
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null

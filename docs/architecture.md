@@ -29,6 +29,7 @@
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json`（LLM，按 `models[].enabled` 选模型）、`asr.json`（语音转写，按 `model` 选）、`t9n.json`（翻译，仅配置占位）、`web.json`（联网工具用的服务，`model` 填接口种类 tavily/bocha/brave/searxng，见 agent-specs v2 `config/web.md`；工具 `web_search`/`web_fetch` 按 v1 `tools/web.md` 与 agent 对齐），各自顶层数组。ASR 请求仅当 provider 配置 `language` 时才携带该字段。各服务的接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护，mobile-agent 只消费配置、不含适配器层。
 - 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs_delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
 - 工具以数据声明：一个工具一个 `assets/tools/<分组>/<名>.json`（`name`、`description`、`parameters`、`mode`、`group`、可选 `requires`），字段取自 agent 的 `registry.json`（agent-specs v1 `tools/README.md`「工具定义」）；Kotlin 的工具类只负责执行。`requires: ["fs.folder"]` 的文件工具只在会话绑定了设备目录时出现。`ToolDefinitionsTest` 检查每个声明都有执行分支、每个执行分支都有声明；与 agent 共有的工具（`web_search`、`web_fetch`）由 agent-specs 的 `fixtures/v1/tools/definitions.json` 核对形状。
+- device-link 的手机能力（`device.phone.notify` / `clipboard.set` / `location` / `calendar`，agent-specs v2 `device-link/commands.md`「手机能力」）：`PhoneCommands` 管开关、系统权限与参数，`AndroidPhoneDevice` 调 Android 接口。每项在 云盘 › ADB › 手机能力 各有开关，默认关闭，受保护（device-link 与界面助手都不能拨）；打开时向 Android 申请所需权限。关闭的命令不列入 `device.info`，调用回失败响应。
 - 工具名一律 snake_case（`group_verb`，如 `fs_read`、`app_sessions_rename`），只用 `[a-zA-Z0-9_-]`、不超过 64 字符：OpenAI、Anthropic 等拒收含点号的工具名（agent-specs v1 `tools/README.md`）。RPC 命令（`note.list`、`chat.send`）不进模型，仍用点号。应用里不写旧数据的兼容转换：改名或改格式时，设备上已有的数据由 agent 一次性转换（Room 的表结构迁移除外）。
 
 ## 存储层

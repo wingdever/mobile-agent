@@ -31,6 +31,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dirPicker: ActivityResultLauncher<Intent>
     private var recordPermCallback: ((Boolean) -> Unit)? = null
     private lateinit var recordPermLauncher: ActivityResultLauncher<String>
+    private var phonePermCallback: (() -> Unit)? = null
+    private lateinit var phonePermLauncher: ActivityResultLauncher<Array<String>>
     private var exportCallback: ((Uri?) -> Unit)? = null
     private lateinit var exportLauncher: ActivityResultLauncher<String>
     private lateinit var runtime: RuntimeHost
@@ -53,6 +55,11 @@ class MainActivity : AppCompatActivity() {
             val uri = if (result.resultCode == RESULT_OK) result.data?.data else null
             dirPickerCallback?.invoke(uri)
             dirPickerCallback = null
+        }
+
+        phonePermLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            phonePermCallback?.invoke()
+            phonePermCallback = null
         }
 
         recordPermLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -145,6 +152,14 @@ class MainActivity : AppCompatActivity() {
         }
         recordPermCallback = callback
         recordPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    /** Asks Android for [permissions] (Phone access); [done] runs once the user has answered. */
+    fun requestPhonePermissions(permissions: List<String>, done: () -> Unit) {
+        val missing = permissions.filter { checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty()) return done()
+        phonePermCallback = done
+        phonePermLauncher.launch(missing.toTypedArray())
     }
 
     fun exportVoice(file: File, name: String, callback: (Uri?) -> Unit) {

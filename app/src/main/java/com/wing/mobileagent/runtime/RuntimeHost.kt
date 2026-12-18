@@ -29,6 +29,9 @@ import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.tools.NoteTools
 import com.wing.mobileagent.tools.RecordTools
 import com.wing.mobileagent.tools.ToolCatalog
+import com.wing.mobileagent.config.PhoneAccess
+import com.wing.mobileagent.devicelink.AndroidPhoneDevice
+import com.wing.mobileagent.devicelink.PhoneCommands
 import com.wing.mobileagent.tools.ToolDefinitions
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.tools.UiTools
@@ -91,6 +94,9 @@ class RuntimeHost(context: Context) {
         guide = { context.assets.open("docs/app-guide.md").use { it.readBytes().toString(Charsets.UTF_8) } },
     )
     val memory = MemoryStore(paths.memoryFile)
+    /** What a desktop agent may use of the phone over device-link; each capability off until turned on. */
+    val phoneAccess = PhoneAccess(context)
+    val phone = PhoneCommands(AndroidPhoneDevice(context), phoneAccess::isOn)
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),

@@ -22,6 +22,8 @@ import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
 import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
+import com.wing.mobileagent.devicelink.AndroidPhoneDevice
+import com.wing.mobileagent.devicelink.PhoneCommands
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.runtime.RuntimeHost
@@ -67,6 +69,32 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         emit(callbackId, RpcEvent("result", buildJsonObject {
             put("result", DeviceLinkTcpServer.status())
         }))
+    }
+
+    /** Phone access (Cloud › ADB): each capability's switch and Android permission. */
+    @JavascriptInterface
+    fun phoneAccess(): String = host.phone.status().toString()
+
+    /**
+     * Turns a phone capability on or off for a desktop agent. Turning one on asks
+     * Android for what it needs; the switch stays on either way, and commands
+     * are refused until the permission is granted.
+     */
+    @JavascriptInterface
+    fun setPhoneAccess(capability: String, on: Boolean, callbackId: String) {
+        val reply = { emit(callbackId, RpcEvent("result", buildJsonObject { put("result", host.phone.status()) })) }
+        if (capability !in PhoneCommands.CAPABILITIES) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "unknown capability: $capability") }))
+            return
+        }
+        host.phoneAccess.set(capability, on)
+        val needed = AndroidPhoneDevice.PERMISSIONS[capability].orEmpty()
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (on && needed.isNotEmpty() && activity != null) {
+            Handler(Looper.getMainLooper()).post { activity.requestPhonePermissions(needed) { reply() } }
+        } else {
+            reply()
+        }
     }
 
     @JavascriptInterface

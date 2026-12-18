@@ -451,7 +451,55 @@
     }
   }
 
+  // Phone access: what a desktop agent may use of this phone. Only the user
+  // turns these on (protected from device-link and the UI assistant).
+  var PHONE_ACCESS = [
+    ["notify", App.t("通知"), App.t("在手机上发一条通知")],
+    ["clipboard", App.t("剪贴板"), App.t("把文字放到手机剪贴板（不读取）")],
+    ["location", App.t("位置"), App.t("读取手机位置；应用开着时最准")],
+    ["calendar", App.t("日历"), App.t("读取手机日历里的日程")],
+  ];
+
+  function renderPhoneAccess(status) {
+    var list = $("phone-access-list");
+    if (!list || !status) return;
+    list.textContent = "";
+    PHONE_ACCESS.forEach(function (entry) {
+      var cap = entry[0], s = status[cap] || {};
+      var row = document.createElement("label");
+      row.className = "theme-option";
+      var text = document.createElement("span");
+      text.textContent = entry[1];
+      var hint = document.createElement("small");
+      hint.className = "phone-access-hint";
+      hint.textContent = s.on && !s.permitted ? App.t("未获 Android 授权，关掉再打开可重新申请") : entry[2];
+      text.appendChild(document.createElement("br"));
+      text.appendChild(hint);
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!s.on;
+      box.dataset.ui = "phone-access";
+      box.dataset.uiKey = cap;
+      box.setAttribute("data-ui-protected", "");
+      box.setAttribute("aria-label", entry[1]);
+      box.onchange = function () {
+        var id = makeId();
+        pending[id] = function (event) {
+          var payload = event && event.result;
+          renderPhoneAccess((payload && payload.result) || payload);
+        };
+        window.Agent.setPhoneAccess(cap, box.checked, id);
+      };
+      row.appendChild(text);
+      row.appendChild(box);
+      list.appendChild(row);
+    });
+  }
+
   function refreshAdbStatus() {
+    if (window.Agent.phoneAccess) {
+      try { renderPhoneAccess(JSON.parse(window.Agent.phoneAccess())); } catch (e) { /* older host */ }
+    }
     if (!window.Agent.deviceLinkStatus) return;
     try { renderAdbStatus(JSON.parse(window.Agent.deviceLinkStatus())); }
     catch (e) {

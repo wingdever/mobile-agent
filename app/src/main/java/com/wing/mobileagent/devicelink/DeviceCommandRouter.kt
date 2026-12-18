@@ -35,6 +35,8 @@ class DeviceCommandRouter(
     private val dedicated: StorageAccess,
     private val managed: DeviceStorage,
     private val protocolVersion: String = "1",
+    /** The phone's own capabilities (notify, clipboard, location, calendar), each behind a switch. */
+    private val phone: PhoneCommands? = null,
 ) {
     companion object {
         private const val PLATFORM = "mobile"
@@ -59,7 +61,7 @@ class DeviceCommandRouter(
         private const val MAX_READ = 200000
     }
 
-    fun capabilities(): List<String> = COMMANDS.toList().sorted()
+    fun capabilities(): List<String> = (COMMANDS + phone?.enabledCommands().orEmpty()).toList().sorted()
 
     /** Returns a response envelope; never throws to the caller. */
     suspend fun handle(request: JsonObject): JsonObject {
@@ -85,6 +87,7 @@ class DeviceCommandRouter(
                 "device.ui.tree" -> uiTree(params)
                 "device.ui.act" -> uiAct(params)
                 "device.ui.text" -> uiText(params)
+                in PhoneCommands.COMMANDS.keys -> phone?.handle(fn, params) ?: throw IllegalArgumentException("unknown command: $fn")
                 else -> return errorEnvelope(callId, "unknown command: $fn")
             }
             buildJsonObject {
