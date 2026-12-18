@@ -270,7 +270,15 @@
         openPage("chat");
         return true;
       }
-      return false;
+      // Agents, create, cloud and profile sit beside the home composer.
+      showTab("chat");
+      return true;
+    }
+    if (page === "chat" && !state.returnToRouter) {
+      // An open conversation backs out to a fresh composer; the fresh one exits.
+      if (isFreshChat()) return false;
+      newSession();
+      return true;
     }
     if (page === "note-editor") openNotesPage();
     else if (page === "record-editor") openRecordsPage();
@@ -440,7 +448,11 @@
     var knownTabs = ["chat", "agents", "create", "cloud", "profile"];
     var tab = knownTabs.indexOf(saved.tab) >= 0 ? saved.tab : "chat";
     var page = typeof saved.page === "string" ? saved.page : null;
-    $("input-textarea").value = typeof saved.draft === "string" ? saved.draft : "";
+    var draft = typeof saved.draft === "string" ? saved.draft : "";
+    // Home is a fresh composer: the first message goes through the router.
+    newSession();
+    $("input-textarea").value = draft;
+    updateComposerFromInput();
     showTab(tab);
 
     function openSavedSession() {
@@ -478,33 +490,56 @@
     persistUI();
   }
 
+  // "chat" is the home composer (the chat page as it stands); the other tabs
+  // are side pages reached from the sidebar.
   function showTab(name) {
+    state.dataReturnToChat = false;
+    if (name === "chat") {
+      toggleSidebar(false);
+      openPage("chat");
+      return;
+    }
     state.tab = name;
     state.page = null;
-    state.dataReturnToChat = false;
     hideAllPages();
     var tab = $(name + "-tab");
     if (tab) tab.classList.remove("hidden");
     if (name === "agents") loadAgents();
-    $("bottom-nav").classList.remove("hidden");
-    var items = document.querySelectorAll(".nav-item");
-    for (var i = 0; i < items.length; i++) {
-      items[i].classList.toggle("active", items[i].dataset.tab === name);
-    }
+    syncNavActive();
     toggleSidebar(false);
     closeOverlay();
-    if (name === "chat") loadSessions();
     if (name === "cloud") loadCloudPath(state.cloudPath);
     persistUI();
   }
 
+  function syncNavActive() {
+    var current = state.page === "chat" ? "chat" : state.page ? "" : state.tab;
+    var items = document.querySelectorAll(".nav-item");
+    for (var i = 0; i < items.length; i++) {
+      // 新对话 lights up only on an untouched composer.
+      var on = items[i].dataset.tab === current && (current !== "chat" || isFreshChat());
+      items[i].classList.toggle("active", on);
+    }
+  }
+
+  function isFreshChat() {
+    return state.page === "chat" && !state.sessionId && !state.busy && state.messages.length === 0;
+  }
+
+  // Sidebar 新对话: reuse an untouched composer, otherwise start one.
+  function goHome() {
+    if (isFreshChat()) { showTab("chat"); return; }
+    newSession();
+  }
+
   function openPage(name) {
     state.page = name;
+    if (name === "chat") state.tab = "chat";
     hideAllPages();
     var page = $(name + "-page");
     if (page) page.classList.remove("hidden");
-    $("bottom-nav").classList.add("hidden");
     closeOverlay();
+    syncNavActive();
     persistUI();
   }
 
@@ -1189,7 +1224,6 @@
     return call("session.list").then(function (result) {
       var items = (result && result.sessions) || [];
       renderConversationList("sidebar-conversation-list", items);
-      renderConversationList("main-conversation-list", items);
     }).catch(showError);
   }
 
@@ -1206,6 +1240,8 @@
       state.activeWorkspacePath = workspacePath || "";
       $("chat-title").textContent = state.sessionTitle;
       showWorkspaceBadge(workspaceNameForPath(workspacePath), false);
+      syncAgentChip();
+      renderMentionList();
       var steps = stepIds || [];
       // Routing notes come from their own table; a missing list just means none.
       var routesByStep = {};
@@ -1287,14 +1323,75 @@
       button.firstChild.textContent = (agent.name || agent.id) + (agent.description ? " — " + agent.description : "");
       button.onclick = function () {
         $("agent-picker").classList.add("hidden");
-        state.agentKind = kind;
-        $("chat-title").textContent = agentTitle(kind) || "Mobile Agent";
-        syncDataPageButton();
-        persistUI();
+        setNewChatAgent(kind);
       };
       list.appendChild(button);
     });
     $("agent-picker").classList.remove("hidden");
+  }
+
+  /* ---------- 输入框 @ 指定智能体 ---------- */
+
+  function agentKindOf(agent) { return agent.id === "main" ? "chat" : agent.id; }
+
+  // Who answers an unsent new chat; a started conversation keeps its agent.
+  function setNewChatAgent(kind) {
+    state.agentKind = kind;
+    $("chat-title").textContent = agentTitle(kind) || "Mobile Agent";
+    syncDataPageButton();
+    syncAgentChip();
+    persistUI();
+  }
+
+  function syncAgentChip() {
+    var show = !state.sessionId && state.messages.length === 0 && state.agentKind !== "auto";
+    $("agent-chip").classList.toggle("hidden", !show);
+    if (show) $("agent-chip-label").textContent = "交给 " + (agentTitle(state.agentKind) || "Mobile Agent");
+  }
+
+  function findAgent(token) {
+    var t = token.toLowerCase();
+    var all = [AUTO_AGENT].concat(state.agents);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].id.toLowerCase() === t || (all[i].name || "").toLowerCase() === t) return all[i];
+    }
+    return null;
+  }
+
+  // "@query" alone in an unsent new chat's input lists the matching agents.
+  function currentMention() {
+    if (state.sessionId || state.busy || state.messages.length) return null;
+    var m = /^@(\S*)$/.exec($("input-textarea").value);
+    return m ? m[1].toLowerCase() : null;
+  }
+
+  function renderMentionList() {
+    var box = $("mention-list");
+    var q = currentMention();
+    var options = q == null ? [] : [AUTO_AGENT].concat(state.agents).filter(function (a) {
+      return !q || a.id.toLowerCase().indexOf(q) === 0 || (a.name || "").toLowerCase().indexOf(q) >= 0;
+    });
+    box.textContent = "";
+    box.classList.toggle("hidden", !options.length);
+    options.forEach(function (agent) {
+      var item = document.createElement("button");
+      item.className = "mention-item";
+      item.dataset.ui = "agent";
+      item.dataset.uiKey = agent.id;
+      var name = document.createElement("b");
+      name.textContent = agent.name || agent.id;
+      var desc = document.createElement("span");
+      desc.textContent = agent.description || "";
+      item.appendChild(name);
+      item.appendChild(desc);
+      item.onclick = function () {
+        $("input-textarea").value = "";
+        setNewChatAgent(agentKindOf(agent));
+        updateComposerFromInput();
+        $("input-textarea").focus();
+      };
+      box.appendChild(item);
+    });
   }
 
   /* ---------- 自动选择（路由）页 ---------- */
@@ -1953,24 +2050,17 @@
       if (agentTitle(state.agentKind)) $("chat-title").textContent = agentTitle(state.agentKind);
       syncDataPageButton();
     }
+    syncAgentChip();
+    renderMentionList();
     $("input-textarea").focus();
     persistUI();
   }
 
   // 以某个 Agent Profile 开新会话；首条消息随 agent 参数在服务端建会话并冻结快照。
   function newAgentSession(id) {
-    if (id === "auto") { openRouterPage(); return; }
     newSession();
-    if (!id || id === "main") {
-      state.agentKind = "chat";
-      $("chat-title").textContent = "Mobile Agent";
-      persistUI();
-      return;
-    }
-    state.agentKind = id;
-    $("chat-title").textContent = agentTitle(id);
-    syncDataPageButton();
-    persistUI();
+    if (id === "auto") return;
+    setNewChatAgent(!id || id === "main" ? "chat" : id);
   }
 
   function newNoteSession() { newAgentSession("note"); }
@@ -2377,11 +2467,10 @@
     }, FAB_IDLE_MS);
   }
 
-  // Vertical room: below the top bar, above the bottom nav or the composer.
+  // Vertical room: below the top bar, above the composer.
   function fabBounds() {
     var stage = $("main-stage").getBoundingClientRect();
-    var nav = $("bottom-nav");
-    var bottomReserve = nav.classList.contains("hidden") ? 150 : nav.offsetHeight + 16;
+    var bottomReserve = 150;
     var minTop = 60;
     var maxTop = Math.max(minTop, stage.height - bottomReserve - FAB_SIZE);
     return { width: stage.width, minTop: minTop, maxTop: maxTop };
@@ -2482,6 +2571,7 @@
     if (!untouched) return;
     state.agentKind = chat.newAgent === "main" ? "chat" : "auto";
     $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
+    syncAgentChip();
   }
 
   function renderTrash(body) {
@@ -2665,6 +2755,7 @@
     var mode = hasText ? "content" : "normal";
     if (state.composerMode !== mode) setComposerMode(mode);
     autoResizeInput();
+    renderMentionList();
     persistUI();
   }
 
@@ -2834,7 +2925,15 @@
   function send() {
     if (state.busy) return;
     var text = $("input-textarea").value.trim();
-    if (!text) return;
+    if (!state.sessionId && !state.messages.length) {
+      var mention = /^@(\S+)\s+([\s\S]+)$/.exec(text);
+      var target = mention && findAgent(mention[1]);
+      if (target) {
+        setNewChatAgent(agentKindOf(target));
+        text = mention[2].trim();
+      }
+    }
+    if (!text || /^@\S*$/.test(text) && currentMention() != null) return;
     state.busy = true;
     state.stopped = false;
     $("send-btn").disabled = true;
@@ -2854,6 +2953,9 @@
     state.messages.push(assistant);
     state.currentStepSeq = 0;
     renderMessages();
+    syncAgentChip();
+    renderMentionList();
+    syncNavActive();
 
     if (!state.sessionId && state.agentKind === "auto" && state.pendingWorkspacePath) {
       state.agentKind = "chat";
@@ -4110,19 +4212,19 @@
     $("sidebar-scrim").onclick = function () { toggleSidebar(false); };
     $("sidebar-settings-btn").onclick = openSettingsPage;
     $("profile-settings-btn").onclick = openSettingsPage;
-    each(".nav-item", function (node) { showTab(node.dataset.tab); });
-
-    $("home-btn").onclick = function () { showTab("chat"); };
+    each(".nav-item", function (node) {
+      if (node.dataset.tab === "chat") goHome();
+      else showTab(node.dataset.tab);
+    });
+    $("router-history-btn").onclick = openRouterPage;
+    $("agent-chip-clear").onclick = function () { setNewChatAgent("auto"); };
     $("sidebar-note-btn").onclick = newNoteSession;
     $("sidebar-record-btn").onclick = newRecordSession;
     each(".new-chat-btn", function (node) { newSession(node.id === "chat-new-btn"); });
     $("temp-chat-btn").onclick = function () { newSession(); placeholder("临时对话"); };
     each(".search-btn", function () { placeholder("搜索未开放"); });
-    $("scan-btn").onclick = function () { placeholder("扫一扫未开放"); };
     $("footer-scan-btn").onclick = function () { placeholder("扫一扫未开放"); };
     $("notification-btn").onclick = function () { placeholder("通知未开放"); };
-    $("account-avatar").onclick = function () { showTab("profile"); };
-    $("account-name").onclick = function () { showTab("profile"); };
     each(".profile-menu-item", function (node) {
       if (node.id === "notes-menu-item" || node.id === "records-menu-item" || node.id === "my-voice-menu-item" || node.id === "assistant-menu-item") return;
       placeholder("功能未开放");

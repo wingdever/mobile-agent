@@ -64,16 +64,18 @@
 
   <aside id="sidebar" data-ui-layer="sidebar">
     <div id="sidebar-actions">
-      <div class="sidebar-action-row">
-        <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
-      </div>
+      <nav id="sidebar-nav">
+        <button class="nav-item" data-tab="chat" data-ui="nav" data-ui-key="chat"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">新对话</span></button>
+        <button class="nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
+        <button class="nav-item" data-tab="create" data-ui="nav" data-ui-key="create"><svg class="icon nav-icon"><use href="#i-edit"/></svg><span class="nav-label">创作</span></button>
+        <button class="nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
+      </nav>
       <div class="sidebar-action-row">
         <button id="sidebar-note-btn" class="note-btn"><svg class="icon"><use href="#i-bulb"/></svg> 灵感记忆</button>
         <button id="sidebar-record-btn" class="record-btn"><svg class="icon"><use href="#i-paste"/></svg> 日常记录</button>
         <button id="sidebar-voice-btn" class="voice-btn"><svg class="icon"><use href="#i-mic"/></svg> 语音转写</button>
       </div>
       <div class="sidebar-action-row">
-        <button id="new-chat-btn" class="new-chat-btn"><svg class="icon"><use href="#i-plus"/></svg> 新对话</button>
         <button id="temp-chat-btn">临时对话</button>
         <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
       </div>
@@ -82,8 +84,7 @@
       <div id="sidebar-conversation-list" class="conversation-list"></div>
     </div>
     <div id="sidebar-footer">
-      <span id="account-avatar">A</span>
-      <span id="account-name">用户</span>
+      <button id="account-btn" class="nav-item" data-tab="profile" data-ui="nav" data-ui-key="profile"><span id="account-avatar">A</span><span id="account-name">用户</span></button>
       <button id="footer-scan-btn" class="scan-btn icon-btn" aria-label="扫码"><svg class="icon"><use href="#i-scan"/></svg></button>
       <button id="notification-btn" class="icon-btn" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
       <button id="sidebar-settings-btn" class="settings-btn icon-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
@@ -97,21 +98,11 @@
 
     <div id="page-stack" data-ui="">
 
-      <section id="chat-tab" class="tab-page">
-        <header id="chat-list-topbar">
-          <button id="fold-btn" class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
-          <button id="scan-btn" class="icon-btn" aria-label="扫一扫"><svg class="icon"><use href="#i-scan"/></svg></button>
-          <span id="chat-list-title">对话</span>
-          <button id="list-search-btn" class="search-btn icon-btn" aria-label="搜索"><svg class="icon"><use href="#i-search"/></svg></button>
-          <button id="list-new-chat-btn" class="new-chat-btn icon-btn" aria-label="新建对话"><svg class="icon"><use href="#i-plus"/></svg></button>
-        </header>
-        <div id="main-conversation-list" class="conversation-list"></div>
-      </section>
-
       <section id="agents-tab" class="tab-page hidden">
         <header class="page-topbar">
           <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">智能体</span>
+          <button id="router-history-btn" class="ghost topbar-link">路由记录</button>
         </header>
         <div class="placeholder-page">
           <div class="agents-search"><svg class="icon"><use href="#i-search"/></svg> 搜索智能体</div>
@@ -385,7 +376,8 @@
         <div id="message-list">
           <div id="welcome-state">
             <div id="welcome-avatar">A</div>
-            <div id="welcome-title">聊聊新话题</div>
+            <div id="welcome-title">想做点什么？</div>
+            <div id="welcome-hint">自动交给合适的智能体 · 输入 @ 指定 · 长按输入框录音</div>
             <div id="suggestions">
               <button class="suggestion-chip" data-ui="suggestion" data-ui-key="帮我写一段周报">帮我写一段周报</button>
               <button class="suggestion-chip" data-ui="suggestion" data-ui-key="解释一个概念">解释一个概念</button>
@@ -407,11 +399,13 @@
           </div>
         </div>
         <div id="composer" class="mode-normal">
+          <div id="mention-list" class="hidden" data-ui="mention-list"></div>
+          <div id="agent-chip" class="hidden"><span id="agent-chip-label"></span><button id="agent-chip-clear" class="icon-btn" aria-label="改回自动选择"><svg class="icon small"><use href="#i-close"/></svg></button></div>
           <div id="attachment-tags"></div>
           <div id="voice-status" class="hidden"></div>
           <div id="input-bar" data-ui="">
             <div id="input-wrap" data-ui="">
-              <textarea id="input-textarea" rows="1" placeholder="长按输入框录音…"></textarea>
+              <textarea id="input-textarea" rows="1" placeholder="说点什么，@ 指定智能体"></textarea>
               <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
               <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
             </div>
@@ -523,13 +517,6 @@
 
     </div>
 
-    <nav id="bottom-nav">
-      <button class="nav-item active" data-tab="chat" data-ui="nav" data-ui-key="chat"><svg class="icon nav-icon"><use href="#i-chat"/></svg><span class="nav-label">对话</span></button>
-      <button class="nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
-      <button class="nav-item" data-tab="create" data-ui="nav" data-ui-key="create"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">创作</span></button>
-      <button class="nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
-      <button class="nav-item" data-tab="profile" data-ui="nav" data-ui-key="profile"><svg class="icon nav-icon"><use href="#i-user"/></svg><span class="nav-label">我的</span></button>
-    </nav>
     <button id="ui-command-fab" aria-label="语音操控"><svg class="icon"><use href="#i-mic"/></svg></button>
   </div>
 

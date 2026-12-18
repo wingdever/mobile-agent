@@ -265,10 +265,9 @@
     var acts = [];
     if (typeof window.__agentBack === "function") acts.push("back");
     if (top && top.name === "page") {
+      // Nav lives in the sidebar; its targets stay reachable while it is closed.
       var items = document.querySelectorAll("[data-ui='nav'][data-ui-key]");
-      for (var i = 0; i < items.length; i++) {
-        if (visible(items[i])) acts.push("nav:" + items[i].dataset.uiKey);
-      }
+      for (var i = 0; i < items.length; i++) acts.push("nav:" + items[i].dataset.uiKey);
     }
     return acts;
   }
