@@ -56,8 +56,8 @@ class RpcRouter(
     companion object {
         private const val MAX_READ = 200000
 
-        private val ALLOWED_PARAMS = mapOf(
-            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath", "agent", "agentId"),
+        internal val ALLOWED_PARAMS = mapOf(
+            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath", "agent", "agentId", "uiCommands"),
             "agent.list" to emptySet(),
             "agent.get" to setOf("id"),
             "agent.save" to setOf("id", "name", "description", "instructions", "tools"),
