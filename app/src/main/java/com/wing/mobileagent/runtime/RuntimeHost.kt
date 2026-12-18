@@ -160,7 +160,7 @@ class RuntimeHost(context: Context) {
 
     /**
      * Cancels a running chat.send: the model request is aborted and the turn
-     * ends as stopped, keeping what was streamed (AgentCore.runTurn). The send
+     * ends as stopped, keeping what was streamed (TurnRunner.run). The send
      * itself still returns normally, with `stopped: true`.
      */
     private fun stop(callId: String?): JsonObject {
