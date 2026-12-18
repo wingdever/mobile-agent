@@ -30,10 +30,17 @@ class AgentRouter(
         val latencyMs: Long,
     )
 
-    suspend fun route(text: String): Route {
+    /**
+     * [withOperator]: the sender is this app's own composer, so "operate the
+     * app" (open a page, flip a switch) is a choice too; the hidden operator
+     * profile is offered under its own description.
+     */
+    suspend fun route(text: String, withOperator: Boolean = false): Route {
         val started = System.currentTimeMillis()
         val input = text.take(MAX_INPUT)
-        val candidates = profiles.list().filter { !it.hidden }
+        val visible = profiles.list().filter { !it.hidden }
+        val operator = if (withOperator) runCatching { profiles.get(AgentCore.OPERATOR) }.getOrNull() else null
+        val candidates = visible + listOfNotNull(operator)
         val ids = candidates.map { it.id }
         val main = candidates.firstOrNull { it.id == ProfileRegistry.MAIN } ?: profiles.get(ProfileRegistry.MAIN)
         var model: String? = null
@@ -69,6 +76,10 @@ class AgentRouter(
             }
             append("规则：只有当消息明显属于某个专门智能体的用途时才选它；一般问答、闲聊、不确定时选 ")
             append(ProfileRegistry.MAIN).append("。\n")
+            if (candidates.any { it.id == AgentCore.OPERATOR }) {
+                append("消息是要求操作本应用界面（打开、进入、回到某个页面或会话，切换界面开关）时选 ")
+                append(AgentCore.OPERATOR).append("；要改数据或设置内容的不算。\n")
+            }
             append("只输出一个 JSON 对象，不要其他文字：{\"agent\":\"<id>\",\"reason\":\"<10 字以内的理由>\"}")
         }
     }

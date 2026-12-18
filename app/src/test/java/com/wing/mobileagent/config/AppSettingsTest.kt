@@ -22,7 +22,7 @@ class AppSettingsTest {
 
     @Test fun defaultsBeforeAnythingIsStored() {
         val ui = AppSettings(MemoryStore()).ui()
-        assertEquals("true", ui["fab"].toString())
+        assertEquals("false", ui["fab"].toString())
         assertEquals("\"sheet\"", ui["tap"].toString())
         assertEquals("\"right\"", ui["side"].toString())
         assertEquals("null", ui["y"].toString())
@@ -30,9 +30,9 @@ class AppSettingsTest {
 
     @Test fun storesValidValuesAndNullRestoresTheDefault() {
         val settings = AppSettings(MemoryStore())
-        settings.set(payload("""{"uiAssistant":{"fab":false,"tap":"listen","side":"left","y":0.25}}"""))
+        settings.set(payload("""{"uiAssistant":{"fab":true,"tap":"listen","side":"left","y":0.25}}"""))
         val ui = settings.ui()
-        assertEquals("false", ui["fab"].toString())
+        assertEquals("true", ui["fab"].toString())
         assertEquals("listen", ui["tap"]!!.jsonPrimitive.content)
         assertEquals("0.25", ui["y"].toString())
         settings.set(payload("""{"uiAssistant":{"side":null,"y":null}}"""))

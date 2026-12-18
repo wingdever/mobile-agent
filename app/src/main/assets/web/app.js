@@ -2320,7 +2320,7 @@
   var FAB_IDLE_MS = 3000;
   var FAB_DRAG_SLOP = 8;
   // Kotlin owns the values (config.get); these only cover the first paint.
-  var uiAssistant = { fab: true, tap: "sheet", side: "right", y: null };
+  var uiAssistant = { fab: false, tap: "sheet", side: "right", y: null };
   var chatSettings = { newAgent: "auto" };
 
   function showCommandStatus(text, hideAfterMs) {
@@ -2969,12 +2969,16 @@
     }
     if (state.model) params.model = state.model;
     if (state.agentKind !== "chat") params.agent = state.agentKind;
+    // A new auto chat may turn out to be a UI command ("打开云盘"): see uiCommand below.
+    if (!state.sessionId && state.agentKind === "auto") params.uiCommands = true;
+    var uiCommandText = "";
     if (!state.deepThink) params.effort = "none";
     if (state.search) params.search = true;
 
     call("chat.send", params, function (event) {
       if (state.stopped) return;
       if (event.type === "routed") {
+        if (event.agentId === "operator") return;
         if (event.sessionId != null) state.sessionId = Number(event.sessionId);
         if (state.routerPending) {
           state.routerPending = false;
@@ -3046,6 +3050,14 @@
       assistant.content += deltaText(event.delta);
       scheduleRender();
     }).then(function (result) {
+      if (result && result.uiCommand) {
+        // Routed to the UI assistant: no conversation was made. Clear the
+        // composer back to fresh and run the text once the send is over.
+        uiCommandText = result.text || text;
+        state.messages = [];
+        state.pendingWorkspacePath = "";
+        return null;
+      }
       if (result && typeof result.content === "string") {
         assistant.content = cleanText(result.content);
         if (state.activeWorkspacePath && result.content.indexOf("绑定的设备目录已移除") >= 0) {
@@ -3085,6 +3097,11 @@
       $("send-btn").disabled = false;
       $("stop-btn").classList.add("hidden");
       renderMessages();
+      if (uiCommandText) {
+        syncAgentChip();
+        syncNavActive();
+        runUiCommand(uiCommandText);
+      }
     });
   }
 

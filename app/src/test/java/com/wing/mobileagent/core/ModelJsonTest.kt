@@ -28,5 +28,15 @@ class ModelJsonTest {
         assertTrue(prompt.contains("- main：对话 — 通用对话"))
         assertTrue(prompt.contains("- record：日常记录 — 把日常事件记成带时间的条目"))
         assertTrue(prompt.contains("不确定时选 main"))
+        assertTrue(!prompt.contains("operator"))
+    }
+
+    @Test fun routerPromptExplainsTheOperatorWhenOffered() {
+        val prompt = AgentRouter.systemPrompt(listOf(
+            AgentProfile(id = "main", name = "对话", description = "通用对话"),
+            AgentProfile(id = "operator", name = "界面助手", description = "操作本应用界面"),
+        ))
+        assertTrue(prompt.contains("- operator：界面助手 — 操作本应用界面"))
+        assertTrue(prompt.contains("操作本应用界面（打开"))
     }
 }

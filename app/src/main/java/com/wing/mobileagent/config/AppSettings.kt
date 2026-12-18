@@ -43,7 +43,7 @@ class AppSettings internal constructor(private val store: Store) {
             ),
             // The floating UI-assistant button.
             "uiAssistant" to mapOf(
-                "fab" to bool(true),                         // show the floating button
+                "fab" to bool(false),                        // show the floating button (the composer routes UI commands too)
                 "tap" to choice("sheet", "sheet", "listen"), // tap opens the sheet, or starts listening
                 "side" to choice("right", "left", "right"),  // edge the button snaps to
                 "y" to fraction(),                           // vertical position, 0 = top; unset = default spot

@@ -51,7 +51,20 @@ class AgentCore(
         // A bound device folder only works with file tools, so such chats skip the
         // router and stay with main instead of risking an agent without fs.*.
         val folderBound = !params.string("workspacePath").isNullOrBlank()
-        val route = if (params.long("sessionId") == null && agentId == AUTO && !folderBound) router.route(text) else null
+        // uiCommands: the app's own composer, which can run a UI command instead.
+        val uiCommands = params.string("uiCommands") == "true"
+        val route = if (params.long("sessionId") == null && agentId == AUTO && !folderBound) {
+            router.route(text, withOperator = uiCommands)
+        } else null
+        if (route?.profile?.id == OPERATOR) {
+            // Not a conversation: no session, no stored route. The app runs the
+            // text as a UI command (ui.command) once it sees this decision.
+            emit(RpcEvent("routed", routeJson(OPERATOR, route.profile.name, route.reason, true, null)))
+            return buildJsonObject {
+                put("uiCommand", true)
+                put("text", text)
+            }
+        }
         agentId = route?.profile?.id ?: if (agentId == AUTO) ProfileRegistry.MAIN else agentId
         val sessionId = params.long("sessionId")
             ?: createSession(text, now, params.string("workspacePath"), agentId)
