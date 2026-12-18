@@ -39,7 +39,7 @@
 
   function paintMermaid(view, source) {
     if (!mermaidReady) { paintMermaidSource(view, source); return; }
-    view.textContent = "图表渲染中…";
+    view.textContent = App.t("图表渲染中…");
     window.mermaid.render("mermaid-" + makeId(), source).then(function (result) {
       view.innerHTML = result.svg;
     }).catch(function () {
@@ -125,15 +125,15 @@
         var showingSource = false;
 
         var toggle = document.createElement("button");
-        toggle.title = "切换源码/图表";
+        toggle.title = App.t("切换源码/图表");
         toggle.dataset.ui = "source";
         toggle.innerHTML = '<svg class="icon small"><use href="#i-code"/></svg>';
         var copy = document.createElement("button");
-        copy.title = "复制 mermaid 源码";
+        copy.title = App.t("复制 mermaid 源码");
         copy.dataset.ui = "copy";
         copy.innerHTML = '<svg class="icon small"><use href="#i-copy"/></svg>';
         var expand = document.createElement("button");
-        expand.title = "放大查看";
+        expand.title = App.t("放大查看");
         expand.dataset.ui = "expand";
         expand.innerHTML = '<svg class="icon small"><use href="#i-expand"/></svg>';
         bar.appendChild(toggle);
@@ -141,7 +141,7 @@
         bar.appendChild(expand);
         if (kind === "svg") {
           var replay = document.createElement("button");
-          replay.title = "重播动画";
+          replay.title = App.t("重播动画");
           replay.dataset.ui = "replay";
           replay.innerHTML = '<svg class="icon small"><use href="#i-rotate"/></svg>';
           replay.onclick = function () { restartSvgAnimations(view); };
@@ -265,13 +265,13 @@
     var row = document.createElement("div");
     row.className = "assistant-actions";
     var actions = [
-      ["copy", "复制", function () { copyText(message.content || ""); }],
-      ["speaker", "语音播放", function () { speakText(message.content || ""); }],
-      ["like", "点赞", function () { placeholder("已记录反馈"); }],
-      ["dislike", "点踩", function () { placeholder("已记录反馈"); }],
-      ["share", "分享", function () { placeholder("分享未开放"); }],
-      ["token", "查看本轮 token 用量", function () { openUsage(message); }],
-      ["regenerate", "重新生成", function () { App.regenerate(); }],
+      ["copy", App.t("复制"), function () { copyText(message.content || ""); }],
+      ["speaker", App.t("语音播放"), function () { speakText(message.content || ""); }],
+      ["like", App.t("点赞"), function () { placeholder(App.t("已记录反馈")); }],
+      ["dislike", App.t("点踩"), function () { placeholder(App.t("已记录反馈")); }],
+      ["share", App.t("分享"), function () { placeholder(App.t("分享未开放")); }],
+      ["token", App.t("查看本轮 token 用量"), function () { openUsage(message); }],
+      ["regenerate", App.t("重新生成"), function () { App.regenerate(); }],
     ];
     actions.forEach(function (item) {
       var button = document.createElement("button");
@@ -324,12 +324,12 @@
         return;
       }
       if (m.role === "system") {
-        row.appendChild(makeBlock("system-block", "系统提示", m.content || "", false));
+        row.appendChild(makeBlock("system-block", App.t("系统提示"), m.content || "", false));
         box.appendChild(row);
         return;
       }
       if (m.role === "tool") {
-        row.appendChild(makeBlock("tool-result-block", "工具结果", m.content || "", true));
+        row.appendChild(makeBlock("tool-result-block", App.t("工具结果"), m.content || "", true));
         box.appendChild(row);
         return;
       }
@@ -348,10 +348,10 @@
           : '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg>') + '<span></span>';
         var label = summary.lastChild;
         if (thinking) {
-          label.textContent = "思考中 · ";
+          label.textContent = App.t("思考中 · ");
           label.appendChild(liveSeconds(m.thinkStart || state.turnStart));
         } else {
-          label.textContent = m.thinkMs != null ? "已思考 " + formatSeconds(m.thinkMs) : "深度思考";
+          label.textContent = m.thinkMs != null ? App.t("已思考 ") + formatSeconds(m.thinkMs) : App.t("深度思考");
         }
         // 点击时浏览器尚未切换 open（默认行为在 click 之后），读到的是旧值，
         // 故取反立即写入新状态；流式重绘据此重建，展开得以保持。
@@ -367,7 +367,7 @@
         collapseBtn.type = "button";
         collapseBtn.className = "reasoning-collapse-btn";
         collapseBtn.dataset.ui = "collapse";
-        collapseBtn.setAttribute("aria-label", "收起思考");
+        collapseBtn.setAttribute("aria-label", App.t("收起思考"));
         collapseBtn.innerHTML = '<svg class="icon small"><use href="#i-chevron"/></svg>';
         collapseBtn.onclick = function () {
           details.open = false;
@@ -394,16 +394,16 @@
       // 工具调用排在回答之后：每步结构为 思考 → 回答 → 工具。
       if (isAssistant && m.toolCalls && m.toolCalls.length) {
         m.toolCalls.forEach(function (call) {
-          var body = "参数：" + (call.arguments || "{}");
-          if (call.result) body += "\n结果：" + call.result;
-          var block = makeBlock("tool-call-block state-" + (call.state || "over"), "调用工具 · " + (call.name || ""), body, false);
+          var body = App.t("参数：") + (call.arguments || "{}");
+          if (call.result) body += App.t("\n结果：") + call.result;
+          var block = makeBlock("tool-call-block state-" + (call.state || "over"), App.t("调用工具 · ") + (call.name || ""), body, false);
           row.appendChild(block);
         });
       }
       if (isAssistant && m.stopped) {
         var note = document.createElement("div");
         note.className = "stopped-note";
-        note.textContent = "已停止";
+        note.textContent = App.t("已停止");
         row.appendChild(note);
       }
       if (isAssistant && idx === lastAssistant && !state.busy) row.appendChild(actionRow(m));
@@ -425,9 +425,9 @@
     row.className = "message turn-status";
     row.dataset.ui = "status";
     var phase = state.phase || { kind: "wait" };
-    var text = phase.kind === "think" ? "思考中" :
-      phase.kind === "tool" ? "调用 " + phase.name :
-      phase.kind === "write" ? "生成中" : "等待回复";
+    var text = phase.kind === "think" ? App.t("思考中") :
+      phase.kind === "tool" ? App.t("调用 ") + phase.name :
+      phase.kind === "write" ? App.t("生成中") : App.t("等待回复");
     row.innerHTML = '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg><span></span>';
     var label = row.lastChild;
     label.textContent = text + " · ";
@@ -446,7 +446,7 @@
 
   function formatSeconds(ms) {
     var s = Math.max(0, Math.round(Number(ms) / 1000));
-    return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+    return s < 60 ? s + App.t(" 秒") : Math.floor(s / 60) + App.t(" 分 ") + (s % 60) + App.t(" 秒");
   }
 
   var liveTicker = null;
@@ -469,7 +469,7 @@
     $("composer").classList.toggle("busy", busy);
     $("send-btn").disabled = state.busy && !busy;
     $("send-btn").querySelector("use").setAttribute("href", busy ? "#i-stop" : "#i-send");
-    $("send-btn").setAttribute("aria-label", busy ? "停止生成" : "发送");
+    $("send-btn").setAttribute("aria-label", busy ? App.t("停止生成") : App.t("发送"));
   }
 
   /* ---------- token 用量 ---------- */
@@ -489,9 +489,9 @@
   }
 
   function usageLine(u) {
-    var parts = ["输入 " + fmtNum(u.input), "输出 " + fmtNum(u.output)];
-    if (u.reasoning) parts.push("其中推理 " + fmtNum(u.reasoning));
-    if (u.cached) parts.push("缓存命中 " + fmtNum(u.cached));
+    var parts = [App.t("输入 ") + fmtNum(u.input), App.t("输出 ") + fmtNum(u.output)];
+    if (u.reasoning) parts.push(App.t("其中推理 ") + fmtNum(u.reasoning));
+    if (u.cached) parts.push(App.t("缓存命中 ") + fmtNum(u.cached));
     return parts.join(" · ");
   }
 
@@ -521,21 +521,21 @@
       });
     }
     if (!turn.calls) {
-      section("本轮", ["服务商未提供用量数据" + (turn.thinkMs ? "；思考 " + formatSeconds(turn.thinkMs) : "")]);
+      section(App.t("本轮"), [App.t("服务商未提供用量数据") + (turn.thinkMs ? App.t("；思考 ") + formatSeconds(turn.thinkMs) : "")]);
     } else {
-      section("本轮（" + steps.length + " 次模型调用）", [
-        "合计 " + fmtNum(turn.input + turn.output) + " tokens",
+      section(App.t("本轮（") + steps.length + App.t(" 次模型调用）"), [
+        App.t("合计 ") + fmtNum(turn.input + turn.output) + " tokens",
         usageLine(turn),
-      ].concat(turn.thinkMs ? ["思考 " + formatSeconds(turn.thinkMs)] : []));
+      ].concat(turn.thinkMs ? [App.t("思考 ") + formatSeconds(turn.thinkMs)] : []));
       if (steps.length > 1) {
-        section("每一步", steps.map(function (m, i) {
-          return (i + 1) + ". " + (m.usage ? usageLine(m.usage) : "未提供") +
-            (m.thinkMs != null ? " · 思考 " + formatSeconds(m.thinkMs) : "");
+        section(App.t("每一步"), steps.map(function (m, i) {
+          return (i + 1) + ". " + (m.usage ? usageLine(m.usage) : App.t("未提供")) +
+            (m.thinkMs != null ? App.t(" · 思考 ") + formatSeconds(m.thinkMs) : "");
         }));
       }
     }
     if (session.calls) {
-      section("整个对话", ["合计 " + fmtNum(session.input + session.output) + " tokens · " + session.calls + " 次调用", usageLine(session)]);
+      section(App.t("整个对话"), [App.t("合计 ") + fmtNum(session.input + session.output) + " tokens · " + session.calls + App.t(" 次调用"), usageLine(session)]);
     }
     $("usage-modal").classList.remove("hidden");
   }
@@ -562,22 +562,22 @@
         document.execCommand("copy");
         document.body.removeChild(area);
       }
-      placeholder("已复制");
-    } catch (e) { placeholder("复制失败"); }
+      placeholder(App.t("已复制"));
+    } catch (e) { placeholder(App.t("复制失败")); }
   }
 
   function speakText(text) {
     try {
-      if (!window.speechSynthesis) { placeholder("语音朗读不可用"); return; }
+      if (!window.speechSynthesis) { placeholder(App.t("语音朗读不可用")); return; }
       window.speechSynthesis.cancel();
       window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
-    } catch (e) { placeholder("语音朗读不可用"); }
+    } catch (e) { placeholder(App.t("语音朗读不可用")); }
   }
 
   function routeNote(route) {
-    var name = route.name || route.agentId;
-    if (route.routed === false) return "自动选择：未能判断，交给「" + name + "」" + (route.reason ? " · " + route.reason : "");
-    return "自动选择：交给「" + name + "」" + (route.reason ? " · " + route.reason : "");
+    var name = App.t(route.name) || route.agentId;
+    if (route.routed === false) return App.t("自动选择：未能判断，交给「") + name + App.t("」") + (route.reason ? " · " + route.reason : "");
+    return App.t("自动选择：交给「") + name + App.t("」") + (route.reason ? " · " + route.reason : "");
   }
 
   function findToolCall(assistant, id) {

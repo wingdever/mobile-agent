@@ -34,11 +34,11 @@
   function closeCommandSheet() { $("command-sheet").classList.add("hidden"); }
 
   function describeUiStep(event) {
-    if (event.name === "ui_view" || event.name === "ui.view") return "查看界面";
+    if (event.name === "ui_view" || event.name === "ui.view") return App.t("查看界面");
     var args = {};
     try { args = JSON.parse(event.arguments || "{}"); } catch (e) {}
     var target = String(args.node_id || "").split("/").pop();
-    return (args.action || "操作") + (target && target !== "screen" ? " · " + target : "");
+    return (args.action || App.t("操作")) + (target && target !== "screen" ? " · " + target : "");
   }
 
   function setCommandWorking(working) {
@@ -54,15 +54,15 @@
     state.commandRunning = true;
     setCommandWorking(true);
     var steps = 0;
-    showCommandStatus("正在执行：" + text);
+    showCommandStatus(App.t("正在执行：") + text);
     call("ui.command", { text: text }, function (event) {
       if (event.type !== "ui-step") return;
       steps += 1;
-      showCommandStatus("第 " + steps + " 步：" + describeUiStep(event));
+      showCommandStatus(App.t("第 ") + steps + App.t(" 步：") + describeUiStep(event));
     }).then(function (result) {
-      showCommandStatus((result && result.content) || "已完成", 4000);
+      showCommandStatus((result && result.content) || App.t("已完成"), 4000);
     }).catch(function (error) {
-      showCommandStatus("没能完成：" + error.message, 6000);
+      showCommandStatus(App.t("没能完成：") + error.message, 6000);
     }).finally(function () {
       state.commandRunning = false;
       setCommandWorking(false);
@@ -75,9 +75,9 @@
     active: false,
     start: function (onStarted) {
       if (this.active || state.commandRunning) return;
-      if (!window.Agent || !window.Agent.startRecording) { placeholder("当前环境不支持录音"); return; }
+      if (!window.Agent || !window.Agent.startRecording) { placeholder(App.t("当前环境不支持录音")); return; }
       if (!App.hasRecordPermission()) {
-        placeholder("需要麦克风权限");
+        placeholder(App.t("需要麦克风权限"));
         if (window.Agent.openAppSettings) nativeCall("openAppSettings")();
         return;
       }
@@ -89,25 +89,25 @@
       }).catch(function (err) {
         self.active = false;
         setCommandWorking(false);
-        placeholder(err.message || "录音启动失败");
+        placeholder(err.message || App.t("录音启动失败"));
       });
     },
     finish: function (onText) {
       if (!this.active) return Promise.resolve();
       var self = this;
       self.active = false;
-      showCommandStatus("正在识别…");
+      showCommandStatus(App.t("正在识别…"));
       return nativeCall("stopRecording")().then(function (audio) {
         return call("asr.once", { audioPath: audio.audioPath });
       }).then(function (result) {
         var text = ((result && result.text) || "").trim();
         // Silence often comes back as bare punctuation ("。"): nothing to run.
-        if (!/[\p{L}\p{N}]/u.test(text)) { showCommandStatus("没听清，请再说一次", 3000); return; }
+        if (!/[\p{L}\p{N}]/u.test(text)) { showCommandStatus(App.t("没听清，请再说一次"), 3000); return; }
         if (onText) { onText(text); return; }
         $("command-input").value = text;
         runUiCommand(text);
       }).catch(function (err) {
-        showCommandStatus("没能识别：" + (err.message || "转写失败"), 4000);
+        showCommandStatus(App.t("没能识别：") + (err.message || App.t("转写失败")), 4000);
       }).finally(function () {
         if (!state.commandRunning) setCommandWorking(false);
       });
@@ -121,14 +121,14 @@
       if (holding) return;
       holding = true;
       node.classList.add("recording");
-      node.textContent = "松开结束";
+      node.textContent = App.t("松开结束");
       commandRecorder.start();
     }
     function up() {
       if (!holding) return;
       holding = false;
       node.classList.remove("recording");
-      node.textContent = "按住说话";
+      node.textContent = App.t("按住说话");
       closeCommandSheet();
       commandRecorder.finish();
     }
@@ -142,10 +142,10 @@
 
   // Tap: open the sheet, or (tap mode "listen") start / stop listening.
   function onFabTap() {
-    if (state.commandRunning) { showCommandStatus("助手正在执行，请稍候", 2000); return; }
+    if (state.commandRunning) { showCommandStatus(App.t("助手正在执行，请稍候"), 2000); return; }
     if (App.uiAssistant.tap !== "listen") { openCommandSheet(); return; }
     if (commandRecorder.active) { commandRecorder.finish(); return; }
-    commandRecorder.start(function () { showCommandStatus("正在听…说完再点一下按钮"); });
+    commandRecorder.start(function () { showCommandStatus(App.t("正在听…说完再点一下按钮")); });
   }
 
   /* 悬浮按钮：可拖动，松手吸附到左右边缘，位置存入设置。 */
@@ -243,6 +243,9 @@
     App.uiAssistantReady = call("config.get").then(function (config) {
       if (config && config.uiAssistant) App.uiAssistant = config.uiAssistant;
       if (config && config.chat) applyChatSettings(config.chat);
+      // The backend keeps the language too (layer 2 and device-link read it);
+      // if it differs from this page's, follow it.
+      if (config && config.ui && config.ui.language && config.ui.language !== App.lang()) App.setLanguage(config.ui.language);
       placeFab();
     }).catch(placeFab);
     return App.uiAssistantReady;

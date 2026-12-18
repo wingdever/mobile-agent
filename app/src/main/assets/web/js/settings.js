@@ -18,7 +18,7 @@
       if (!items.length) {
         var empty = document.createElement("p");
         empty.className = "placeholder-note";
-        empty.textContent = "回收站是空的";
+        empty.textContent = App.t("回收站是空的");
         body.appendChild(empty);
       }
       items.forEach(function (s) {
@@ -28,29 +28,29 @@
         row.dataset.uiKey = String(s.sessionId);
         var title = document.createElement("div");
         title.className = "router-item-text";
-        title.textContent = s.title || "未命名会话";
+        title.textContent = s.title || App.t("未命名会话");
         var meta = document.createElement("div");
         meta.className = "router-item-meta";
-        meta.textContent = (App.agentTitle(s.agentId === "main" ? "chat" : s.agentId) || "对话") +
-          " · " + formatTime(Number(s.expiresAt)) + " 自动清除";
+        meta.textContent = (App.agentTitle(s.agentId === "main" ? "chat" : s.agentId) || App.t("对话")) +
+          " · " + formatTime(Number(s.expiresAt)) + App.t(" 自动清除");
         var actions = document.createElement("div");
         actions.className = "row trash-actions";
         var purge = document.createElement("button");
         purge.className = "ghost";
         purge.dataset.ui = "purge";
-        purge.textContent = "彻底删除";
+        purge.textContent = App.t("彻底删除");
         purge.onclick = function () {
-          confirmDelete("彻底删除对话「" + (s.title || "未命名会话") + "」？此操作不可恢复。", function () {
+          confirmDelete(App.t("彻底删除对话「") + (s.title || App.t("未命名会话")) + App.t("」？此操作不可恢复。"), function () {
             call("trash.purge", { sessionId: s.sessionId }).then(function () { renderTrash(body); }).catch(showError);
           });
         };
         var restore = document.createElement("button");
         restore.className = "primary";
         restore.dataset.ui = "restore";
-        restore.textContent = "恢复";
+        restore.textContent = App.t("恢复");
         restore.onclick = function () {
           call("trash.restore", { sessionId: s.sessionId }).then(function () {
-            placeholder("已恢复");
+            placeholder(App.t("已恢复"));
             App.loadSessions();
             renderTrash(body);
           }).catch(showError);
@@ -66,6 +66,29 @@
     }).catch(showError);
   }
 
+  /* Language: English or Chinese; each option is named in its own language. */
+  function renderLanguageSettings(body) {
+    var head = document.createElement("div");
+    head.className = "agent-tool-group";
+    head.textContent = App.t("界面语言");
+    body.appendChild(head);
+    [["en", "English"], ["zh", "中文"]].forEach(function (option) {
+      var button = document.createElement("button");
+      button.className = "theme-option" + (App.lang() === option[0] ? " active" : "");
+      button.dataset.ui = "language";
+      button.dataset.uiKey = option[0];
+      button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
+      button.firstChild.textContent = option[1];
+      button.onclick = function () {
+        if (option[0] === App.lang()) return;
+        call("config.set", { payload: { ui: { language: option[0] } } })
+          .then(function () { App.setLanguage(option[0]); })
+          .catch(showError);
+      };
+      body.appendChild(button);
+    });
+  }
+
   /* 记忆: what every agent knows about the user, across chats. */
   function renderMemorySettings(body) {
     Promise.all([call("config.get", {}), call("memory.list", {})]).then(function (results) {
@@ -78,15 +101,15 @@
       var onRow = document.createElement("label");
       onRow.className = "theme-option";
       var onText = document.createElement("span");
-      onText.textContent = "跨对话记忆";
+      onText.textContent = App.t("跨对话记忆");
       var on = document.createElement("input");
       on.type = "checkbox";
       on.checked = enabled;
       on.dataset.ui = "memory-enabled";
-      on.setAttribute("aria-label", "跨对话记忆");
+      on.setAttribute("aria-label", App.t("跨对话记忆"));
       on.onchange = function () {
         call("config.set", { payload: { memory: { enabled: on.checked } } })
-          .then(function () { placeholder(on.checked ? "已开启记忆" : "已关闭记忆（已记住的内容保留）"); })
+          .then(function () { placeholder(on.checked ? App.t("已开启记忆") : App.t("已关闭记忆（已记住的内容保留）")); })
           .catch(showError);
       };
       onRow.appendChild(onText);
@@ -95,7 +118,7 @@
 
       var head = document.createElement("div");
       head.className = "agent-tool-group";
-      head.textContent = items.length ? "已记住 " + items.length + " 条（点一条可修改）" : "还没有记住任何内容";
+      head.textContent = items.length ? App.t("已记住 ") + items.length + App.t(" 条（点一条可修改）") : App.t("还没有记住任何内容");
       body.appendChild(head);
 
       items.forEach(function (item) {
@@ -110,7 +133,7 @@
         var remove = document.createElement("button");
         remove.className = "provider-remove";
         remove.dataset.ui = "delete";
-        remove.setAttribute("aria-label", "删除这条记忆");
+        remove.setAttribute("aria-label", App.t("删除这条记忆"));
         remove.innerHTML = '<svg class="icon small"><use href="#i-delete"/></svg>';
         remove.onclick = function () {
           call("memory.delete", { id: item.id }).then(function () { renderMemorySettings(body); }).catch(showError);
@@ -126,12 +149,12 @@
       input.className = "field";
       input.type = "text";
       input.maxLength = 200;
-      input.placeholder = "手动添加，如：我喜欢简短的回答";
+      input.placeholder = App.t("手动添加，如：我喜欢简短的回答");
       input.dataset.ui = "memory-input";
       var add = document.createElement("button");
       add.className = "primary";
       add.dataset.ui = "memory-add";
-      add.textContent = "添加";
+      add.textContent = App.t("添加");
       add.onclick = function () {
         if (!input.value.trim()) return;
         call("memory.add", { text: input.value }).then(function () { renderMemorySettings(body); }).catch(showError);
@@ -144,11 +167,11 @@
         var clear = document.createElement("button");
         clear.className = "ghost";
         clear.dataset.ui = "memory-clear";
-        clear.textContent = "全部清除";
+        clear.textContent = App.t("全部清除");
         clear.onclick = function () {
-          confirmDelete("清除全部 " + items.length + " 条记忆？此操作不可恢复。", function () {
+          confirmDelete(App.t("清除全部 ") + items.length + App.t(" 条记忆？此操作不可恢复。"), function () {
             call("memory.clear", {}).then(function () { renderMemorySettings(body); }).catch(showError);
-          }, "清除记忆");
+          }, App.t("清除记忆"));
         };
         body.appendChild(clear);
       }
@@ -186,9 +209,9 @@
       body.textContent = "";
       var head = document.createElement("div");
       head.className = "agent-tool-group";
-      head.textContent = "新对话的第一条消息交给";
+      head.textContent = App.t("新对话的第一条消息交给");
       body.appendChild(head);
-      [["auto", "自动选择：先判断该交给哪个智能体（多一次模型调用）"], ["main", "对话：直接用通用对话智能体"]].forEach(function (option) {
+      [["auto", App.t("自动选择：先判断该交给哪个智能体（多一次模型调用）")], ["main", App.t("对话：直接用通用对话智能体")]].forEach(function (option) {
         var button = document.createElement("button");
         button.className = "theme-option" + (App.chatSettings.newAgent === option[0] ? " active" : "");
         button.dataset.ui = "new-agent";
@@ -229,19 +252,19 @@
     var showRow = document.createElement("label");
     showRow.className = "theme-option";
     var showText = document.createElement("span");
-    showText.textContent = "显示悬浮按钮";
+    showText.textContent = App.t("显示悬浮按钮");
     var show = document.createElement("input");
     show.type = "checkbox";
     show.checked = !!App.uiAssistant.fab;
     show.dataset.ui = "show-fab";
-    show.setAttribute("aria-label", "显示悬浮按钮");
+    show.setAttribute("aria-label", App.t("显示悬浮按钮"));
     show.onchange = function () { App.saveUiAssistant({ fab: show.checked }); };
     showRow.appendChild(showText);
     showRow.appendChild(show);
     body.appendChild(showRow);
 
-    section("轻点悬浮按钮时");
-    [["sheet", "打开指令面板（输入或按住说话）"], ["listen", "直接开始听，再点一下结束"]].forEach(function (option) {
+    section(App.t("轻点悬浮按钮时"));
+    [["sheet", App.t("打开指令面板（输入或按住说话）")], ["listen", App.t("直接开始听，再点一下结束")]].forEach(function (option) {
       var button = document.createElement("button");
       button.className = "theme-option" + (App.uiAssistant.tap === option[0] ? " active" : "");
       button.dataset.ui = "tap";
@@ -262,12 +285,12 @@
     var reset = document.createElement("button");
     reset.className = "ghost";
     reset.dataset.ui = "reset-position";
-    reset.textContent = "重置按钮位置";
-    reset.onclick = function () { App.saveUiAssistant({ side: null, y: null }); placeholder("已重置"); };
+    reset.textContent = App.t("重置按钮位置");
+    reset.onclick = function () { App.saveUiAssistant({ side: null, y: null }); placeholder(App.t("已重置")); };
     var open = document.createElement("button");
     open.className = "primary";
     open.dataset.ui = "open-assistant";
-    open.textContent = "打开界面助手";
+    open.textContent = App.t("打开界面助手");
     open.onclick = App.openCommandSheet;
     row.appendChild(reset);
     row.appendChild(open);
@@ -302,32 +325,35 @@
       var servingButton = document.createElement("button");
       servingButton.className = "primary";
       servingButton.dataset.ui = "manage-serving";
-      servingButton.textContent = "管理对外服务";
+      servingButton.textContent = App.t("管理对外服务");
       servingButton.onclick = function () { App.openPanel("settings-panel"); loadServing(); };
       body.appendChild(servingButton);
-      note.textContent = "开启后可通过 HTTP/SSE 对外提供运行时";
+      note.textContent = App.t("开启后可通过 HTTP/SSE 对外提供运行时");
     } else if (name === "trash") {
       renderTrash(body);
-      note.textContent = "应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。";
+      note.textContent = App.t("应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。");
+    } else if (name === "语言") {
+      renderLanguageSettings(body);
+      note.textContent = App.t("切换后界面会重新加载");
     } else if (name === "memory") {
       renderMemorySettings(body);
-      note.textContent = "开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。";
+      note.textContent = App.t("开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。");
     } else if (name === "newChat") {
       renderNewChatSettings(body);
-      note.textContent = "从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。";
+      note.textContent = App.t("从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。");
     } else if (name === "uiAssistant") {
       renderUiAssistantSettings(body);
-      note.textContent = "界面助手按你的指令操作本应用；工具审批等受保护的按钮只能由你本人点击。";
+      note.textContent = App.t("界面助手按你的指令操作本应用；工具审批等受保护的按钮只能由你本人点击。");
     } else if (name === "roadmap") {
       var callEntry = document.createElement("button");
       callEntry.className = "primary";
       callEntry.dataset.ui = "call";
-      callEntry.textContent = "语音通话（开发中）";
+      callEntry.textContent = App.t("语音通话（开发中）");
       callEntry.onclick = function () { App.openPage("call"); };
       body.appendChild(callEntry);
-      note.textContent = "开发路线图：语音/视频通话、智能体与创作能力规划中；通话入口暂置于此。";
+      note.textContent = App.t("开发路线图：语音/视频通话、智能体与创作能力规划中；通话入口暂置于此。");
     } else if (name === "背景") {
-      var options = [["system", "跟随系统"], ["light", "浅色模式"], ["dark", "深色模式"]];
+      var options = [["system", App.t("跟随系统")], ["light", App.t("浅色模式")], ["dark", App.t("深色模式")]];
       options.forEach(function (option) {
         var optionButton = document.createElement("button");
         optionButton.className = "theme-option" + (App.themeSetting === option[0] ? " active" : "");
@@ -343,9 +369,9 @@
         };
         body.appendChild(optionButton);
       });
-      note.textContent = "选择应用的显示背景";
+      note.textContent = App.t("选择应用的显示背景");
     } else {
-      note.textContent = name + "（该项设置内容）";
+      note.textContent = name + App.t("（该项设置内容）");
     }
     body.appendChild(note);
     $("danger-menu").classList.add("hidden");
@@ -361,14 +387,14 @@
   }
 
   var PROVIDER_TYPES = [
-    { type: "llm", label: "LLM Provider（对话）", note: "模型每行一个：名称,是否启用；调用 <base_url>/chat/completions" },
-    { type: "asr", label: "ASR Provider（语音转写）", note: "示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions" },
-    { type: "t9n", label: "T9N Provider（翻译，配置占位）", note: "翻译调用暂未接入，先保存配置：name/base_url/api_key/model" },
-    { type: "web", label: "WEB Provider（联网服务）", note: "model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用" },
+    { type: "llm", label: App.t("LLM Provider（对话）"), note: App.t("模型每行一个：名称,是否启用；调用 <base_url>/chat/completions") },
+    { type: "asr", label: App.t("ASR Provider（语音转写）"), note: App.t("示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions") },
+    { type: "t9n", label: App.t("T9N Provider（翻译，配置占位）"), note: App.t("翻译调用暂未接入，先保存配置：name/base_url/api_key/model") },
+    { type: "web", label: App.t("WEB Provider（联网服务）"), note: App.t("model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用") },
   ];
 
   var PROVIDER_PLACEHOLDER_TABS = [
-    { type: "tts", subtitle: "语音合成（占位）", empty: "语音合成暂未接入", icon: "i-speaker" },
+    { type: "tts", subtitle: App.t("语音合成（占位）"), empty: App.t("语音合成暂未接入"), icon: "i-speaker" },
   ];
   var PROVIDER_TABS = PROVIDER_TYPES.concat(PROVIDER_PLACEHOLDER_TABS);
 
@@ -429,8 +455,8 @@
     }
   }
 
-  var PROVIDER_SUBTITLES = { llm: "对话模型", asr: "语音识别", t9n: "翻译（配置占位）", web: "联网服务（智能搜索用）" };
-  var PROVIDER_EMPTY = { llm: "还没有大语言模型供应商", asr: "还没有语音识别供应商", t9n: "还没有翻译供应商", web: "还没有联网服务" };
+  var PROVIDER_SUBTITLES = { llm: App.t("对话模型"), asr: App.t("语音识别"), t9n: App.t("翻译（配置占位）"), web: App.t("联网服务（智能搜索用）") };
+  var PROVIDER_EMPTY = { llm: App.t("还没有大语言模型供应商"), asr: App.t("还没有语音识别供应商"), t9n: App.t("还没有翻译供应商"), web: App.t("还没有联网服务") };
   var PROVIDER_ICONS = { llm: "i-sparkle", asr: "i-mic", t9n: "i-globe", web: "i-search" };
 
   function renderProviderForm() {
@@ -442,7 +468,7 @@
       var configured = !!(item.api_key && item.api_key.trim());
       var badge = document.createElement("span");
       badge.className = "provider-badge " + (configured ? "configured" : "pending");
-      badge.textContent = configured ? "已配置" : "待填 Key";
+      badge.textContent = configured ? App.t("已配置") : App.t("待填 Key");
       return badge;
     }
 
@@ -465,7 +491,7 @@
       card.dataset.ui = "provider";
       card.dataset.uiKey = item.name || String(index);
       var preset = presetFor(type, item.name);
-      var display = (preset && preset.displayName) || item.name || ("供应者 " + (index + 1));
+      var display = (preset && preset.displayName) || item.name || (App.t("供应者 ") + (index + 1));
 
       var title = document.createElement("div");
       title.className = "provider-card-title";
@@ -478,7 +504,7 @@
       title.appendChild(nameWrap);
       var remove = document.createElement("button");
       remove.className = "provider-remove";
-      remove.setAttribute("aria-label", "删除该 provider");
+      remove.setAttribute("aria-label", App.t("删除该 provider"));
       remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon small"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
@@ -490,11 +516,11 @@
 
       var info = document.createElement("div");
       info.className = "provider-info";
-      info.appendChild(infoTag("接口", item.base_url));
+      info.appendChild(infoTag(App.t("接口"), item.base_url));
       var modelText = type === "llm"
-        ? (item.models || []).map(function (m) { return m.name; }).join("、")
+        ? (item.models || []).map(function (m) { return m.name; }).join(App.t("、"))
         : (item.model || "");
-      info.appendChild(infoTag(type === "web" ? "类型" : "模型", modelText));
+      info.appendChild(infoTag(type === "web" ? App.t("类型") : App.t("模型"), modelText));
       card.appendChild(info);
 
       var keySection = document.createElement("div");
@@ -502,7 +528,7 @@
       keySection.appendChild(providerFieldLabel("API Key"));
       var keyWrap = document.createElement("div");
       keyWrap.className = "apikey-row";
-      var apiKey = providerInput(item.api_key || "", "填写 API Key");
+      var apiKey = providerInput(item.api_key || "", App.t("填写 API Key"));
       apiKey.type = "password";
       apiKey.dataset.ui = "api-key";
       apiKey.setAttribute("data-ui-secret", "");
@@ -521,19 +547,19 @@
         return btn;
       }
 
-      var eyeBtn = iconButton("i-eye", "显示", function () {
+      var eyeBtn = iconButton("i-eye", App.t("显示"), function () {
         if (apiKey.type === "password") {
           apiKey.type = "text";
           eyeBtn.querySelector("use").setAttribute("href", "#i-eye-off");
-          eyeBtn.title = "隐藏";
+          eyeBtn.title = App.t("隐藏");
         } else {
           apiKey.type = "password";
           eyeBtn.querySelector("use").setAttribute("href", "#i-eye");
-          eyeBtn.title = "显示";
+          eyeBtn.title = App.t("显示");
         }
       });
-      var editBtn = iconButton("i-edit", "编辑", function () { apiKey.focus(); apiKey.select(); });
-      var pasteBtn = iconButton("i-paste", "粘贴", function () {
+      var editBtn = iconButton("i-edit", App.t("编辑"), function () { apiKey.focus(); apiKey.select(); });
+      var pasteBtn = iconButton("i-paste", App.t("粘贴"), function () {
         var reading;
         if (window.Agent && window.Agent.getClipboard) {
           reading = nativeCall("getClipboard")().then(function (r) { return r && r.ok ? r.text : null; });
@@ -543,20 +569,20 @@
           reading = Promise.resolve(null);
         }
         reading.then(function (text) {
-          if (!text) { placeholder("剪贴板为空或读取失败"); return; }
+          if (!text) { placeholder(App.t("剪贴板为空或读取失败")); return; }
           confirmAction(
-            "确定使用剪贴板信息覆盖密钥？",
+            App.t("确定使用剪贴板信息覆盖密钥？"),
             function () {
               apiKey.value = text;
               item.api_key = apiKey.value;
-              placeholder("已粘贴");
+              placeholder(App.t("已粘贴"));
             },
-            "粘贴 API Key",
-            "覆盖",
+            App.t("粘贴 API Key"),
+            App.t("覆盖"),
           );
-        }).catch(function () { placeholder("粘贴失败"); });
+        }).catch(function () { placeholder(App.t("粘贴失败")); });
       });
-      var copyBtn = iconButton("i-copy", "复制", function () { App.copyText(apiKey.value); });
+      var copyBtn = iconButton("i-copy", App.t("复制"), function () { App.copyText(apiKey.value); });
       // Copying the key would let a controller move it somewhere readable.
       copyBtn.setAttribute("data-ui-protected", "");
 
@@ -588,7 +614,7 @@
       var add = document.createElement("button");
       add.className = "primary provider-add-btn";
       add.dataset.ui = "add-provider";
-      add.textContent = "+ 添加供应商";
+      add.textContent = App.t("+ 添加供应商");
       add.onclick = function () { startChoosing(type); };
       return add;
     }
@@ -622,7 +648,7 @@
       var advancedLink = document.createElement("button");
       advancedLink.className = "provider-advanced-link";
       advancedLink.dataset.ui = "advanced-json";
-      advancedLink.textContent = "高级 JSON";
+      advancedLink.textContent = App.t("高级 JSON");
       advancedLink.onclick = function () { openAdvanced(kind.type); };
       subhead.appendChild(advancedLink);
       page.appendChild(subhead);
@@ -631,13 +657,13 @@
         var chooser = document.createElement("div");
         chooser.className = "provider-chooser";
         var presets = state.providerPresets[kind.type] || [];
-        if (!presets.length) chooser.appendChild(document.createTextNode("暂无可用供应商预设"));
+        if (!presets.length) chooser.appendChild(document.createTextNode(App.t("暂无可用供应商预设")));
         presets.forEach(function (preset) {
           var option = document.createElement("button");
           option.className = "provider-chooser-item";
           option.dataset.ui = "preset";
           option.dataset.uiKey = preset.name;
-          option.textContent = preset.displayName + "（" + preset.model + "）";
+          option.textContent = preset.displayName + App.t("（") + preset.model + App.t("）");
           option.onclick = function () {
             var fresh = { name: preset.name, base_url: preset.base_url, api_key: "", model: preset.model };
             if (kind.type === "llm") {
@@ -655,7 +681,7 @@
         var cancelChoose = document.createElement("button");
         cancelChoose.className = "ghost";
         cancelChoose.dataset.ui = "cancel";
-        cancelChoose.textContent = "取消";
+        cancelChoose.textContent = App.t("取消");
         cancelChoose.onclick = function () { state.providerChoosing = null; renderProviderForm(); };
         chooser.appendChild(cancelChoose);
         page.appendChild(chooser);
@@ -712,7 +738,7 @@
     save.dataset.ui = "save";
     // Provider config holds keys and endpoints: only the user saves it.
     save.setAttribute("data-ui-protected", "");
-    save.textContent = "保存配置";
+    save.textContent = App.t("保存配置");
     save.onclick = saveProviderForm;
     saveBar.appendChild(save);
     body.appendChild(saveBar);
@@ -732,7 +758,7 @@
       return call("config.providers.upsert", { type: kind.type, payload: payload });
     });
     Promise.all(jobs).then(function () {
-      setStatus("配置已保存", true);
+      setStatus(App.t("配置已保存"), true);
       return loadProviders();
     }).then(function () {
       renderProviderForm();
@@ -743,11 +769,11 @@
     var type = $("provider-type-select").value;
     var parsed;
     try { parsed = JSON.parse($("providers-input").value); }
-    catch (e) { showError(new Error("JSON 格式错误")); return; }
-    if (!Array.isArray(parsed)) { showError(new Error("必须是 provider 数组")); return; }
+    catch (e) { showError(new Error(App.t("JSON 格式错误"))); return; }
+    if (!Array.isArray(parsed)) { showError(new Error(App.t("必须是 provider 数组"))); return; }
     call("config.providers.upsert", { type: type, payload: parsed })
       .then(function () {
-        setStatus("配置已保存", true);
+        setStatus(App.t("配置已保存"), true);
         return loadProviders();
       })
       .then(function () { renderProviderForm(); })
@@ -768,9 +794,9 @@
     var id = makeId();
     pending[id] = function (event) {
       if (event.type === "result") {
-        setStatus($("serving-enabled").checked ? "对外服务已开启" : "对外服务已关闭", true);
+        setStatus($("serving-enabled").checked ? App.t("对外服务已开启") : App.t("对外服务已关闭"), true);
         loadServing();
-      } else if (event.type === "error") showError(new Error(event.error || "操作失败"));
+      } else if (event.type === "error") showError(new Error(event.error || App.t("操作失败")));
     };
     window.Agent.setServing($("serving-enabled").checked, id);
   }

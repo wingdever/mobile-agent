@@ -27,7 +27,7 @@
     if (!routes.length) {
       var empty = document.createElement("p");
       empty.className = "placeholder-note";
-      empty.textContent = "还没有路由记录";
+      empty.textContent = App.t("还没有路由记录");
       box.appendChild(empty);
       return;
     }
@@ -42,7 +42,7 @@
       var meta = document.createElement("span");
       meta.className = "router-item-meta";
       var to = document.createElement("b");
-      to.textContent = "→ " + (r.name || r.agentId);
+      to.textContent = "→ " + (App.t(r.name) || r.agentId);
       meta.appendChild(to);
       meta.appendChild(document.createTextNode(
         (r.reason ? " · " + r.reason : "") + " · " + formatTime(Number(r.createdAt))
@@ -71,7 +71,7 @@
     state.routerPending = true;
     state.returnToRouter = true;
     App.openPage("router");
-    $("router-status").textContent = "正在选择智能体…";
+    $("router-status").textContent = App.t("正在选择智能体…");
     $("router-status").classList.remove("hidden");
     App.send();
   }
@@ -83,14 +83,14 @@
       if (holding || state.busy) return;
       holding = true;
       node.classList.add("recording");
-      node.textContent = "松开结束";
+      node.textContent = App.t("松开结束");
       App.commandRecorder.start();
     }
     function up() {
       if (!holding) return;
       holding = false;
       node.classList.remove("recording");
-      node.textContent = "按住说话";
+      node.textContent = App.t("按住说话");
       App.commandRecorder.finish(function (text) {
         $("command-status").classList.add("hidden");
         sendFromRouter(text);
@@ -108,10 +108,10 @@
     auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings",
     workspace: "i-folder", operator: "i-desktop",
   };
-  var AUTO_AGENT = { id: "auto", name: "自动选择", description: "说什么都行，自动交给合适的智能体" };
+  var AUTO_AGENT = { id: "auto", name: App.t("自动选择"), description: App.t("说什么都行，自动交给合适的智能体") };
   // Hidden from agent.list (it never owns a conversation), but addressable:
   // a message to it runs as a UI command instead of starting a chat.
-  var UI_AGENT = { id: "operator", name: "界面助手", description: "操作本应用界面：打开页面、回到某个会话、切换开关" };
+  var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("操作本应用界面：打开页面、回到某个会话、切换开关") };
   function pickableAgents() { return [AUTO_AGENT].concat(state.agents, [UI_AGENT]); }
   var LONG_PRESS_EDIT_MS = 550;
 
@@ -122,7 +122,7 @@
     if (!state.agents.length) {
       var empty = document.createElement("div");
       empty.className = "agent-card-desc";
-      empty.textContent = "暂无智能体";
+      empty.textContent = App.t("暂无智能体");
       grid.appendChild(empty);
       return;
     }
@@ -140,11 +140,11 @@
       var name = document.createElement("span");
       name.className = "agent-card-name";
       name.dataset.ui = "name";
-      name.textContent = agent.name || agent.id;
+      name.textContent = App.t(agent.name) || agent.id;
       var desc = document.createElement("span");
       desc.className = "agent-card-desc";
       desc.dataset.ui = "description";
-      desc.textContent = agent.description || "";
+      desc.textContent = App.t(agent.description) || "";
       var tag = document.createElement("span");
       tag.className = "agent-card-tag";
       tag.dataset.ui = "id";
@@ -159,7 +159,7 @@
     });
     var hint = document.createElement("p");
     hint.className = "placeholder-note agent-grid-hint";
-    hint.textContent = "长按卡片可编辑；「创建智能体」可新建";
+    hint.textContent = App.t("长按卡片可编辑；「创建智能体」可新建");
     grid.appendChild(hint);
   }
 
@@ -167,7 +167,7 @@
     return call("agent.list").then(function (result) {
       state.agents = (result && result.agents) || [];
       state.agents.forEach(function (agent) {
-        if (agent.id !== "main") state.agentNames[agent.id] = agent.name || agent.id;
+        if (agent.id !== "main") state.agentNames[agent.id] = App.t(agent.name) || agent.id;
       });
       renderAgentGrid();
     }).catch(function () { renderAgentGrid(); });
@@ -253,7 +253,7 @@
   function openAgentEditor(id) {
     state.editAgentId = id || null;
     App.openPage("create-agent");
-    $("agent-editor-title").textContent = id ? "编辑智能体" : "创建智能体";
+    $("agent-editor-title").textContent = id ? App.t("编辑智能体") : App.t("创建智能体");
     $("agent-draft-box").classList.toggle("hidden", !!id);
     $("agent-draft-input").value = "";
     $("agent-delete-btn").classList.add("hidden");
@@ -263,7 +263,7 @@
       if (state.editAgentId !== id) return;
       fillAgentForm(profile);
       if (profile.custom) {
-        $("agent-delete-btn").textContent = profile.builtin ? "恢复默认" : "删除";
+        $("agent-delete-btn").textContent = profile.builtin ? App.t("恢复默认") : App.t("删除");
         $("agent-delete-btn").classList.remove("hidden");
       }
     }).catch(showError);
@@ -276,11 +276,11 @@
       instructions: $("agent-instructions-input").value.trim(),
       tools: checkedAgentTools(),
     };
-    if (!params.name) { placeholder("请填写名称"); return; }
+    if (!params.name) { placeholder(App.t("请填写名称")); return; }
     if (state.editAgentId) params.id = state.editAgentId;
     $("agent-save-btn").disabled = true;
     trackBusy(call("agent.save", params)).then(function () {
-      placeholder("已保存「" + params.name + "」");
+      placeholder(App.t("已保存「") + params.name + App.t("」"));
       state.editAgentId = null;
       return loadAgents().then(function () { App.closePage(); App.showTab("agents"); });
     }).catch(showError).finally(function () { $("agent-save-btn").disabled = false; });
@@ -289,30 +289,30 @@
   function deleteAgent() {
     var id = state.editAgentId;
     if (!id) return;
-    var restoring = $("agent-delete-btn").textContent === "恢复默认";
+    var restoring = $("agent-delete-btn").textContent === App.t("恢复默认");
     confirmAction(
-      restoring ? "恢复为内置版本？你的修改将丢失。" : "确定删除这个智能体吗？已有对话不受影响。",
+      restoring ? App.t("恢复为内置版本？你的修改将丢失。") : App.t("确定删除这个智能体吗？已有对话不受影响。"),
       function () {
         call("agent.delete", { id: id }).then(function () {
-          placeholder(restoring ? "已恢复默认" : "已删除");
+          placeholder(restoring ? App.t("已恢复默认") : App.t("已删除"));
           state.editAgentId = null;
           return loadAgents().then(function () { App.closePage(); App.showTab("agents"); });
         }).catch(showError);
       },
-      restoring ? "恢复默认" : "删除智能体",
-      restoring ? "恢复" : "删除",
+      restoring ? App.t("恢复默认") : App.t("删除智能体"),
+      restoring ? App.t("恢复") : App.t("删除"),
     );
   }
 
   function draftAgent() {
     var request = $("agent-draft-input").value.trim();
-    if (!request) { placeholder("先用一句话描述你想要的智能体"); return; }
+    if (!request) { placeholder(App.t("先用一句话描述你想要的智能体")); return; }
     var btn = $("agent-draft-btn");
     btn.disabled = true;
-    btn.textContent = "生成中…";
+    btn.textContent = App.t("生成中…");
     trackBusy(call("agent.draft", { request: request })).then(fillAgentForm).catch(showError).finally(function () {
       btn.disabled = false;
-      btn.textContent = "AI 生成草稿";
+      btn.textContent = App.t("AI 生成草稿");
     });
   }
 

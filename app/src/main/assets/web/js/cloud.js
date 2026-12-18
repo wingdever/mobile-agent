@@ -17,7 +17,7 @@
       if (!entries.length) {
         var note = document.createElement("p");
         note.className = "placeholder-note";
-        note.textContent = "此目录为空";
+        note.textContent = App.t("此目录为空");
         list.appendChild(note);
       }
       entries.forEach(function (entry) {
@@ -38,7 +38,7 @@
           if (entry.isDirectory) loadCloudPath(child);
           else call("app.storage", { op: "read", path: child }).then(function (res) {
             $("cloud-content-name").textContent = entry.name;
-            $("cloud-content").textContent = ((res && res.content) || "") + (res && res.truncated ? "\n…（内容已截断）" : "");
+            $("cloud-content").textContent = ((res && res.content) || "") + (res && res.truncated ? App.t("\n…（内容已截断）") : "");
             $("cloud-content-wrap").classList.remove("hidden");
           }).catch(showError);
         };
@@ -51,11 +51,11 @@
     return call("storage.access", { op: "status", scope: "dedicated" }).then(function (result) {
       var authorized = !!(result && result.authorized);
       $("dedicated-status").textContent = authorized
-        ? "已绑定：" + ((result && result.rootName) || "")
-        : "未绑定，请选择专用目录";
+        ? App.t("已绑定：") + ((result && result.rootName) || "")
+        : App.t("未绑定，请选择专用目录");
       $("dedicated-browser").classList.toggle("hidden", !authorized);
       $("dedicated-reset-btn").classList.toggle("hidden", !authorized);
-      $("dedicated-pick-btn").textContent = authorized ? "重新选择" : "选择目录";
+      $("dedicated-pick-btn").textContent = authorized ? App.t("重新选择") : App.t("选择目录");
       if (authorized) loadDirPath("dedicated", state.dedicatedPath);
     }).catch(showError);
   }
@@ -65,16 +65,16 @@
     pending[id] = function (event) {
       if (event.type === "result") {
         var result = event.result || {};
-        if (result.ok) { setStatus("专用目录已绑定", true); refreshDedicated(); }
-        else setStatus("未选择目录", true);
-      } else if (event.type === "error") showError(new Error(event.error || "绑定失败"));
+        if (result.ok) { setStatus(App.t("专用目录已绑定"), true); refreshDedicated(); }
+        else setStatus(App.t("未选择目录"), true);
+      } else if (event.type === "error") showError(new Error(event.error || App.t("绑定失败")));
     };
     window.Agent.pickStorageDir(id);
   }
 
   function resetDedicated() {
     call("storage.access", { op: "dedicated.reset" })
-      .then(function () { state.dedicatedPath = ""; setStatus("已解除绑定", true); refreshDedicated(); })
+      .then(function () { state.dedicatedPath = ""; setStatus(App.t("已解除绑定"), true); refreshDedicated(); })
       .catch(showError);
   }
 
@@ -92,7 +92,7 @@
       if (!entries.length) {
         var note = document.createElement("p");
         note.className = "placeholder-note";
-        note.textContent = "此目录为空";
+        note.textContent = App.t("此目录为空");
         list.appendChild(note);
       }
       entries.forEach(function (entry) {
@@ -109,12 +109,12 @@
           var importBtn = document.createElement("button");
           importBtn.className = "dir-import-btn";
           importBtn.dataset.ui = "import";
-          importBtn.textContent = "导入";
+          importBtn.textContent = App.t("导入");
           importBtn.onclick = function (event) {
             event.stopPropagation();
             call("storage.access", { op: "import", scope: scope, path: child })
               .then(function () {
-                setStatus("已导入 " + entry.name, true);
+                setStatus(App.t("已导入 ") + entry.name, true);
                 if (state.cloudSub === "storage") loadCloudPath(state.cloudPath);
               })
               .catch(showError);
@@ -128,7 +128,7 @@
           } else {
             call("storage.access", { op: "read", scope: scope, path: child }).then(function (res) {
               $(prefix + "-content-name").textContent = entry.name;
-              $(prefix + "-content").textContent = ((res && res.content) || "") + (res && res.truncated ? "\n…（内容已截断）" : "");
+              $(prefix + "-content").textContent = ((res && res.content) || "") + (res && res.truncated ? App.t("\n…（内容已截断）") : "");
               $(prefix + "-content-wrap").classList.remove("hidden");
             }).catch(showError);
           }
@@ -152,7 +152,7 @@
       state.deviceAuthorized = !!(result && result.authorized);
       var entries = (result && result.entries) || [];
       var activeId = result && result.activeId;
-      $("device-status").textContent = "设备目录（" + entries.length + "）";
+      $("device-status").textContent = App.t("设备目录（") + entries.length + App.t("）");
       // 未授权时常驻授权引导条（含「去开启」），不让用户在功能缺失状态下无提示地使用。
       $("device-unlock").classList.toggle("hidden", state.deviceAuthorized);
       renderDeviceEntries(entries, activeId);
@@ -179,7 +179,7 @@
     if (!entries.length) {
       var note = document.createElement("p");
       note.className = "placeholder-note";
-      note.textContent = "暂无设备目录，点「添加目录」新增";
+      note.textContent = App.t("暂无设备目录，点「添加目录」新增");
       list.appendChild(note);
       return;
     }
@@ -196,7 +196,7 @@
       meta.className = "dir-entry-meta";
       var name = document.createElement("span");
       name.className = "dir-entry-name";
-      name.textContent = (entry.name || entry.path) + (entry.id === activeId ? " · 当前" : "");
+      name.textContent = (entry.name || entry.path) + (entry.id === activeId ? App.t(" · 当前") : "");
       var path = document.createElement("span");
       path.className = "dir-entry-path";
       path.textContent = entry.path;
@@ -207,17 +207,17 @@
       var chatBtn = document.createElement("button");
       chatBtn.className = "dir-entry-chat";
       chatBtn.dataset.ui = "sessions";
-      chatBtn.textContent = "会话 ▾";
+      chatBtn.textContent = App.t("会话 ▾");
       item.appendChild(chatBtn);
 
       var remove = document.createElement("button");
       remove.className = "dir-entry-remove";
       remove.dataset.ui = "remove";
-      remove.textContent = "移除";
+      remove.textContent = App.t("移除");
       remove.onclick = function (event) {
         event.stopPropagation();
         call("storage.access", { op: "managed.remove", id: entry.id })
-          .then(function () { state.devicePath = ""; setStatus("已移除目录", true); refreshDevice(); })
+          .then(function () { state.devicePath = ""; setStatus(App.t("已移除目录"), true); refreshDevice(); })
           .catch(showError);
       };
       item.appendChild(remove);
@@ -234,10 +234,10 @@
         if (panel.classList.contains("hidden")) {
           loadWorkspaceSessions(entry, panel);
           panel.classList.remove("hidden");
-          chatBtn.textContent = "会话 ▴";
+          chatBtn.textContent = App.t("会话 ▴");
         } else {
           panel.classList.add("hidden");
-          chatBtn.textContent = "会话 ▾";
+          chatBtn.textContent = App.t("会话 ▾");
         }
       };
 
@@ -256,7 +256,7 @@
         button.className = "dir-session-item";
         button.dataset.ui = "session";
         button.dataset.uiKey = String(s.sessionId);
-        button.textContent = s.title || "未命名会话";
+        button.textContent = s.title || App.t("未命名会话");
         button.onclick = function (event) {
           event.stopPropagation();
           App.openSession(Number(s.sessionId), s.stepIds || [], s.title, s.workspacePath || entry.path);
@@ -266,14 +266,14 @@
       if (!items.length) {
         var note = document.createElement("p");
         note.className = "placeholder-note";
-        note.textContent = "该目录还没有会话";
+        note.textContent = App.t("该目录还没有会话");
         panel.appendChild(note);
       }
       if (state.deviceAuthorized) {
         var fresh = document.createElement("button");
         fresh.className = "dir-session-new";
         fresh.dataset.ui = "new-session";
-        fresh.textContent = "＋ 新建会话";
+        fresh.textContent = App.t("＋ 新建会话");
         fresh.onclick = function (event) {
           event.stopPropagation();
           newSessionForWorkspace(entry.path, entry.name || entry.path);
@@ -282,7 +282,7 @@
       } else {
         var hint = document.createElement("p");
         hint.className = "placeholder-note";
-        hint.textContent = "需先开启「所有文件访问权限」才能新建会话";
+        hint.textContent = App.t("需先开启「所有文件访问权限」才能新建会话");
         panel.appendChild(hint);
       }
     }).catch(showError);
@@ -298,7 +298,7 @@
       App.showTab("cloud");
       switchCloudSub("device");
       refreshDevice();
-      setStatus("请先开启「所有文件访问权限」再使用设备目录会话", false);
+      setStatus(App.t("请先开启「所有文件访问权限」再使用设备目录会话"), false);
       return false;
     });
   }
@@ -342,7 +342,7 @@
       return;
     }
     badge.classList.remove("hidden");
-    badge.textContent = (invalid ? "目录已移除 · " : "目录 · ") + (name || "");
+    badge.textContent = (invalid ? App.t("目录已移除 · ") : App.t("目录 · ")) + (name || "");
     badge.classList.toggle("invalid", !!invalid);
   }
 
@@ -359,7 +359,7 @@
         var result = event.result || {};
         if (result.authorized) $("device-unlock").classList.add("hidden");
         refreshDevice();
-      } else if (event.type === "error") showError(new Error(event.error || "打开设置失败"));
+      } else if (event.type === "error") showError(new Error(event.error || App.t("打开设置失败")));
     };
     window.Agent.openManageStorageSettings(id);
   }
@@ -383,7 +383,7 @@
       if (!entries.length) {
         var note = document.createElement("p");
         note.className = "placeholder-note";
-        note.textContent = "此目录无子目录，可直接选为设备目录";
+        note.textContent = App.t("此目录无子目录，可直接选为设备目录");
         list.appendChild(note);
       }
       entries.forEach(function (entry) {
@@ -404,7 +404,7 @@
   function selectDevicePicker() {
     var current = state.devicePickerPath || state.devicePickerRoot || "/sdcard";
     call("storage.access", { op: "managed.add", path: current })
-      .then(function () { $("device-picker").classList.add("hidden"); state.devicePath = ""; setStatus("已添加设备目录", true); refreshDevice(); })
+      .then(function () { $("device-picker").classList.add("hidden"); state.devicePath = ""; setStatus(App.t("已添加设备目录"), true); refreshDevice(); })
       .catch(showError);
   }
 
@@ -432,14 +432,14 @@
     var btn = $("cloud-adb-toggle");
     if (!box || !result) return;
     var lines = [
-      "监听：" + (result.running ? "运行中（端口 " + result.port + "）" : "已停止"),
-      "对端：" + (result.connected ? "已连接" : "未连接"),
-      "协议版本：" + (result.protocolVersion || "—"),
-      "对端能力：" + ((result.peerCapabilities || []).join(", ") || "—"),
+      App.t("监听：") + (result.running ? App.t("运行中（端口 ") + result.port + App.t("）") : App.t("已停止")),
+      App.t("对端：") + (result.connected ? App.t("已连接") : App.t("未连接")),
+      App.t("协议版本：") + (result.protocolVersion || "—"),
+      App.t("对端能力：") + ((result.peerCapabilities || []).join(", ") || "—"),
     ];
     box.textContent = lines.join("\n");
     if (btn) {
-      btn.textContent = result.running ? "停止监听" : "启动监听";
+      btn.textContent = result.running ? App.t("停止监听") : App.t("启动监听");
       btn.onclick = function () {
         var id = makeId();
         pending[id] = function (event) {
@@ -456,7 +456,7 @@
     try { renderAdbStatus(JSON.parse(window.Agent.deviceLinkStatus())); }
     catch (e) {
       var box = $("cloud-adb-status");
-      if (box) box.textContent = "状态读取失败：" + e.message;
+      if (box) box.textContent = App.t("状态读取失败：") + e.message;
     }
   }
 

@@ -18,7 +18,7 @@
       button.dataset.ui = "agent";
       button.dataset.uiKey = agent.id;
       button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
-      button.firstChild.textContent = (agent.name || agent.id) + (agent.description ? " — " + agent.description : "");
+      button.firstChild.textContent = (App.t(agent.name) || agent.id) + (agent.description ? " — " + App.t(agent.description) : "");
       button.onclick = function () {
         $("agent-picker").classList.add("hidden");
         setNewChatAgent(kind);
@@ -67,7 +67,7 @@
   function sendFromSidePage() {
     var text = $("input-textarea").value.trim();
     if (!text) return;
-    if (state.busy) { placeholder("当前对话还在进行，请稍后"); return; }
+    if (state.busy) { placeholder(App.t("当前对话还在进行，请稍后")); return; }
     var kind = state.sideAgent;
     var folder = composerFolder();
     state.sideAgent = "auto";
@@ -96,7 +96,7 @@
     var row = $("smart-search-toggle");
     row.classList.toggle("active", on);
     row.setAttribute("aria-pressed", on ? "true" : "false");
-    row.lastChild.textContent = on ? " 智能搜索：已开启" : " 智能搜索";
+    row.lastChild.textContent = on ? App.t(" 智能搜索：已开启") : App.t(" 智能搜索");
     $("search-chip").classList.toggle("hidden", !(on && onChatPage()));
   }
 
@@ -109,7 +109,7 @@
         return p.base_url && (kind === "searxng" || (p.api_key && p.api_key.trim()));
       });
       if (!usable) {
-        placeholder("先添加一个联网服务并填写 API Key");
+        placeholder(App.t("先添加一个联网服务并填写 API Key"));
         App.openSettingsItem("provider", "web");
         return;
       }
@@ -136,10 +136,10 @@
     var folder = composerFolder();
     var label = "";
     if (folder) {
-      label = "在「" + (folder.name || folder.path) + "」中 · " + App.agentTitle("workspace");
+      label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
     } else if (composerIsNew() && composerAgent() !== "auto" && !(onChatPage() && state.pendingWorkspacePath)) {
       // A folder chat always goes to the file agent; its badge already says so.
-      label = "交给 " + (App.agentTitle(composerAgent()) || "Mobile Agent");
+      label = App.t("交给 ") + (App.agentTitle(composerAgent()) || "Mobile Agent");
     }
     $("agent-chip").classList.toggle("hidden", !label);
     // Only a chosen agent can be cleared; the folder follows the page.
@@ -151,7 +151,8 @@
     var t = token.toLowerCase();
     var all = App.pickableAgents();
     for (var i = 0; i < all.length; i++) {
-      if (all[i].id.toLowerCase() === t || (all[i].name || "").toLowerCase() === t) return all[i];
+      if (all[i].id.toLowerCase() === t || (all[i].name || "").toLowerCase() === t ||
+        (App.t(all[i].name) || "").toLowerCase() === t) return all[i];
     }
     return null;
   }
@@ -167,7 +168,8 @@
     var box = $("mention-list");
     var q = currentMention();
     var options = q == null ? [] : App.pickableAgents().filter(function (a) {
-      return !q || a.id.toLowerCase().indexOf(q) === 0 || (a.name || "").toLowerCase().indexOf(q) >= 0;
+      return !q || a.id.toLowerCase().indexOf(q) === 0 || (a.name || "").toLowerCase().indexOf(q) >= 0 ||
+        (App.t(a.name) || "").toLowerCase().indexOf(q) >= 0;
     });
     box.textContent = "";
     box.classList.toggle("hidden", !options.length);
@@ -177,7 +179,7 @@
       item.dataset.ui = "agent";
       item.dataset.uiKey = agent.id;
       var name = document.createElement("b");
-      name.textContent = agent.name || agent.id;
+      name.textContent = App.t(agent.name) || agent.id;
       var desc = document.createElement("span");
       desc.textContent = agent.description || "";
       item.appendChild(name);
@@ -269,26 +271,26 @@
 
   function beginVoiceRecording() {
     if (state.busy || state.voiceRecording) return;
-    if (!window.Agent || !window.Agent.startRecording) { placeholder("当前环境不支持录音"); return; }
+    if (!window.Agent || !window.Agent.startRecording) { placeholder(App.t("当前环境不支持录音")); return; }
     if (!hasRecordPermission()) {
-      setVoiceStatus("需要麦克风权限，点输入框开启");
+      setVoiceStatus(App.t("需要麦克风权限，点输入框开启"));
       if (window.Agent.openAppSettings) nativeCall("openAppSettings")();
       return;
     }
     state.voiceRecording = true;
     $("input-textarea").blur();
     nativeCall("startRecording")().then(function () {
-      setVoiceStatus("录音中… 松开结束");
+      setVoiceStatus(App.t("录音中… 松开结束"));
     }).catch(function (e) {
       state.voiceRecording = false;
       setVoiceStatus("");
-      placeholder(e.message || "录音启动失败");
+      placeholder(e.message || App.t("录音启动失败"));
     });
   }
 
   function finishVoiceRecording() {
     if (!state.voiceRecording) return;
-    setVoiceStatus("转写中…");
+    setVoiceStatus(App.t("转写中…"));
     nativeCall("stopRecording")().then(function (audio) {
       return call("voice.create", {
         audioPath: audio.audioPath,
@@ -302,7 +304,7 @@
       openTranscriptModal(record || {});
     }).catch(function (e) {
       setVoiceStatus("");
-      placeholder(e.message || "转写失败");
+      placeholder(e.message || App.t("转写失败"));
     }).finally(function () {
       state.voiceRecording = false;
     });
@@ -314,8 +316,8 @@
     var text = record.correctedText || record.rawText || "";
     $("voice-transcript-input").value = text;
     $("voice-transcript-hint").textContent = failed
-      ? (record.error || "转写失败，可重试或手动输入")
-      : "可编辑后发送；原始转录：" + (record.rawText || "（空）");
+      ? (record.error || App.t("转写失败，可重试或手动输入"))
+      : App.t("可编辑后发送；原始转录：") + (record.rawText || App.t("（空）"));
     $("voice-transcript-retry-btn").classList.toggle("hidden", !failed);
     $("voice-transcript-modal").classList.remove("hidden");
     $("voice-transcript-input").focus();
@@ -330,7 +332,7 @@
     var record = state.voicePending;
     if (!record || !record.id) { closeTranscriptModal(); return; }
     var text = $("voice-transcript-input").value.trim();
-    if (!text) { placeholder("文本为空，已取消"); closeTranscriptModal(); return; }
+    if (!text) { placeholder(App.t("文本为空，已取消")); closeTranscriptModal(); return; }
     call("voice.update", { id: record.id, correctedText: text }).catch(function () {}).finally(function () {
       closeTranscriptModal();
       $("input-textarea").value = text;
@@ -343,17 +345,17 @@
     var record = state.voicePending;
     if (!record || !record.id) return;
     $("voice-transcript-retry-btn").classList.add("hidden");
-    $("voice-transcript-hint").textContent = "重新转写中…";
+    $("voice-transcript-hint").textContent = App.t("重新转写中…");
     call("voice.transcribe", { id: record.id }).then(function (updated) {
       state.voicePending = updated;
       $("voice-transcript-input").value = updated.correctedText || updated.rawText || "";
       $("voice-transcript-retry-btn").classList.toggle("hidden", updated.status !== "error");
       $("voice-transcript-hint").textContent = updated.status === "error"
-        ? (updated.error || "转写失败，可重试或手动输入")
-        : "可编辑后发送；原始转录：" + (updated.rawText || "（空）");
+        ? (updated.error || App.t("转写失败，可重试或手动输入"))
+        : App.t("可编辑后发送；原始转录：") + (updated.rawText || App.t("（空）"));
     }).catch(function (e) {
       $("voice-transcript-retry-btn").classList.remove("hidden");
-      $("voice-transcript-hint").textContent = e.message || "重试失败";
+      $("voice-transcript-hint").textContent = e.message || App.t("重试失败");
     });
   }
 
@@ -370,7 +372,7 @@
       var data = String(reader.result).split(",")[1] || "";
       App.transport.importFile(file.name, data)
         .then(function () {
-          setStatus("已导入 " + file.name, true);
+          setStatus(App.t("已导入 ") + file.name, true);
           if (state.tab === "cloud" && state.cloudSub === "storage") App.loadCloudPath(state.cloudPath);
         })
         .catch(showError);
@@ -383,11 +385,11 @@
     if (kind === "file" || kind === "image") {
       $("file-import-input").click();
     } else if (kind === "voice") {
-      placeholder("请长按聊天输入框录音");
+      placeholder(App.t("请长按聊天输入框录音"));
     } else if (kind === "camera") {
-      placeholder("拍照入口未开放");
+      placeholder(App.t("拍照入口未开放"));
     } else {
-      placeholder("视频输入未开放");
+      placeholder(App.t("视频输入未开放"));
     }
   }
 

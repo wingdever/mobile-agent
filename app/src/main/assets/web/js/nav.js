@@ -234,11 +234,11 @@
     var icon = "";
     var label = "";
     if (state.agentKind === "note") {
-      target = "notes"; icon = "i-bulb"; label = "查看灵感记忆";
+      target = "notes"; icon = "i-bulb"; label = App.t("查看灵感记忆");
     } else if (state.agentKind === "record") {
-      target = "records"; icon = "i-paste"; label = "查看日常记录";
+      target = "records"; icon = "i-paste"; label = App.t("查看日常记录");
     } else if (state.activeWorkspacePath || state.pendingWorkspacePath) {
-      target = "device"; icon = "i-folder"; label = "查看设备目录";
+      target = "device"; icon = "i-folder"; label = App.t("查看设备目录");
     }
     btn.classList.toggle("hidden", !target);
     if (target) {

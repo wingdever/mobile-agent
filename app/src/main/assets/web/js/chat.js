@@ -95,7 +95,7 @@
           App.openPage("chat");
         }
         state.agentKind = event.agentId === "main" ? "chat" : event.agentId;
-        if (event.agentId !== "main") state.agentNames[event.agentId] = event.name || event.agentId;
+        if (event.agentId !== "main") state.agentNames[event.agentId] = App.t(event.name) || event.agentId;
         $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
         var note = App.routeNote(event);
         state.messages.splice(state.messages.length - 2, 0, { role: "route", content: note });
@@ -213,9 +213,9 @@
       }
       return App.loadSessions();
     }).then(function () {
-      setStatus("就绪", true);
+      setStatus(App.t("就绪"), true);
     }).catch(function (error) {
-      assistant.content = "[调用失败] " + error.message;
+      assistant.content = App.t("[调用失败] ") + error.message;
       App.flushRender();
       showError(error);
     }).finally(function () {

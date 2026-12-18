@@ -41,6 +41,10 @@ class AppSettings internal constructor(private val store: Store) {
             "chat" to mapOf(
                 "newAgent" to choice("auto", "auto", "main"),
             ),
+            // Display language of the H5 UI: English by default.
+            "ui" to mapOf(
+                "language" to choice("en", "en", "zh"),
+            ),
             // Memory across chats: agents see and keep facts about the user.
             "memory" to mapOf(
                 "enabled" to bool(true),

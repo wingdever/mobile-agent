@@ -33,7 +33,7 @@
     list.textContent = "";
     $("notes-empty").classList.toggle("hidden", items.length > 0);
     items.forEach(function (note) {
-      var title = note.title || "未命名记忆";
+      var title = note.title || App.t("未命名记忆");
       var item = document.createElement("div");
       item.className = "notes-item";
       item.dataset.ui = "note";
@@ -43,16 +43,16 @@
       reveal.className = "notes-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "notes-reveal-btn";
-      remove.setAttribute("aria-label", "删除笔记");
+      remove.setAttribute("aria-label", App.t("删除笔记"));
       remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
-          "确定删除「" + title + "」吗？此操作不可恢复。",
+          App.t("确定删除「") + title + App.t("」吗？此操作不可恢复。"),
           function () {
             call("note.delete", { id: note.id }).then(loadNotes).catch(showError);
           },
-          "删除灵感记忆",
+          App.t("删除灵感记忆"),
         );
       };
       reveal.appendChild(remove);
@@ -64,7 +64,7 @@
       heading.textContent = title;
       var edit = document.createElement("button");
       edit.className = "notes-edit";
-      edit.setAttribute("aria-label", "编辑笔记");
+      edit.setAttribute("aria-label", App.t("编辑笔记"));
       edit.dataset.ui = "edit";
       edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
       edit.onclick = function (event) { event.stopPropagation(); openNoteEditor(note.id); };
@@ -74,7 +74,7 @@
       content.textContent = note.description || "";
       var date = document.createElement("div");
       date.className = "notes-date";
-      date.textContent = "记录于 " + formatTime(note.createdAt) + " · 修改于 " + formatTime(note.updatedAt);
+      date.textContent = App.t("记录于 ") + formatTime(note.createdAt) + App.t(" · 修改于 ") + formatTime(note.updatedAt);
       inner.appendChild(heading);
       inner.appendChild(content);
       inner.appendChild(date);
@@ -128,7 +128,7 @@
 
   function openNoteEditor(id) {
     state.noteEditId = id || null;
-    $("note-editor-title").textContent = id ? "编辑笔记" : "新建笔记";
+    $("note-editor-title").textContent = id ? App.t("编辑笔记") : App.t("新建笔记");
     $("note-title-input").value = "";
     $("note-description-input").value = "";
     if (id) {
@@ -145,8 +145,8 @@
   function saveNote() {
     var title = $("note-title-input").value.trim();
     var description = $("note-description-input").value.trim();
-    if (!description) { placeholder("内容不能为空"); return; }
-    var params = { title: title || "未命名记忆", description: description };
+    if (!description) { placeholder(App.t("内容不能为空")); return; }
+    var params = { title: title || App.t("未命名记忆"), description: description };
     var request = "note.create";
     if (state.noteEditId) {
       request = "note.update";
@@ -191,16 +191,16 @@
       reveal.className = "records-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "records-reveal-btn";
-      remove.setAttribute("aria-label", "删除记录");
+      remove.setAttribute("aria-label", App.t("删除记录"));
       remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
-          "确定删除这条记录吗？此操作不可恢复。",
+          App.t("确定删除这条记录吗？此操作不可恢复。"),
           function () {
             call("record.delete", { id: record.id }).then(loadRecords).catch(showError);
           },
-          "删除日常记录",
+          App.t("删除日常记录"),
         );
       };
       reveal.appendChild(remove);
@@ -214,7 +214,7 @@
       time.textContent = formatRecordTime(record.time);
       var edit = document.createElement("button");
       edit.className = "records-edit";
-      edit.setAttribute("aria-label", "编辑记录");
+      edit.setAttribute("aria-label", App.t("编辑记录"));
       edit.dataset.ui = "edit";
       edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
       edit.onclick = function (e) { e.stopPropagation(); openRecordEditor(record.id); };
@@ -275,15 +275,15 @@
 
   function openRecordEditor(id) {
     state.recordEditId = id ? Number(id) : null;
-    $("record-editor-title").textContent = id ? "编辑记录" : "新建记录";
+    $("record-editor-title").textContent = id ? App.t("编辑记录") : App.t("新建记录");
     $("record-event-input").value = "";
-    $("record-time-label").textContent = "记录于 " + formatRecordTime(Date.now()) + "（不可修改）";
+    $("record-time-label").textContent = App.t("记录于 ") + formatRecordTime(Date.now()) + App.t("（不可修改）");
     if (id) {
       call("record.get", { id: id }).then(function (result) {
         var record = result && result.record;
         if (!record) return;
         $("record-event-input").value = record.event || "";
-        $("record-time-label").textContent = "记录于 " + formatRecordTime(record.time) + "（不可修改）";
+        $("record-time-label").textContent = App.t("记录于 ") + formatRecordTime(record.time) + App.t("（不可修改）");
       }).catch(showError);
     }
     App.openPage("record-editor");
@@ -291,7 +291,7 @@
 
   function saveRecord() {
     var event = $("record-event-input").value.trim();
-    if (!event) { placeholder("事件不能为空"); return; }
+    if (!event) { placeholder(App.t("事件不能为空")); return; }
     var params = { event: event };
     var request = "record.add";
     if (state.recordEditId) {
@@ -339,23 +339,23 @@
       reveal.className = "voice-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "voice-reveal-btn";
-      remove.setAttribute("aria-label", "删除录音");
+      remove.setAttribute("aria-label", App.t("删除录音"));
       remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
-          "确定删除这条录音吗？音频与文本将被一并删除，不可恢复。",
+          App.t("确定删除这条录音吗？音频与文本将被一并删除，不可恢复。"),
           function () {
             call("voice.delete", { id: record.id }).then(loadVoiceList).catch(showError);
           },
-          "删除录音",
+          App.t("删除录音"),
         );
       };
       reveal.appendChild(remove);
 
       var inner = document.createElement("div");
       inner.className = "voice-item-inner";
-      var preview = record.correctedText || record.rawText || "未转写";
+      var preview = record.correctedText || record.rawText || App.t("未转写");
       var head = document.createElement("div");
       head.className = "voice-item-head";
       head.textContent = formatTime(record.createdAt) + " · " + formatDuration(record.durationMs);
@@ -426,13 +426,13 @@
     $("voice-raw-text").textContent = "";
     $("voice-duration").textContent = "";
     $("voice-retry-row").classList.add("hidden");
-    $("voice-play-btn").textContent = "播放";
+    $("voice-play-btn").textContent = App.t("播放");
     call("voice.get", { id: id }).then(function (result) {
       var record = result && result.record;
       if (!record) return;
-      $("voice-raw-text").textContent = record.rawText || "（无原始转录）";
+      $("voice-raw-text").textContent = record.rawText || App.t("（无原始转录）");
       $("voice-corrected-input").value = record.correctedText || "";
-      $("voice-duration").textContent = "时长 " + formatDuration(record.durationMs);
+      $("voice-duration").textContent = App.t("时长 ") + formatDuration(record.durationMs);
       $("voice-retry-row").classList.toggle("hidden", record.status !== "error");
     }).catch(showError);
     App.openPage("voice-detail");
@@ -443,7 +443,7 @@
     if (!id) return;
     var text = $("voice-corrected-input").value;
     call("voice.update", { id: id, correctedText: text }).then(function () {
-      placeholder("已保存");
+      placeholder(App.t("已保存"));
     }).catch(showError);
   }
 
@@ -453,7 +453,7 @@
     call("voice.transcribe", { id: id }).then(function (result) {
       var record = result && result.record;
       if (!record) return;
-      $("voice-raw-text").textContent = record.rawText || "（无原始转录）";
+      $("voice-raw-text").textContent = record.rawText || App.t("（无原始转录）");
       $("voice-corrected-input").value = record.correctedText || "";
       $("voice-retry-row").classList.toggle("hidden", record.status !== "error");
     }).catch(showError);
@@ -463,7 +463,7 @@
     if (state.voicePlaying) {
       if (window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
       state.voicePlaying = false;
-      $("voice-play-btn").textContent = "播放";
+      $("voice-play-btn").textContent = App.t("播放");
       return;
     }
     if (!state.voiceDetailId) return;
@@ -472,34 +472,34 @@
       if (!record) return;
       return nativeCall("playAudio")(record.audioPath).then(function () {
         state.voicePlaying = false;
-        $("voice-play-btn").textContent = "播放";
+        $("voice-play-btn").textContent = App.t("播放");
       });
     }).then(function () {
       if (!state.voicePlaying) {
         state.voicePlaying = true;
-        $("voice-play-btn").textContent = "停止";
+        $("voice-play-btn").textContent = App.t("停止");
       }
     }).catch(showError);
   }
 
   function exportVoiceRecords(ids) {
-    if (!window.Agent || !window.Agent.exportVoice) { placeholder("当前环境不支持导出"); return; }
+    if (!window.Agent || !window.Agent.exportVoice) { placeholder(App.t("当前环境不支持导出")); return; }
     nativeCall("exportVoice")(JSON.stringify(ids)).then(function (result) {
-      if (result && result.cancelled) placeholder("已取消导出");
-      else if (result && result.ok) setStatus("已导出 " + (result.name || "文件"), true);
+      if (result && result.cancelled) placeholder(App.t("已取消导出"));
+      else if (result && result.ok) setStatus(App.t("已导出 ") + (result.name || App.t("文件")), true);
     }).catch(showError);
   }
 
   function deleteVoiceDetail() {
     var id = state.voiceDetailId;
     if (!id) return;
-    confirmDelete("确定删除这条录音吗？音频与文本将被一并删除，不可恢复。", function () {
+    confirmDelete(App.t("确定删除这条录音吗？音频与文本将被一并删除，不可恢复。"), function () {
       if (state.voicePlaying && window.Agent && window.Agent.stopAudio) window.Agent.stopAudio();
       call("voice.delete", { id: id }).then(function () {
         App.closePage();
         openVoicePage();
       }).catch(showError);
-    }, "删除录音");
+    }, App.t("删除录音"));
   }
 
   function backFromVoiceDetail() {

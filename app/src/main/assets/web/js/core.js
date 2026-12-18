@@ -15,7 +15,7 @@
     agentKind: "chat",
     // agent.list 结果：id → profile 名称；agentKind 里 main 记为 "chat"。
     agents: [],
-    agentNames: { note: "灵感记忆", record: "日常记录", workspace: "文件助手", operator: "界面助手" },
+    agentNames: { note: App.t("灵感记忆"), record: App.t("日常记录"), workspace: App.t("文件助手"), operator: App.t("界面助手") },
     noteEditId: null,
     recordEditId: null,
     renameTargetId: null,
@@ -114,7 +114,7 @@
           var id = request.callId;
           pending[id] = function (event) {
             if (event.type === "result") resolve(event.result);
-            else if (event.type === "error") reject(new Error(event.error || "调用失败"));
+            else if (event.type === "error") reject(new Error(event.error || App.t("调用失败")));
             else if (onEvent) onEvent(event);
           };
           window.Agent.call(JSON.stringify(request), id);
@@ -125,7 +125,7 @@
           var id = makeId();
           pending[id] = function (event) {
             if (event.type === "result") resolve(event.result);
-            else if (event.type === "error") reject(new Error(event.error || "导入失败"));
+            else if (event.type === "error") reject(new Error(event.error || App.t("导入失败")));
           };
           window.Agent.importFile(name, data, id);
         });
@@ -174,7 +174,7 @@
               var event;
               try { event = JSON.parse(data); } catch (e) { continue; }
               if (event.type === "result") result = event.result;
-              else if (event.type === "error") failure = new Error(event.error || "调用失败");
+              else if (event.type === "error") failure = new Error(event.error || App.t("调用失败"));
               else if (onEvent) onEvent(event);
             }
             return pump();
@@ -240,7 +240,7 @@
     }
     var detail = document.createElement("span");
     detail.className = "perm-detail";
-    detail.textContent = "工具 " + (event.name || "") + "，参数 " + (event.arguments || "");
+    detail.textContent = App.t("工具 ") + (event.name || "") + App.t("，参数 ") + (event.arguments || "");
     text.appendChild(detail);
     $("permission-modal").classList.remove("hidden");
   }
@@ -254,13 +254,13 @@
   }
 
   function showError(error) {
-    setStatus("错误: " + error.message, false);
+    setStatus(App.t("错误: ") + error.message, false);
   }
 
   function confirmAction(message, onConfirm, title, okLabel) {
-    $("confirm-title").textContent = title || "删除会话";
-    $("confirm-text").textContent = message || "确定删除这个会话吗？此操作不可恢复。";
-    $("confirm-ok-btn").textContent = okLabel || "删除";
+    $("confirm-title").textContent = title || App.t("删除会话");
+    $("confirm-text").textContent = message || App.t("确定删除这个会话吗？此操作不可恢复。");
+    $("confirm-ok-btn").textContent = okLabel || App.t("删除");
     $("confirm-modal").classList.remove("hidden");
     $("confirm-ok-btn").onclick = function () {
       $("confirm-modal").classList.add("hidden");
@@ -269,7 +269,7 @@
   }
 
   function confirmDelete(message, onConfirm, title) {
-    confirmAction(message, onConfirm, title, "删除");
+    confirmAction(message, onConfirm, title, App.t("删除"));
   }
 
   function formatDuration(ms) {
@@ -328,7 +328,7 @@
         var id = makeId();
         pending[id] = function (event) {
           if (event.type === "result") resolve(event.result);
-          else if (event.type === "error") reject(new Error(event.error || "调用失败"));
+          else if (event.type === "error") reject(new Error(event.error || App.t("调用失败")));
         };
         args.push(id);
         window.Agent[method].apply(window.Agent, args);

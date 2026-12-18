@@ -779,11 +779,12 @@ app-shell
 
 自有静态资源为三个：`web/index.html` 声明布局树节点与样式/脚本引用，`web/styles.css` 实现样式，`web/js/*.js` 是按功能拆分的脚本（见下）。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并加入 `.gitignore`，不占仓库空间；HttpAdapter 提供只读的 `/vendor/<file>` 与 `/js/<file>.js` 路由（限定单文件名、拒绝 `..` 与子路径），使 HTTP 宿主也能加载。`file://` 宿主与 HTTP 宿主均用相对路径引用，换机或首次构建前先执行下载脚本。
 
-脚本拆分：`web/js/` 下十二个普通脚本按顺序加载（不用 ES module：页面经 `file://` 加载），各自包在一个闭包里，共享命名空间 `window.App`：
+脚本拆分：`web/js/` 下十三个普通脚本按顺序加载（不用 ES module：页面经 `file://` 加载），各自包在一个闭包里，共享命名空间 `window.App`：
 
 | 文件 | 内容 |
 | --- | --- |
-| `core.js` | 共享状态 `state`、Transport、`call()`、格式化与确认框等小工具；最先加载 |
+| `i18n.js` | 界面语言：`App.t()`、英文词典、启动时翻译静态页面；最先加载 |
+| `core.js` | 共享状态 `state`、Transport、`call()`、格式化与确认框等小工具 |
 | `nav.js` | 页面与侧栏切换、弹层、返回键、界面状态持久化与恢复 |
 | `render.js` | 消息渲染（markdown / mermaid / svg）、回合状态行、token 用量弹窗 |
 | `sessions.js` | 会话列表、打开与新建会话、会话操作 |
@@ -861,3 +862,5 @@ app-shell
 - 录音详情页可播放/停止音频，原始转录只读、修正文本可编辑保存，失败时显示「重新转写」；删除弹二次确认并一并清除音频文件。
 - 单条与全部导出都打成 zip 并经系统另存：包内每条录音一个子目录，含原始音频、`raw.txt`、`corrected.txt` 与 `meta.json`；取消另存不产生文件。
 - 默认启动无前台通知、无监听端口；退出应用后无残留服务。
+
+界面语言：默认英文，可在 设置 › Language 切换为中文（后端设置 `ui.language`，页面另存 `localStorage` 以便启动时立即生效；切换后重新加载页面）。文案仍以中文写在代码与 HTML 里，中文原文就是词典的键：脚本里显示给用户的中文一律写成 `App.t("中文")`，静态 HTML 不加标记，由 `i18n.js` 在启动时整页翻译文本与 `placeholder`/`aria-label`/`title`。拼接的句子按片段各自翻译（`App.t("确定删除「") + name + App.t("」吗？…")`）。后端返回的内置智能体名称与描述在显示处经 `App.t()`；用户自建的不在词典里，原样显示。与后端文本或 HTML 键比较的字符串不翻译。`I18nTest` 检查每条中文都有英文、脚本里没有漏包 `App.t` 的中文。

@@ -21,7 +21,7 @@
     call("session.delete", { sessionId: sessionId })
       .then(function () {
         var wasCurrent = state.sessionId === sessionId;
-        setStatus("已删除会话", true);
+        setStatus(App.t("已删除会话"), true);
         if (wasCurrent) newSession();
         return loadSessions();
       })
@@ -38,9 +38,9 @@
 
   function submitRename() {
     var title = $("rename-input").value.trim();
-    if (!title) { placeholder("名称不能为空"); return; }
+    if (!title) { placeholder(App.t("名称不能为空")); return; }
     var id = state.renameTargetId;
-    if (!id) { placeholder("新会话尚未保存"); return; }
+    if (!id) { placeholder(App.t("新会话尚未保存")); return; }
     call("session.rename", { sessionId: id, title: title }).then(function () {
       $("rename-modal").classList.add("hidden");
       if (state.sessionId === id) {
@@ -54,7 +54,7 @@
   // 在指定位置弹出会话操作表（长按列表项用）。
   function openSessionActions(sessionId, title, x, y) {
     state.actionTargetId = sessionId;
-    state.actionTargetTitle = title || "这个会话";
+    state.actionTargetTitle = title || App.t("这个会话");
     var sheet = $("session-action-sheet");
     sheet.classList.remove("hidden");
     var maxX = window.innerWidth - 180;
@@ -68,18 +68,18 @@
     $("session-menu").classList.add("hidden");
     $("session-action-sheet").classList.add("hidden");
     var targetId = state.actionTargetId;
-    var title = state.actionTargetTitle || "这个会话";
+    var title = state.actionTargetTitle || App.t("这个会话");
     var action = node.dataset.action || (node.classList.contains("danger") ? "delete" : "");
     if (action === "rename") {
-      if (!targetId) { placeholder("新会话尚未保存"); return; }
+      if (!targetId) { placeholder(App.t("新会话尚未保存")); return; }
       openRename(targetId, title);
     } else if (action === "delete") {
-      if (!targetId) { placeholder("新会话尚未保存"); return; }
-      confirmDelete("确定删除会话「" + title + "」吗？此操作不可恢复。", function () {
+      if (!targetId) { placeholder(App.t("新会话尚未保存")); return; }
+      confirmDelete(App.t("确定删除会话「") + title + App.t("」吗？此操作不可恢复。"), function () {
         deleteSession(targetId);
       });
     } else {
-      placeholder(node.textContent + "（未开放）");
+      placeholder(node.textContent + App.t("（未开放）"));
     }
   }
 
@@ -96,14 +96,14 @@
 
   function agentTitle(kind) {
     if (!kind || kind === "chat") return "";
-    if (kind === "auto") return "自动选择";
+    if (kind === "auto") return App.t("自动选择");
     return state.agentNames[kind] || kind;
   }
 
   function conversationGroupOf(session) {
     var title = agentTitle(session.agentKind);
     if (title) return title;
-    return session.workspacePath ? agentTitle("workspace") : "对话";
+    return session.workspacePath ? agentTitle("workspace") : App.t("对话");
   }
 
   function renderConversationList(containerId, items) {
@@ -145,12 +145,12 @@
         reveal.className = "conversation-delete-reveal";
         var remove = document.createElement("button");
         remove.className = "conversation-reveal-btn";
-        remove.setAttribute("aria-label", "删除会话");
+        remove.setAttribute("aria-label", App.t("删除会话"));
         remove.dataset.ui = "delete";
         remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
         remove.onclick = function () {
           confirmDelete(
-            "确定删除会话「" + (s.title || "未命名会话") + "」吗？此操作不可恢复。",
+            App.t("确定删除会话「") + (s.title || App.t("未命名会话")) + App.t("」吗？此操作不可恢复。"),
             function () { deleteSession(Number(s.sessionId)); },
           );
         };
@@ -162,7 +162,7 @@
       button.dataset.ui = "open";
       button.dataset.id = String(s.sessionId);
       button.dataset.steps = JSON.stringify(s.stepIds || []);
-      button.dataset.title = s.title || "未命名会话";
+      button.dataset.title = s.title || App.t("未命名会话");
       button.dataset.workspace = s.workspacePath || "";
       button.dataset.agent = s.agentKind || "chat";
       // Long-press opens the action sheet; exposed to device-link as an action.
@@ -175,7 +175,7 @@
       };
       var name = document.createElement("span");
       name.className = "conversation-title";
-      name.textContent = s.title || "未命名会话";
+      name.textContent = s.title || App.t("未命名会话");
       var updated = document.createElement("span");
       updated.className = "conversation-time";
       updated.textContent = formatTime(s.updatedAt);
@@ -361,7 +361,7 @@
     return call("session.list").then(function (result) {
       var items = (result && result.sessions) || [];
       var found = items.filter(function (s) { return Number(s.sessionId) === id; })[0];
-      if (!found) { placeholder("该对话已不存在"); App.loadRouterHistory(); return; }
+      if (!found) { placeholder(App.t("该对话已不存在")); App.loadRouterHistory(); return; }
       return openSession(id, found.stepIds || [], found.title, found.workspacePath, found.agentKind);
     }).catch(showError);
   }
