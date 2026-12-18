@@ -17,6 +17,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import com.wing.mobileagent.AgentService
 import com.wing.mobileagent.config.AppConfig
+import com.wing.mobileagent.config.DeviceLinkSettings
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
 import com.wing.mobileagent.data.VoiceExporter
@@ -60,6 +61,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
 
     @JavascriptInterface
     fun setDeviceLink(enabled: Boolean, callbackId: String) {
+        DeviceLinkSettings(appContext).setEnabled(enabled)
         if (enabled) DeviceLinkTcpServer.ensureStarted(host, host.scope)
         else DeviceLinkTcpServer.current()?.stop()
         emit(callbackId, RpcEvent("result", buildJsonObject {

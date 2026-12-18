@@ -16,6 +16,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.put
 
 /**
@@ -49,6 +54,7 @@ class DeviceCommandRouter(
             "device.storage.activate",
             "device.ui.tree",
             "device.ui.act",
+            "device.ui.text",
         )
         private const val MAX_READ = 200000
     }
@@ -76,8 +82,9 @@ class DeviceCommandRouter(
                 "device.fs.writeChunk" -> fsWriteChunk(params)
                 "device.storage.status" -> storageStatus()
                 "device.storage.activate" -> storageActivate(params)
-                "device.ui.tree" -> uiTree()
+                "device.ui.tree" -> uiTree(params)
                 "device.ui.act" -> uiAct(params)
+                "device.ui.text" -> uiText(params)
                 else -> return errorEnvelope(callId, "unknown command: $fn")
             }
             buildJsonObject {
@@ -414,27 +421,53 @@ class DeviceCommandRouter(
         return buildJsonObject { put("ok", true) }
     }
 
-    // ---- device.ui.* : this app's own H5 DOM as text tree (no images, no a11y) ----
-    private suspend fun uiTree(): JsonObject {
+    // ---- device.ui.* : this app's own H5 as a named text tree (ui-tree.md) ----
+    private suspend fun uiTree(params: JsonObject): JsonObject {
         require(H5UiBridge.isReady()) { "H5 webview not ready" }
-        val parsed = JsonCodec.json.parseToJsonElement(H5UiBridge.tree()) as JsonObject
+        val bounds = params["bounds"]?.jsonPrimitive?.booleanOrNull == true
+        val audit = params["audit"]?.jsonPrimitive?.booleanOrNull == true
+        return treeResult(H5UiBridge.tree(bounds, audit))
+    }
+
+    private fun treeResult(raw: String): JsonObject {
+        val parsed = JsonCodec.json.parseToJsonElement(raw) as JsonObject
         return buildJsonObject {
+            put("screen", parsed["screen"] ?: JsonObject(emptyMap()))
             put("ui", parsed["ui"] ?: JsonObject(emptyMap()))
-            put("enabled", parsed["enabled"]?.toString()?.toBoolean() ?: true)
+            put("enabled", parsed["enabled"]?.jsonPrimitive?.booleanOrNull ?: true)
         }
     }
 
+    /**
+     * Run one semantic action, then wait for the UI to settle: not busy and two
+     * consecutive samples identical, up to waitMs. The reply carries the new tree.
+     */
     private suspend fun uiAct(params: JsonObject): JsonObject {
         require(H5UiBridge.isReady()) { "H5 webview not ready" }
         val nodeId = params["nodeId"]?.stringOrNull() ?: throw IllegalArgumentException("nodeId required")
         val action = params["action"]?.stringOrNull() ?: throw IllegalArgumentException("action required")
         val value = params["value"]?.stringOrNull()
-        val parsed = JsonCodec.json.parseToJsonElement(H5UiBridge.act(nodeId, action, value)) as JsonObject
-        if (parsed["error"] != null) throw IllegalStateException(parsed["error"].toString().trim('"'))
+        val waitMs = params["waitMs"]?.jsonPrimitive?.longOrNull ?: H5UiBridge.WAIT_DEFAULT_MS
+        val result = H5UiBridge.actAndSettle(nodeId, action, value, waitMs)
+        val settled = result.settled
+        val latest = result.tree
+        val tree = treeResult(latest)
         return buildJsonObject {
             put("ok", true)
-            put("ui", parsed["ui"] ?: JsonObject(emptyMap()))
+            put("settled", settled)
+            put("screen", tree["screen"]!!)
+            put("ui", tree["ui"]!!)
         }
+    }
+
+    /** Read-only: one node's whole text, which the tree shortens (`cut`). */
+    private suspend fun uiText(params: JsonObject): JsonObject {
+        require(H5UiBridge.isReady()) { "H5 webview not ready" }
+        val nodeId = params["nodeId"]?.stringOrNull() ?: throw IllegalArgumentException("nodeId required")
+        val maxChars = params["maxChars"]?.jsonPrimitive?.intOrNull
+        val parsed = JsonCodec.json.parseToJsonElement(H5UiBridge.text(nodeId, maxChars)) as JsonObject
+        parsed["error"]?.let { throw IllegalStateException(it.jsonPrimitive.content) }
+        return parsed
     }
 
     private fun errorEnvelope(callId: String?, error: String): JsonObject = buildJsonObject {

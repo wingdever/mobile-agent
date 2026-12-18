@@ -5,6 +5,24 @@ import com.wing.mobileagent.rpc.RpcEvent
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import java.io.File
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
+
+/**
+ * The active Agent Profile's per-tool levels for the running turn. Carried in
+ * the coroutine context so tools keep calling [PermissionGate.authorize]
+ * unchanged; like agent's applyProfilePermissions, a profile entry overrides
+ * permissions.json and unnamed tools fall back to it.
+ */
+class ProfilePermissions(val tools: Map<String, String>) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<ProfilePermissions>
+}
+
+/** The conversation a turn runs in, for tools that must not act on it. */
+class CurrentSession(val id: Long) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<CurrentSession>
+}
 
 @Serializable
 data class PermissionsConfig(
@@ -36,17 +54,16 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
     private fun template(): PermissionsConfig = PermissionsConfig(
         default = "allow",
         tools = mapOf(
+            // note.* / record.* levels live in their Agent Profiles (assets/agents).
             "fs.delete" to "ask",
-            "note.list" to "allow",
-            "note.read" to "allow",
-            "note.create" to "allow",
-            "note.update" to "allow",
-            "note.delete" to "ask",
-            "record.list" to "allow",
-            "record.read" to "allow",
-            "record.add" to "allow",
-            "record.update" to "allow",
-            "record.delete" to "ask",
+            // Tools that change the app itself ask unless a profile decides
+            // otherwise (the UI assistant allows ui.act; the manager asks).
+            "ui.act" to "ask",
+            "app.settings.set" to "ask",
+            "app.agents.save" to "ask",
+            "app.agents.delete" to "ask",
+            "app.sessions.rename" to "ask",
+            "app.sessions.trash" to "ask",
         ),
     )
 
@@ -64,7 +81,8 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
         display: String? = null,
         warning: String? = null,
     ): Boolean {
-        return when (levelFor(tool)) {
+        val level = coroutineContext[ProfilePermissions]?.tools?.get(tool) ?: levelFor(tool)
+        return when (level) {
             "allow" -> true
             "deny" -> false
             else -> approvals.request(tool, arguments, emit, display, warning).await()

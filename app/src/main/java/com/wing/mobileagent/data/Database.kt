@@ -23,7 +23,12 @@ data class SessionEntity(
     val title: String,
     val model: String?,
     val workspaceId: Long? = null,
+    // Agent Profile id ("chat" in sessions created before profiles = main).
     @ColumnInfo(defaultValue = "chat") val agentKind: String = "chat",
+    // AgentProfile JSON frozen at creation; null for sessions before version 9.
+    val profileSnapshot: String? = null,
+    // Set when moved to the trash (回收站); null = live. Purged after TRASH_DAYS.
+    val deletedAt: Long? = null,
     val createdAt: Long,
     val updatedAt: Long,
 )
@@ -62,6 +67,39 @@ data class VoiceRecordEntity(
     val error: String? = null,
     val createdAt: Long,
     val updatedAt: Long,
+)
+
+/**
+ * One routing decision: a message the user sent through 自动选择, the
+ * conversation it went to and why. Kept apart from messages so it never
+ * reaches a model's context; removed with its conversation.
+ */
+@Entity(
+    tableName = "routes",
+    foreignKeys = [ForeignKey(
+        entity = SessionEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["sessionId"],
+        onDelete = ForeignKey.CASCADE,
+    )],
+    indices = [Index("sessionId")],
+)
+data class RouteEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    // First step of the routed turn (it holds the user message); set once the turn starts.
+    val stepId: Long? = null,
+    // What the router saw (the message, capped).
+    val text: String,
+    val agentId: String,
+    val reason: String,
+    // false: the router fell back to main; reason says why.
+    val routed: Boolean,
+    // JSON array of the agent ids offered.
+    val candidates: String,
+    val model: String?,
+    val latencyMs: Long,
+    val createdAt: Long,
 )
 
 @Entity(
@@ -147,10 +185,10 @@ interface AgentDao {
     @Insert
     suspend fun insertSession(session: SessionEntity): Long
 
-    @Query("SELECT * FROM sessions ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM sessions WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessions(): List<SessionEntity>
 
-    @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId AND deletedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessionsByWorkspace(workspaceId: Long): List<SessionEntity>
 
     @Query("SELECT * FROM sessions WHERE id = :id")
@@ -225,6 +263,16 @@ interface AgentDao {
     @Query("DELETE FROM sessions WHERE id = :id")
     suspend fun deleteSession(id: Long)
 
+    @Query("SELECT * FROM sessions WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    suspend fun listTrashedSessions(): List<SessionEntity>
+
+    // Trash (deletedAt = now) or restore (deletedAt = null); returns rows changed.
+    @Query("UPDATE sessions SET deletedAt = :deletedAt WHERE id IN (:ids)")
+    suspend fun setSessionsDeleted(ids: List<Long>, deletedAt: Long?): Int
+
+    @Query("DELETE FROM sessions WHERE deletedAt IS NOT NULL AND deletedAt < :before")
+    suspend fun purgeTrash(before: Long): Int
+
     @Insert
     suspend fun insertTurn(turn: TurnEntity): Long
 
@@ -267,12 +315,24 @@ interface AgentDao {
 
     @Query("UPDATE steps SET status = :status, endedAt = :endedAt WHERE turnId = :turnId")
     suspend fun finishSteps(turnId: Long, status: String, endedAt: Long)
+
+    @Insert
+    suspend fun insertRoute(route: RouteEntity): Long
+
+    @Query("UPDATE routes SET stepId = :stepId WHERE id = :id")
+    suspend fun setRouteStep(id: Long, stepId: Long)
+
+    @Query("SELECT * FROM routes WHERE sessionId = :sessionId ORDER BY createdAt")
+    suspend fun listRoutes(sessionId: Long): List<RouteEntity>
+
+    @Query("SELECT * FROM routes ORDER BY createdAt DESC LIMIT :limit")
+    suspend fun listRecentRoutes(limit: Int): List<RouteEntity>
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class],
-    version = 8,
-    exportSchema = false,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class],
+    version = 11,
+    exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): AgentDao
@@ -329,13 +389,48 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN profileSnapshot TEXT")
+            }
+        }
+
+        // Must match Room's generated schema for RouteEntity exactly.
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `routes` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, " +
+                        "`stepId` INTEGER, " +
+                        "`text` TEXT NOT NULL, " +
+                        "`agentId` TEXT NOT NULL, " +
+                        "`reason` TEXT NOT NULL, " +
+                        "`routed` INTEGER NOT NULL, " +
+                        "`candidates` TEXT NOT NULL, " +
+                        "`model` TEXT, " +
+                        "`latencyMs` INTEGER NOT NULL, " +
+                        "`createdAt` INTEGER NOT NULL, " +
+                        "FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE" +
+                        ")",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_routes_sessionId` ON `routes` (`sessionId`)")
+            }
+        }
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE sessions ADD COLUMN deletedAt INTEGER")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

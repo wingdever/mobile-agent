@@ -158,13 +158,21 @@ flowchart LR
 
 | 命令 | 职责 |
 |---|---|
-| `chat.send` | 对话 + 工具循环；参数含 `messages`、可选 `sessionId`/`model`/`effort`/`search` |
+| `chat.send` | 对话 + 工具循环；参数含 `messages`、可选 `sessionId`/`model`/`effort`/`search`/`agentId`（旧名 `agent`）；`agentId:"auto"` 由路由选择，先推送 `routed` 事件 |
+| `agent.list` | 列出 Agent Profile（id/name/description/tools），main 在首位；隐藏 profile 不列出 |
+| `agent.get` / `agent.save` / `agent.delete` | 应用内编辑智能体：读完整 profile（含 builtin/custom）、写用户目录、删用户目录（内置项即恢复默认） |
+| `agent.tools` / `agent.draft` | 可选工具清单（含分组）；一句话由模型起草 name/description/instructions/tools，不保存 |
+| `ui.command` | 界面助手执行一条语音/文字指令，每步推送 `ui-step` 事件；不建会话、不落库 |
+| `trash.list` / `trash.restore` / `trash.purge` | 回收站：列出（含到期时间）、恢复、彻底删除（仅限回收站内的对话） |
+| `route.recent` | 最近的路由记录（含会话标题与消息摘要），供自动选择页列出 |
+| `route.list` | 一个会话的路由记录（agentId/name/reason/routed/stepId），供重开会话时显示路由提示 |
+| `asr.once` | 转写一段刚录的音频后删除它（语音指令用）；已保存为语音记录的文件拒绝 |
 | `session.list` / `message.list` | 会话列表 / step 历史消息 |
 | `models.capabilities` | 按 provider/model 查能力 |
 | `fs.read` | 读 workspace 文件；传目录时返回 `entries`（name/isDirectory/size） |
 | `app.storage` | 浏览应用私有目录 `filesDir`；`op` 为 `list`/`read`，供应用内存储子页使用 |
 | `storage.access` | 浏览 SAF 授权的本机目录；`op` 为 `status`/`list`/`read`/`import` |
-| `config.get` / `config.set` | 配置占位 |
+| `config.get` / `config.set` | 应用设置（`AppSettings`，SharedPreferences `app_settings`）：按组读写，只认声明过的键与取值，整包校验后才写；`null` 恢复默认。现有组 `chat`：`newAgent`（`auto`/`main`，新对话是否先过路由）；`uiAssistant`：`fab`（显示悬浮按钮）、`tap`（`sheet`/`listen`）、`side`（`left`/`right`）、`y`（0–1） |
 | `config.providers.get` / `.upsert` | provider 配置读写 |
 | `config.providers.presets` | 按 `type` 返回内置供应商预设清单（name/base_url/model），供 UI 新建 provider 时带出默认值 |
 | `voice.create` / `voice.list` / `voice.get` / `voice.transcribe` / `voice.update` / `voice.delete` | 语音转写记录的增删改查与转写 |
@@ -172,11 +180,47 @@ flowchart LR
 
 约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面。`fs.read` 限定 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问用户授权的目录树，三者权限逐级放开。H5 的「文件面板」负责 workspace 读写与导入，云盘的「应用内存储」「本机存储」子页分别基于 `app.storage` 与 `storage.access`。
 
+## 6.1 Agent Profile
+
+智能体按 agent 的 `agents/<id>/` 格式声明（子集）：`config.json`（name/description/identity/persona/provider/model/effort/`permissions.tools`）、`instructions.md`（旧名 `prompt`）、`tools.json`（缺失即无工具）。内置 `assets/agents/{main,note,record}`；`filesDir/agents/<id>/` 存在 `config.json` 时整体替换同名内置项，也可新增，桌面经 device-link 的 `app` 根写入即可下发。
+
+- 会话创建时冻结 profile 快照（`sessions.profileSnapshot`）；之后的 profile 修改只影响新会话。旧会话按 `agentKind`（`chat` 即 main）解析当前 profile。
+- 系统提示词按 identity → persona → instructions 组装，首轮持久化；绑定设备目录时追加工作目录说明。
+- 工具只暴露 profile 列出且当前可用的；未暴露的工具调用直接拒绝。profile 的 `permissions.tools` 在本轮覆盖 `permissions.json`。
+- 设备目录绑定是会话参数，仅对含 `fs.*` 工具的 profile 生效；未知 agent id 拒绝，不回落 main。
+- `config.hidden: "true"` 的 profile 不进智能体页、不参与路由（内置 `operator` 即界面助手）。
+- **路由**（`AgentRouter`）：新会话 `agentId:"auto"` 时，用默认模型对首条消息做一次无工具的 JSON 判定（候选为非隐藏 profile 的 id/name/description），失败或未知 id 回落 main；结果作为普通会话的 agent 固化，之后不再路由。只在用户选「自动选择」时路由，不是每条消息都过路由。入口是「自动选择」页（智能体页的「自动选择」卡片）：输入或按住说话，页面停在「正在选择智能体…」，`routed` 事件（带新会话 `sessionId`）到达后跳到该会话，回复在那里流式显示，返回键回到自动选择页；页下列出最近的路由（`route.recent`），点开即跳到对应会话。
+
+  「新对话」默认也先过路由（设置 › 新对话，`config.chat.newAgent`：`auto` / `main`）：在聊天页原地发送，`routed` 到达后标题、智能体与路由提示就地切换，聊天页的深度思考、附件、目录绑定等照常可用。空对话里点标题可改选具体智能体；从智能体卡片进入即用该智能体。绑定了设备目录的新对话不过路由、直接用 main（目录只对带 `fs.*` 的智能体生效），核心侧同样兜底：`agentId:"auto"` 未路由时一律按 main 建会话。每次决定写入 `routes` 表（Room 10）：会话、被路由消息所在的首个 step、所见文本、选中的 agent、理由、是否回落、候选 id、模型与耗时；与消息分表，不进模型上下文，随会话级联删除。`route.list {sessionId}` 供 H5 重开会话时在对应消息前显示「自动选择：交给…」。description 因此是路由依据，编辑页如此提示。
+- **应用内编辑**（`AgentStudio`）：只写 `filesDir/agents/<id>/`，三个文件先写入临时目录再整体换入；表单不展示的字段（provider/model/persona…）原样保留；工具须在 `ToolCatalog.describe()` 内，`*.delete` 缺省 `ask`；`auto` 为保留 id。H5：「创建智能体」页新建（可先 AI 起草），长按智能体卡片编辑。
+- **应用管家**（内置 profile `manager`，工具组 `app.*`，`AppTools`）：直接调用功能而非操作界面。`app.settings.get/set`（`AppSettings` 白名单内的键）、`app.agents.list/get/save/delete`（复用 `AgentStudio`）、`app.sessions.list/rename/trash/restore`、`app.trash.list`、`app.storage`，外加 note.* / record.*。读取 allow，修改一律 ask；审批文本由工具生成可读摘要，批量移入回收站时逐条列出标题。不能修改 `manager` / `operator` 自身，也不能给任何智能体添加 `app.*` / `ui.*`（只能由用户在编辑页添加，AI 起草也不会提议）；碰不到 API Key、device-link 与对外服务。审批弹窗为 protected，界面助手与 device-link 都无法代为批准。管家一轮结束后 H5 重新读取设置与智能体列表。
+- **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；自 11 起导出 schema 到 `app/schemas/`，之后的迁移可据此校验）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list/restore/purge`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
+- **界面助手**（`AgentCore.command`）：隐藏 profile `operator` 只有 `ui.view` / `ui.act`（`UiTools`，经 `H5UiBridge` 读写本应用 H5，文本格式同桌面 `phone_ui_*`），每条指令一个临时循环，最多 15 轮。H5 悬浮按钮（可拖动，松手吸附左右边缘，位置存 `config.uiAssistant`；轻点按设置打开指令面板或直接开始听；可在 设置 › 界面助手 隐藏，「我的」页另有入口）打开 `sheet:command`（输入或按住说话），执行前先关闭 sheet；只含标点的转写（静音）不执行，进度显示在层外的状态条（不在 UI 树里，助手看不到也点不到）。工具审批弹窗为 protected，助手无法自行批准。
+
+## 6.2 UI 树（device-link）
+
+`device.ui.tree` / `device.ui.act` 由 `assets/web/device-ui.js` 读本应用 H5，形状见 agent-specs `docs/v2/device-link/ui-tree.md`：`screen`（页面、标题、busy、层、全局动作）+ 具名节点树（每个节点列出允许的 `actions`）。标注约定：
+
+- `data-ui`：节点名，缺省取元素 `id`；`data-ui=""` 为纯包装层，不命名。未命名元素被压平，文本并入最近的具名祖先，且不给动作。
+- `data-ui-key`：重复项的键（`agent-card[translator]`、`session[23]`、`assistant[2]`），id 不随列表增删漂移。
+- `data-ui-layer`：可见层（`page`、`sidebar`、`modal:<name>`…）；非顶层标 `covered`，不可操作。
+- `data-ui-protected`：可见不可操作，只有用户本人能点。用于：工具审批弹窗、所有确认框的确认键（都是删除或覆盖密钥）、device-link 开关、对外服务开关、provider 配置的保存、智能体编辑页里 `app.*` / `ui.*` 工具的勾选框（勾了它们时保存与删除键也随之受保护）、API Key 复制。原则：让应用对外开放、改动密钥与端点、授予控制应用的能力、彻底删除数据，都必须由用户亲手完成；界面助手与桌面 device-link 只能走到这一步，不能替用户按下去。
+- `data-ui-actions`：应用额外声明的动作（如会话的 `longPress` 打开操作单），处理函数由渲染代码挂在元素上：`el.__uiActions[action](value)`。
+- `data-ui-secret`：值永不回传，仍可写；`type=password` 输入框自动视为机密（API Key、高级 JSON 配置）。
+
+长文本在树里被缩短并标 `cut`；`device.ui.text {nodeId}` 只读返回该节点完整文本（保留换行，机密拒绝），模型侧即 `ui.view` / `phone_ui_view` 的 `node_id` 参数。
+
+新增或改动界面后，用 `device.ui.tree {audit: true}` 检查：`screen.unnamed` 列出可操作却未命名的控件，应为空。
+- `window.__uiScreen()`：应用状态（page/title/busy/agent/sessionId）。
+
+`device.ui.act` 只接受节点 `actions` 中列出的动作；执行后 Kotlin 侧每 150ms 采样，直到 busy 为假且两次一致（上限 `waitMs`，缺省 2s），再回传新树。新页面要被控制，给其可操作部分加 `data-ui`/`id` 即可。
+
 ## 7. 数据模型
 
 ```mermaid
 erDiagram
     SESSION ||--o{ TURN : has
+    SESSION ||--o{ ROUTE : "routed by"
     TURN ||--o{ STEP : has
     STEP ||--o{ MESSAGE : has
 
@@ -184,8 +228,20 @@ erDiagram
         long id PK
         string title
         string model
+        string agentKind
+        string profileSnapshot
+        long deletedAt
         long createdAt
         long updatedAt
+    }
+    ROUTE {
+        long id PK
+        long sessionId FK
+        long stepId
+        string agentId
+        string reason
+        bool routed
+        string candidates
     }
     TURN {
         long id PK
@@ -240,3 +296,5 @@ Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档�
 
 - P1：云端 provider；本地对话与文件读写。断网可浏览/管理会话和文件，不能生成回复。
 - P2：接入 1–3B 端侧模型，云端优先、离线兜底；grammar 约束输出以支持工具调用；管理模型加载/卸载与内存压力。
+- 应用管家第二阶段：provider 列表与默认模型切换（不读 Key）、笔记/记录批量整理、导出与备份。
+- 路由到已有会话：自动选择目前只为选中的智能体新建对话。之后可让路由器同时看到最近的会话（标题、智能体、最近活动），明显属于某个会话时续写它，不确定时仍新建；需配套「改投」（把误投的一轮移到别的会话）与更保守的提示词，因为投错会污染那个会话的上下文。

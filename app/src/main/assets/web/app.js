@@ -11,6 +11,9 @@
     sessionId: null,
     sessionTitle: "Mobile Agent",
     agentKind: "chat",
+    // agent.list 结果：id → profile 名称；agentKind 里 main 记为 "chat"。
+    agents: [],
+    agentNames: { note: "灵感记忆", record: "日常记录" },
     noteEditId: null,
     recordEditId: null,
     renameTargetId: null,
@@ -215,6 +218,25 @@
     entry(event);
   };
 
+  // device-link UI tree (device-ui.js): what is on screen, in the app's terms.
+  window.__uiScreen = function () {
+    var page = state.page ? state.page + "-page" : state.tab + "-tab";
+    var section = $(page);
+    var titleNode = page === "chat-page" ? $("chat-title") :
+      section && section.querySelector(".topbar-title, [id$='-title']");
+    var screen = {
+      page: page,
+      title: titleNode ? titleNode.textContent.trim() : "",
+      busy: !!(state.busy || state.voiceRecording || state.pendingWork > 0),
+    };
+    if (page === "chat-page") {
+      screen.agent = state.agentKind === "chat" ? "main" : state.agentKind;
+      screen.sessionId = state.sessionId;
+      screen.messages = state.messages.length;
+    }
+    return screen;
+  };
+
   window.__agentBack = function () {
     if (!$("mermaid-viewer").classList.contains("hidden")) {
       closeMermaidViewer();
@@ -222,12 +244,13 @@
     }
     var dismissable = [
       "project-sheet", "session-action-sheet", "session-menu", "workstation-menu",
-      "more-menu", "danger-menu", "voice-transcript-modal", "rename-modal", "confirm-modal",
+      "more-menu", "danger-menu", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
     ];
     for (var i = 0; i < dismissable.length; i++) {
       var node = $(dismissable[i]);
       if (!node.classList.contains("hidden")) {
         if (dismissable[i] === "voice-transcript-modal") closeTranscriptModal();
+        else if (PANELS.indexOf(dismissable[i]) >= 0) closeOverlay();
         else node.classList.add("hidden");
         return true;
       }
@@ -399,6 +422,7 @@
         page: state.page || null,
         currentItem: state.currentItem || "",
         recordEditId: state.recordEditId || null,
+        editAgentId: state.editAgentId || null,
         sessionId: state.sessionId || null,
         draft: $("input-textarea") ? $("input-textarea").value : ""
       };
@@ -438,6 +462,8 @@
     if (page === "notes") openNotesPage();
     else if (page === "records") openRecordsPage();
     else if (page === "record-editor") openRecordEditor(saved.recordEditId || null);
+    else if (page === "router") { showTab("agents"); openRouterPage(); }
+    else if (page === "create-agent") { showTab("agents"); openAgentEditor(saved.editAgentId || null); }
     else if (page === "voice") openVoicePage();
     else if (page === "voice-detail") {
       if (saved.currentItem) openVoiceDetail(saved.currentItem);
@@ -459,6 +485,7 @@
     hideAllPages();
     var tab = $(name + "-tab");
     if (tab) tab.classList.remove("hidden");
+    if (name === "agents") loadAgents();
     $("bottom-nav").classList.remove("hidden");
     var items = document.querySelectorAll(".nav-item");
     for (var i = 0; i < items.length; i++) {
@@ -482,6 +509,11 @@
   }
 
   function closePage() {
+    if (state.page === "chat" && state.returnToRouter) {
+      state.returnToRouter = false;
+      openRouterPage();
+      return;
+    }
     state.page = null;
     if (state.dataReturnToChat) {
       state.dataReturnToChat = false;
@@ -658,6 +690,7 @@
         var pre = code.parentNode;
         var holder = document.createElement("div");
         holder.className = "md-mermaid";
+        holder.dataset.ui = "diagram";
         var bar = document.createElement("div");
         bar.className = "md-mermaid-bar";
         var view = document.createElement("div");
@@ -666,12 +699,15 @@
 
         var toggle = document.createElement("button");
         toggle.title = "切换源码/图表";
+        toggle.dataset.ui = "source";
         toggle.innerHTML = '<svg class="icon small"><use href="#i-code"/></svg>';
         var copy = document.createElement("button");
         copy.title = "复制 mermaid 源码";
+        copy.dataset.ui = "copy";
         copy.innerHTML = '<svg class="icon small"><use href="#i-copy"/></svg>';
         var expand = document.createElement("button");
         expand.title = "放大查看";
+        expand.dataset.ui = "expand";
         expand.innerHTML = '<svg class="icon small"><use href="#i-expand"/></svg>';
         bar.appendChild(toggle);
         bar.appendChild(copy);
@@ -679,6 +715,7 @@
         if (kind === "svg") {
           var replay = document.createElement("button");
           replay.title = "重播动画";
+          replay.dataset.ui = "replay";
           replay.innerHTML = '<svg class="icon small"><use href="#i-rotate"/></svg>';
           replay.onclick = function () { restartSvgAnimations(view); };
           bar.appendChild(replay);
@@ -812,6 +849,7 @@
     actions.forEach(function (item) {
       var button = document.createElement("button");
       button.title = item[1];
+      button.dataset.ui = item[0];
       if (item[0] === "regenerate") button.classList.add("action-right");
       button.innerHTML = '<svg class="icon small"><use href="#i-' + item[0] + '"/></svg>';
       button.onclick = item[2];
@@ -823,8 +861,10 @@
   function makeBlock(cls, label, body, defaultOpen) {
     var details = document.createElement("details");
     details.className = cls;
+    details.dataset.ui = cls.replace(/-block$/, "");
     if (defaultOpen) details.open = true;
     var summary = document.createElement("summary");
+    summary.dataset.ui = "expand";
     summary.innerHTML = '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span></span>';
     summary.querySelector("span").textContent = label;
     var content = document.createElement("div");
@@ -847,7 +887,15 @@
     state.messages.forEach(function (m, idx) {
       var row = document.createElement("div");
       row.className = "message " + m.role;
+      row.dataset.ui = m.role;
+      row.dataset.uiKey = String(idx);
 
+      if (m.role === "route") {
+        row.className = "message route agent-route-note";
+        row.textContent = m.content || "";
+        box.appendChild(row);
+        return;
+      }
       if (m.role === "system") {
         row.appendChild(makeBlock("system-block", "系统提示", m.content || "", false));
         box.appendChild(row);
@@ -863,9 +911,11 @@
       if (isAssistant && m.thought && m.thought !== "null") {
         var details = document.createElement("details");
         details.className = "reasoning-block";
+        details.dataset.ui = "reasoning";
         details.open = !!m.thoughtExpanded;
         var thinking = state.busy && idx === lastAssistant && !details.open;
         var summary = document.createElement("summary");
+        summary.dataset.ui = "expand";
         summary.innerHTML = thinking
           ? '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg><span>思考中…</span>'
           : '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span>深度思考</span>';
@@ -882,6 +932,7 @@
         var collapseBtn = document.createElement("button");
         collapseBtn.type = "button";
         collapseBtn.className = "reasoning-collapse-btn";
+        collapseBtn.dataset.ui = "collapse";
         collapseBtn.setAttribute("aria-label", "收起思考");
         collapseBtn.innerHTML = '<svg class="icon small"><use href="#i-chevron"/></svg>';
         collapseBtn.onclick = function () {
@@ -894,6 +945,7 @@
       }
       var bubble = document.createElement("div");
       bubble.className = "message-bubble";
+      bubble.dataset.ui = "content";
       if (isAssistant) {
         renderMarkdown(bubble, m.content || "");
         renderMermaid(bubble);
@@ -961,10 +1013,15 @@
     }
   }
 
+  function agentTitle(kind) {
+    if (!kind || kind === "chat") return "";
+    if (kind === "auto") return "自动选择";
+    return state.agentNames[kind] || kind;
+  }
+
   function conversationGroupOf(session) {
-    var kind = session.agentKind || "chat";
-    if (kind === "note") return "灵感记忆";
-    if (kind === "record") return "日常记录";
+    var title = agentTitle(session.agentKind);
+    if (title) return title;
     return session.workspacePath ? "workspace-agent" : "对话";
   }
 
@@ -984,13 +1041,22 @@
       return { name: name, items: sorted, latest: Number(sorted[0].updatedAt) || 0 };
     }).sort(function (a, b) { return b.latest - a.latest; });
     groups.forEach(function (group) {
+      // One named container per agent, so a reader knows whose sessions these are.
+      var section = document.createElement("div");
+      section.className = "conversation-group";
+      section.dataset.ui = "group";
+      section.dataset.uiKey = group.name;
       var heading = document.createElement("div");
       heading.className = "conversation-group-title";
+      heading.dataset.ui = "title";
       heading.textContent = group.name;
-      list.appendChild(heading);
+      section.appendChild(heading);
+      list.appendChild(section);
       group.items.forEach(function (s) {
       var wrap = document.createElement("div");
       wrap.className = "conversation-wrap";
+      wrap.dataset.ui = "session";
+      wrap.dataset.uiKey = String(s.sessionId);
 
       var reveal = null;
       if (swipeToDelete) {
@@ -999,6 +1065,7 @@
         var remove = document.createElement("button");
         remove.className = "conversation-reveal-btn";
         remove.setAttribute("aria-label", "删除会话");
+        remove.dataset.ui = "delete";
         remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
         remove.onclick = function () {
           confirmDelete(
@@ -1011,11 +1078,20 @@
 
       var button = document.createElement("button");
       button.className = "conversation-item conversation-item-inner";
+      button.dataset.ui = "open";
       button.dataset.id = String(s.sessionId);
       button.dataset.steps = JSON.stringify(s.stepIds || []);
       button.dataset.title = s.title || "未命名会话";
       button.dataset.workspace = s.workspacePath || "";
       button.dataset.agent = s.agentKind || "chat";
+      // Long-press opens the action sheet; exposed to device-link as an action.
+      button.dataset.uiActions = "longPress";
+      button.__uiActions = {
+        longPress: function () {
+          var rect = button.getBoundingClientRect();
+          openSessionActions(Number(button.dataset.id), button.dataset.title, rect.left + 40, rect.bottom);
+        },
+      };
       var name = document.createElement("span");
       name.className = "conversation-title";
       name.textContent = s.title || "未命名会话";
@@ -1104,7 +1180,7 @@
       });
       if (reveal) wrap.appendChild(reveal);
       wrap.appendChild(button);
-      list.appendChild(wrap);
+      section.appendChild(wrap);
       });
     });
   }
@@ -1122,6 +1198,7 @@
       if (!ok) return;
       resetSessionToggles();
       state.dataReturnToChat = false;
+      state.returnToRouter = false;
       state.sessionId = id;
       state.sessionTitle = title || "Mobile Agent";
       state.agentKind = agentKind || "chat";
@@ -1130,11 +1207,19 @@
       $("chat-title").textContent = state.sessionTitle;
       showWorkspaceBadge(workspaceNameForPath(workspacePath), false);
       var steps = stepIds || [];
+      // Routing notes come from their own table; a missing list just means none.
+      var routesByStep = {};
+      var routesLoaded = call("route.list", { sessionId: id }).then(function (result) {
+        ((result && result.routes) || []).forEach(function (r) {
+          if (r.stepId != null) routesByStep[r.stepId] = r;
+        });
+      }).catch(function () {});
       return Promise.all(steps.map(function (stepId) {
         return call("message.list", { step_id: stepId }).then(function (result) {
           return (result && result.messages) || [];
         });
-      })).then(function (groups) {
+      }).concat([routesLoaded])).then(function (groups) {
+        groups = groups.slice(0, steps.length);
         // 每个 step 一组消息；按 step 分组渲染，重现 turn 内各步的分离。
         var resultsById = {};
         groups.forEach(function (group) {
@@ -1169,6 +1254,11 @@
             return item;
           });
           if (!stepMessages.length) return;
+          var route = routesByStep[steps[stepIndex]];
+          if (route) {
+            var at = stepMessages.findIndex(function (m) { return m.role === "user"; });
+            stepMessages.splice(Math.max(0, at), 0, { role: "route", content: routeNote(route) });
+          }
           out = out.concat(stepMessages);
         });
         state.currentTurn = Math.max(1, turnNo);
@@ -1179,6 +1269,144 @@
         persistUI();
       });
     }).catch(showError);
+  }
+
+  /* ---------- 新对话：选择智能体 ---------- */
+
+  function openAgentPicker() {
+    var list = $("agent-picker-list");
+    list.textContent = "";
+    var options = [AUTO_AGENT].concat(state.agents);
+    options.forEach(function (agent) {
+      var kind = agent.id === "main" ? "chat" : agent.id;
+      var button = document.createElement("button");
+      button.className = "theme-option" + (state.agentKind === kind ? " active" : "");
+      button.dataset.ui = "agent";
+      button.dataset.uiKey = agent.id;
+      button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
+      button.firstChild.textContent = (agent.name || agent.id) + (agent.description ? " — " + agent.description : "");
+      button.onclick = function () {
+        $("agent-picker").classList.add("hidden");
+        state.agentKind = kind;
+        $("chat-title").textContent = agentTitle(kind) || "Mobile Agent";
+        syncDataPageButton();
+        persistUI();
+      };
+      list.appendChild(button);
+    });
+    $("agent-picker").classList.remove("hidden");
+  }
+
+  /* ---------- 自动选择（路由）页 ---------- */
+
+  function openRouterPage() {
+    openPage("router");
+    if (!state.routerPending) $("router-status").classList.add("hidden");
+    loadRouterHistory();
+  }
+
+  function loadRouterHistory() {
+    return call("route.recent", { limit: 30 }).then(function (result) {
+      renderRouterHistory((result && result.routes) || []);
+    }).catch(function () { renderRouterHistory([]); });
+  }
+
+  function renderRouterHistory(routes) {
+    var box = $("router-history");
+    box.textContent = "";
+    if (!routes.length) {
+      var empty = document.createElement("p");
+      empty.className = "placeholder-note";
+      empty.textContent = "还没有路由记录";
+      box.appendChild(empty);
+      return;
+    }
+    routes.forEach(function (r) {
+      var item = document.createElement("button");
+      item.className = "router-item";
+      item.dataset.ui = "route";
+      item.dataset.uiKey = String(r.id);
+      var text = document.createElement("span");
+      text.className = "router-item-text";
+      text.textContent = r.text || r.title || "";
+      var meta = document.createElement("span");
+      meta.className = "router-item-meta";
+      var to = document.createElement("b");
+      to.textContent = "→ " + (r.name || r.agentId);
+      meta.appendChild(to);
+      meta.appendChild(document.createTextNode(
+        (r.reason ? " · " + r.reason : "") + " · " + formatTime(Number(r.createdAt))
+      ));
+      item.appendChild(text);
+      item.appendChild(meta);
+      item.onclick = function () {
+        openSessionById(Number(r.sessionId)).then(function () {
+          if (state.page === "chat") state.returnToRouter = true;
+        });
+      };
+      box.appendChild(item);
+    });
+  }
+
+  function openSessionById(id) {
+    return call("session.list").then(function (result) {
+      var items = (result && result.sessions) || [];
+      var found = items.filter(function (s) { return Number(s.sessionId) === id; })[0];
+      if (!found) { placeholder("该对话已不存在"); loadRouterHistory(); return; }
+      return openSession(id, found.stepIds || [], found.title, found.workspacePath, found.agentKind);
+    }).catch(showError);
+  }
+
+  // Stay here while the router decides; the routed event opens the new
+  // conversation, and back from it returns here.
+  function sendFromRouter(text) {
+    text = (text || "").trim();
+    if (!text || state.busy) return;
+    newSession();
+    state.agentKind = "auto";
+    $("chat-title").textContent = agentTitle("auto");
+    $("input-textarea").value = text;
+    $("router-input").value = "";
+    state.routerPending = true;
+    state.returnToRouter = true;
+    openPage("router");
+    $("router-status").textContent = "正在选择智能体…";
+    $("router-status").classList.remove("hidden");
+    send();
+  }
+
+  function bindRouterMic(node) {
+    var holding = false;
+    function down(e) {
+      if (e.cancelable) e.preventDefault();
+      if (holding || state.busy) return;
+      holding = true;
+      node.classList.add("recording");
+      node.textContent = "松开结束";
+      commandRecorder.start();
+    }
+    function up() {
+      if (!holding) return;
+      holding = false;
+      node.classList.remove("recording");
+      node.textContent = "按住说话";
+      commandRecorder.finish(function (text) {
+        $("command-status").classList.add("hidden");
+        sendFromRouter(text);
+      });
+    }
+    node.addEventListener("touchstart", down);
+    node.addEventListener("touchend", up);
+    node.addEventListener("touchcancel", up);
+    node.addEventListener("mousedown", down);
+    node.addEventListener("mouseup", up);
+    node.addEventListener("mouseleave", up);
+  }
+
+  function routeNote(route) {
+    var name = route.name || route.agentId;
+    if (route.routed === false) return "自动选择：未能判断，交给「" + name + "」" + (route.reason ? " · " + route.reason : "");
+    return "自动选择：交给「" + name + "」" + (route.reason ? " · " + route.reason : "");
   }
 
   function openNotesPage() {
@@ -1209,12 +1437,15 @@
       var title = note.title || "未命名记忆";
       var item = document.createElement("div");
       item.className = "notes-item";
+      item.dataset.ui = "note";
+      item.dataset.uiKey = String(note.id);
 
       var reveal = document.createElement("div");
       reveal.className = "notes-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "notes-reveal-btn";
       remove.setAttribute("aria-label", "删除笔记");
+      remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
@@ -1235,6 +1466,7 @@
       var edit = document.createElement("button");
       edit.className = "notes-edit";
       edit.setAttribute("aria-label", "编辑笔记");
+      edit.dataset.ui = "edit";
       edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
       edit.onclick = function (event) { event.stopPropagation(); openNoteEditor(note.id); };
       heading.appendChild(edit);
@@ -1353,12 +1585,15 @@
     items.forEach(function (record) {
       var item = document.createElement("div");
       item.className = "records-item";
+      item.dataset.ui = "record";
+      item.dataset.uiKey = String(record.id);
 
       var reveal = document.createElement("div");
       reveal.className = "records-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "records-reveal-btn";
       remove.setAttribute("aria-label", "删除记录");
+      remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
@@ -1381,6 +1616,7 @@
       var edit = document.createElement("button");
       edit.className = "records-edit";
       edit.setAttribute("aria-label", "编辑记录");
+      edit.dataset.ui = "edit";
       edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
       edit.onclick = function (e) { e.stopPropagation(); openRecordEditor(record.id); };
       heading.appendChild(time);
@@ -1504,12 +1740,15 @@
     items.forEach(function (record) {
       var item = document.createElement("div");
       item.className = "voice-item";
+      item.dataset.ui = "voice";
+      item.dataset.uiKey = String(record.id);
 
       var reveal = document.createElement("div");
       reveal.className = "voice-delete-reveal";
       var remove = document.createElement("button");
       remove.className = "voice-reveal-btn";
       remove.setAttribute("aria-label", "删除录音");
+      remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         confirmDelete(
@@ -1575,6 +1814,7 @@
       item.addEventListener("touchend", finishSwipe);
       item.addEventListener("touchcancel", finishSwipe);
 
+      inner.dataset.ui = "open";
       inner.onclick = function () {
         if (item.classList.contains("revealed")) { closeRevealedVoices(); return; }
         openVoiceDetail(record.id);
@@ -1685,11 +1925,13 @@
     state.dataReturnToChat = false;
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
-    state.agentKind = "chat";
+    // The first message goes through the router unless the setting says main.
+    state.agentKind = chatSettings.newAgent === "main" ? "chat" : "auto";
+    state.returnToRouter = false;
     state.pendingWorkspacePath = "";
     state.activeWorkspacePath = "";
     state.messages = [];
-    $("chat-title").textContent = "Mobile Agent";
+    $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
     showWorkspaceBadge("", false);
     renderMessages();
     toggleSidebar(false);
@@ -1708,28 +1950,690 @@
       deep.classList.toggle("active", state.deepThink);
       deep.setAttribute("aria-pressed", state.deepThink ? "true" : "false");
       if (snapshot.workspace) showWorkspaceBadge(workspaceNameForPath(snapshot.workspace), false);
-      if (state.agentKind === "note") $("chat-title").textContent = "灵感记忆";
-      if (state.agentKind === "record") $("chat-title").textContent = "日常记录";
+      if (agentTitle(state.agentKind)) $("chat-title").textContent = agentTitle(state.agentKind);
       syncDataPageButton();
     }
     $("input-textarea").focus();
     persistUI();
   }
 
-  function newNoteSession() {
+  // 以某个 Agent Profile 开新会话；首条消息随 agent 参数在服务端建会话并冻结快照。
+  function newAgentSession(id) {
+    if (id === "auto") { openRouterPage(); return; }
     newSession();
-    state.agentKind = "note";
-    $("chat-title").textContent = "灵感记忆";
+    if (!id || id === "main") {
+      state.agentKind = "chat";
+      $("chat-title").textContent = "Mobile Agent";
+      persistUI();
+      return;
+    }
+    state.agentKind = id;
+    $("chat-title").textContent = agentTitle(id);
     syncDataPageButton();
     persistUI();
   }
 
-  function newRecordSession() {
-    newSession();
-    state.agentKind = "record";
-    $("chat-title").textContent = "日常记录";
-    syncDataPageButton();
-    persistUI();
+  function newNoteSession() { newAgentSession("note"); }
+
+  function newRecordSession() { newAgentSession("record"); }
+
+  var AGENT_ICONS = { auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings" };
+  var AUTO_AGENT = { id: "auto", name: "自动选择", description: "说什么都行，自动交给合适的智能体" };
+  var LONG_PRESS_EDIT_MS = 550;
+
+  // Long-press without stealing the click: a fired long-press swallows the
+  // click that follows it. Also exposed to device-link as a longPress action.
+  function bindLongPress(node, onLongPress) {
+    var timer = null;
+    var fired = false;
+    var startX = 0, startY = 0;
+    function cancel() { if (timer) { clearTimeout(timer); timer = null; } }
+    function down(e) {
+      fired = false;
+      var t = e.touches && e.touches[0];
+      startX = t ? t.clientX : e.clientX;
+      startY = t ? t.clientY : e.clientY;
+      cancel();
+      timer = setTimeout(function () { timer = null; fired = true; onLongPress(); }, LONG_PRESS_EDIT_MS);
+    }
+    function move(e) {
+      var t = e.touches && e.touches[0];
+      var x = t ? t.clientX : e.clientX, y = t ? t.clientY : e.clientY;
+      if (Math.abs(x - startX) > 10 || Math.abs(y - startY) > 10) cancel();
+    }
+    node.addEventListener("touchstart", down, { passive: true });
+    node.addEventListener("touchmove", move, { passive: true });
+    node.addEventListener("touchend", cancel);
+    node.addEventListener("touchcancel", cancel);
+    node.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    node.addEventListener("click", function (e) {
+      if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
+    node.dataset.uiActions = ((node.dataset.uiActions || "") + " longPress").trim();
+    node.__uiActions = Object.assign(node.__uiActions || {}, { longPress: onLongPress });
+  }
+
+  function renderAgentGrid() {
+    var grid = $("agent-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    if (!state.agents.length) {
+      var empty = document.createElement("div");
+      empty.className = "agent-card-desc";
+      empty.textContent = "暂无智能体";
+      grid.appendChild(empty);
+      return;
+    }
+    [AUTO_AGENT].concat(state.agents).forEach(function (agent) {
+      var card = document.createElement("button");
+      card.className = "agent-card";
+      card.dataset.ui = "agent-card";
+      card.dataset.uiKey = agent.id;
+      card.dataset.agent = agent.id;
+      var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      icon.setAttribute("class", "icon agent-card-icon");
+      var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+      use.setAttribute("href", "#" + (AGENT_ICONS[agent.id] || "i-sparkle"));
+      icon.appendChild(use);
+      var name = document.createElement("span");
+      name.className = "agent-card-name";
+      name.dataset.ui = "name";
+      name.textContent = agent.name || agent.id;
+      var desc = document.createElement("span");
+      desc.className = "agent-card-desc";
+      desc.dataset.ui = "description";
+      desc.textContent = agent.description || "";
+      var tag = document.createElement("span");
+      tag.className = "agent-card-tag";
+      tag.dataset.ui = "id";
+      tag.textContent = agent.id;
+      card.appendChild(icon);
+      card.appendChild(name);
+      card.appendChild(desc);
+      card.appendChild(tag);
+      card.onclick = function () { newAgentSession(agent.id); };
+      if (agent.id !== "auto") bindLongPress(card, function () { openAgentEditor(agent.id); });
+      grid.appendChild(card);
+    });
+    var hint = document.createElement("p");
+    hint.className = "placeholder-note agent-grid-hint";
+    hint.textContent = "长按卡片可编辑；「创建智能体」可新建";
+    grid.appendChild(hint);
+  }
+
+  function loadAgents() {
+    return call("agent.list").then(function (result) {
+      state.agents = (result && result.agents) || [];
+      state.agents.forEach(function (agent) {
+        if (agent.id !== "main") state.agentNames[agent.id] = agent.name || agent.id;
+      });
+      renderAgentGrid();
+    }).catch(function () { renderAgentGrid(); });
+  }
+
+  /* ---------- 智能体编辑 ---------- */
+
+  // Background work a UI-tree reader should wait for (reported as screen.busy).
+  function trackBusy(promise) {
+    state.pendingWork = (state.pendingWork || 0) + 1;
+    return promise.finally(function () { state.pendingWork -= 1; });
+  }
+
+  // Tool list is fixed per app build; fetch once.
+  var agentToolsCache = null;
+
+  function loadAgentTools() {
+    if (agentToolsCache) return Promise.resolve(agentToolsCache);
+    return call("agent.tools").then(function (result) {
+      agentToolsCache = (result && result.tools) || [];
+      return agentToolsCache;
+    });
+  }
+
+  function renderAgentTools(tools, checked) {
+    var box = $("agent-tools-list");
+    box.textContent = "";
+    var lastGroup = "";
+    tools.forEach(function (tool) {
+      if (tool.group !== lastGroup) {
+        lastGroup = tool.group;
+        var head = document.createElement("div");
+        head.className = "agent-tool-group";
+        head.textContent = tool.group;
+        box.appendChild(head);
+      }
+      var row = document.createElement("label");
+      row.className = "agent-tool-row";
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.value = tool.name;
+      input.checked = checked.indexOf(tool.name) >= 0;
+      input.dataset.ui = "tool";
+      input.dataset.uiKey = tool.name;
+      if (isPrivilegedTool(tool.name)) input.setAttribute("data-ui-protected", "");
+      input.onchange = syncAgentSaveProtection;
+      input.setAttribute("aria-label", tool.name);
+      var text = document.createElement("span");
+      text.textContent = tool.name;
+      var desc = document.createElement("span");
+      desc.className = "agent-tool-desc";
+      desc.textContent = tool.description;
+      text.appendChild(desc);
+      row.appendChild(input);
+      row.appendChild(text);
+      box.appendChild(row);
+    });
+  }
+
+  // App-control (app.*) and screen-control (ui.*) tools are granted by the
+  // user only: neither device-link nor the UI assistant may tick them, nor
+  // save a form that carries them.
+  function isPrivilegedTool(name) { return /^(app|ui)\./.test(name); }
+
+  function syncAgentSaveProtection() {
+    var privileged = checkedAgentTools().some(isPrivilegedTool);
+    $("agent-save-btn").toggleAttribute("data-ui-protected", privileged);
+    $("agent-delete-btn").toggleAttribute("data-ui-protected", privileged);
+  }
+
+  function checkedAgentTools() {
+    var out = [];
+    document.querySelectorAll("#agent-tools-list input[type=checkbox]").forEach(function (box) {
+      if (box.checked) out.push(box.value);
+    });
+    return out;
+  }
+
+  function fillAgentForm(profile) {
+    $("agent-name-input").value = profile.name || "";
+    $("agent-desc-input").value = profile.description || "";
+    $("agent-instructions-input").value = profile.instructions || "";
+    return loadAgentTools().then(function (tools) {
+      renderAgentTools(tools, profile.tools || []);
+      syncAgentSaveProtection();
+    });
+  }
+
+  // id null: create. Otherwise edit; delete is offered only for the user's own
+  // copy (for a built-in that means "restore default").
+  function openAgentEditor(id) {
+    state.editAgentId = id || null;
+    openPage("create-agent");
+    $("agent-editor-title").textContent = id ? "编辑智能体" : "创建智能体";
+    $("agent-draft-box").classList.toggle("hidden", !!id);
+    $("agent-draft-input").value = "";
+    $("agent-delete-btn").classList.add("hidden");
+    fillAgentForm({ tools: [] }).catch(showError);
+    if (!id) return;
+    call("agent.get", { id: id }).then(function (profile) {
+      if (state.editAgentId !== id) return;
+      fillAgentForm(profile);
+      if (profile.custom) {
+        $("agent-delete-btn").textContent = profile.builtin ? "恢复默认" : "删除";
+        $("agent-delete-btn").classList.remove("hidden");
+      }
+    }).catch(showError);
+  }
+
+  function saveAgent() {
+    var params = {
+      name: $("agent-name-input").value.trim(),
+      description: $("agent-desc-input").value.trim(),
+      instructions: $("agent-instructions-input").value.trim(),
+      tools: checkedAgentTools(),
+    };
+    if (!params.name) { placeholder("请填写名称"); return; }
+    if (state.editAgentId) params.id = state.editAgentId;
+    $("agent-save-btn").disabled = true;
+    trackBusy(call("agent.save", params)).then(function () {
+      placeholder("已保存「" + params.name + "」");
+      state.editAgentId = null;
+      return loadAgents().then(function () { closePage(); showTab("agents"); });
+    }).catch(showError).finally(function () { $("agent-save-btn").disabled = false; });
+  }
+
+  function deleteAgent() {
+    var id = state.editAgentId;
+    if (!id) return;
+    var restoring = $("agent-delete-btn").textContent === "恢复默认";
+    confirmAction(
+      restoring ? "恢复为内置版本？你的修改将丢失。" : "确定删除这个智能体吗？已有对话不受影响。",
+      function () {
+        call("agent.delete", { id: id }).then(function () {
+          placeholder(restoring ? "已恢复默认" : "已删除");
+          state.editAgentId = null;
+          return loadAgents().then(function () { closePage(); showTab("agents"); });
+        }).catch(showError);
+      },
+      restoring ? "恢复默认" : "删除智能体",
+      restoring ? "恢复" : "删除",
+    );
+  }
+
+  function draftAgent() {
+    var request = $("agent-draft-input").value.trim();
+    if (!request) { placeholder("先用一句话描述你想要的智能体"); return; }
+    var btn = $("agent-draft-btn");
+    btn.disabled = true;
+    btn.textContent = "生成中…";
+    trackBusy(call("agent.draft", { request: request })).then(fillAgentForm).catch(showError).finally(function () {
+      btn.disabled = false;
+      btn.textContent = "AI 生成草稿";
+    });
+  }
+
+  /* ---------- 语音操控（界面助手） ---------- */
+
+  var commandStatusTimer = null;
+  var FAB_SIZE = 48;
+  var FAB_MARGIN = 14;
+  var FAB_IDLE_MS = 3000;
+  var FAB_DRAG_SLOP = 8;
+  // Kotlin owns the values (config.get); these only cover the first paint.
+  var uiAssistant = { fab: true, tap: "sheet", side: "right", y: null };
+  var chatSettings = { newAgent: "auto" };
+
+  function showCommandStatus(text, hideAfterMs) {
+    var node = $("command-status");
+    if (commandStatusTimer) { clearTimeout(commandStatusTimer); commandStatusTimer = null; }
+    node.textContent = text;
+    node.classList.remove("hidden");
+    if (hideAfterMs) commandStatusTimer = setTimeout(function () { node.classList.add("hidden"); }, hideAfterMs);
+  }
+
+  function openCommandSheet() {
+    if (state.commandRunning || commandRecorder.active) return;
+    $("command-input").value = "";
+    $("command-sheet").classList.remove("hidden");
+  }
+
+  function closeCommandSheet() { $("command-sheet").classList.add("hidden"); }
+
+  function describeUiStep(event) {
+    if (event.name === "ui.view") return "查看界面";
+    var args = {};
+    try { args = JSON.parse(event.arguments || "{}"); } catch (e) {}
+    var target = String(args.node_id || "").split("/").pop();
+    return (args.action || "操作") + (target && target !== "screen" ? " · " + target : "");
+  }
+
+  function setCommandWorking(working) {
+    $("ui-command-fab").classList.toggle("working", working);
+    wakeFab();
+  }
+
+  // The sheet closes first so the assistant sees (and acts on) the real screen.
+  function runUiCommand(text) {
+    text = (text || "").trim();
+    if (!text || state.commandRunning) return;
+    closeCommandSheet();
+    state.commandRunning = true;
+    setCommandWorking(true);
+    var steps = 0;
+    showCommandStatus("正在执行：" + text);
+    call("ui.command", { text: text }, function (event) {
+      if (event.type !== "ui-step") return;
+      steps += 1;
+      showCommandStatus("第 " + steps + " 步：" + describeUiStep(event));
+    }).then(function (result) {
+      showCommandStatus((result && result.content) || "已完成", 4000);
+    }).catch(function (error) {
+      showCommandStatus("没能完成：" + error.message, 6000);
+    }).finally(function () {
+      state.commandRunning = false;
+      setCommandWorking(false);
+    });
+  }
+
+  // One recording at a time, shared by the sheet's hold-to-talk and the
+  // button's tap-to-listen. Transcribed once (nothing is kept), then run.
+  var commandRecorder = {
+    active: false,
+    start: function (onStarted) {
+      if (this.active || state.commandRunning) return;
+      if (!window.Agent || !window.Agent.startRecording) { placeholder("当前环境不支持录音"); return; }
+      if (!hasRecordPermission()) {
+        placeholder("需要麦克风权限");
+        if (window.Agent.openAppSettings) nativeCall("openAppSettings")();
+        return;
+      }
+      var self = this;
+      self.active = true;
+      setCommandWorking(true);
+      nativeCall("startRecording")().then(function () {
+        if (onStarted) onStarted();
+      }).catch(function (err) {
+        self.active = false;
+        setCommandWorking(false);
+        placeholder(err.message || "录音启动失败");
+      });
+    },
+    finish: function (onText) {
+      if (!this.active) return Promise.resolve();
+      var self = this;
+      self.active = false;
+      showCommandStatus("正在识别…");
+      return nativeCall("stopRecording")().then(function (audio) {
+        return call("asr.once", { audioPath: audio.audioPath });
+      }).then(function (result) {
+        var text = ((result && result.text) || "").trim();
+        // Silence often comes back as bare punctuation ("。"): nothing to run.
+        if (!/[\p{L}\p{N}]/u.test(text)) { showCommandStatus("没听清，请再说一次", 3000); return; }
+        if (onText) { onText(text); return; }
+        $("command-input").value = text;
+        runUiCommand(text);
+      }).catch(function (err) {
+        showCommandStatus("没能识别：" + (err.message || "转写失败"), 4000);
+      }).finally(function () {
+        if (!state.commandRunning) setCommandWorking(false);
+      });
+    }
+  };
+
+  function bindCommandMic(node) {
+    var holding = false;
+    function down(e) {
+      if (e.cancelable) e.preventDefault();
+      if (holding) return;
+      holding = true;
+      node.classList.add("recording");
+      node.textContent = "松开结束";
+      commandRecorder.start();
+    }
+    function up() {
+      if (!holding) return;
+      holding = false;
+      node.classList.remove("recording");
+      node.textContent = "按住说话";
+      closeCommandSheet();
+      commandRecorder.finish();
+    }
+    node.addEventListener("touchstart", down);
+    node.addEventListener("touchend", up);
+    node.addEventListener("touchcancel", up);
+    node.addEventListener("mousedown", down);
+    node.addEventListener("mouseup", up);
+    node.addEventListener("mouseleave", up);
+  }
+
+  // Tap: open the sheet, or (tap mode "listen") start / stop listening.
+  function onFabTap() {
+    if (state.commandRunning) { showCommandStatus("助手正在执行，请稍候", 2000); return; }
+    if (uiAssistant.tap !== "listen") { openCommandSheet(); return; }
+    if (commandRecorder.active) { commandRecorder.finish(); return; }
+    commandRecorder.start(function () { showCommandStatus("正在听…说完再点一下按钮"); });
+  }
+
+  /* 悬浮按钮：可拖动，松手吸附到左右边缘，位置存入设置。 */
+
+  var fabIdleTimer = null;
+
+  function wakeFab() {
+    var fab = $("ui-command-fab");
+    fab.classList.remove("idle");
+    if (fabIdleTimer) clearTimeout(fabIdleTimer);
+    fabIdleTimer = setTimeout(function () {
+      if (!state.commandRunning && !commandRecorder.active) fab.classList.add("idle");
+    }, FAB_IDLE_MS);
+  }
+
+  // Vertical room: below the top bar, above the bottom nav or the composer.
+  function fabBounds() {
+    var stage = $("main-stage").getBoundingClientRect();
+    var nav = $("bottom-nav");
+    var bottomReserve = nav.classList.contains("hidden") ? 150 : nav.offsetHeight + 16;
+    var minTop = 60;
+    var maxTop = Math.max(minTop, stage.height - bottomReserve - FAB_SIZE);
+    return { width: stage.width, minTop: minTop, maxTop: maxTop };
+  }
+
+  function placeFab() {
+    var fab = $("ui-command-fab");
+    fab.classList.toggle("hidden", !uiAssistant.fab);
+    if (!uiAssistant.fab) return;
+    var b = fabBounds();
+    var top = uiAssistant.y == null ? b.maxTop : b.minTop + uiAssistant.y * (b.maxTop - b.minTop);
+    fab.style.top = Math.round(Math.min(b.maxTop, Math.max(b.minTop, top))) + "px";
+    fab.style.left = (uiAssistant.side === "left" ? FAB_MARGIN : b.width - FAB_SIZE - FAB_MARGIN) + "px";
+  }
+
+  function bindFab(fab) {
+    var drag = null;
+    var dragged = false;
+    fab.addEventListener("pointerdown", function (e) {
+      wakeFab();
+      var rect = fab.getBoundingClientRect();
+      var stage = $("main-stage").getBoundingClientRect();
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY,
+        left: rect.left - stage.left, top: rect.top - stage.top, moving: false };
+      dragged = false;
+    });
+    fab.addEventListener("pointermove", function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.moving) {
+        if (Math.abs(dx) < FAB_DRAG_SLOP && Math.abs(dy) < FAB_DRAG_SLOP) return;
+        drag.moving = true;
+        fab.setPointerCapture(e.pointerId);
+        fab.classList.add("dragging");
+      }
+      var b = fabBounds();
+      fab.style.left = Math.min(b.width - FAB_SIZE, Math.max(0, drag.left + dx)) + "px";
+      fab.style.top = Math.min(b.maxTop, Math.max(b.minTop, drag.top + dy)) + "px";
+    });
+    function end(e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var moved = drag.moving;
+      drag = null;
+      if (!moved) return;
+      dragged = true;
+      fab.classList.remove("dragging");
+      var b = fabBounds();
+      var left = parseFloat(fab.style.left) || 0;
+      var top = parseFloat(fab.style.top) || b.minTop;
+      saveUiAssistant({
+        side: left + FAB_SIZE / 2 < b.width / 2 ? "left" : "right",
+        y: b.maxTop > b.minTop ? Math.round((top - b.minTop) / (b.maxTop - b.minTop) * 1000) / 1000 : 0,
+      });
+    }
+    fab.addEventListener("pointerup", end);
+    fab.addEventListener("pointercancel", end);
+    // A drag ends with a click on the same element; only a real tap acts.
+    fab.addEventListener("click", function () {
+      if (dragged) { dragged = false; return; }
+      wakeFab();
+      onFabTap();
+    });
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(placeFab);
+      observer.observe($("main-stage"));
+      observer.observe($("page-stack"));
+    }
+    wakeFab();
+  }
+
+  // Loaded once at boot; anything that shows the values waits for it.
+  var uiAssistantReady = null;
+
+  function loadUiAssistant() {
+    if (uiAssistantReady) return uiAssistantReady;
+    uiAssistantReady = call("config.get").then(function (config) {
+      if (config && config.uiAssistant) uiAssistant = config.uiAssistant;
+      if (config && config.chat) applyChatSettings(config.chat);
+      placeFab();
+    }).catch(placeFab);
+    return uiAssistantReady;
+  }
+
+  function saveUiAssistant(patch) {
+    Object.keys(patch).forEach(function (key) { uiAssistant[key] = patch[key]; });
+    placeFab();
+    return call("config.set", { payload: { uiAssistant: patch } }).then(function (config) {
+      if (config && config.uiAssistant) uiAssistant = config.uiAssistant;
+      placeFab();
+    }).catch(showError);
+  }
+
+  // An untouched new chat follows the setting as soon as it is known or changed.
+  function applyChatSettings(chat) {
+    chatSettings = chat;
+    var untouched = !state.sessionId && !state.busy && state.messages.length === 0 &&
+      (state.agentKind === "auto" || state.agentKind === "chat");
+    if (!untouched) return;
+    state.agentKind = chat.newAgent === "main" ? "chat" : "auto";
+    $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
+  }
+
+  function renderTrash(body) {
+    call("trash.list").then(function (result) {
+      if (state.currentItem !== "trash") return;
+      var note = body.querySelector(".placeholder-note");
+      body.textContent = "";
+      var items = (result && result.sessions) || [];
+      if (!items.length) {
+        var empty = document.createElement("p");
+        empty.className = "placeholder-note";
+        empty.textContent = "回收站是空的";
+        body.appendChild(empty);
+      }
+      items.forEach(function (s) {
+        var row = document.createElement("div");
+        row.className = "trash-item";
+        row.dataset.ui = "trashed";
+        row.dataset.uiKey = String(s.sessionId);
+        var title = document.createElement("div");
+        title.className = "router-item-text";
+        title.textContent = s.title || "未命名会话";
+        var meta = document.createElement("div");
+        meta.className = "router-item-meta";
+        meta.textContent = (agentTitle(s.agentId === "main" ? "chat" : s.agentId) || "对话") +
+          " · " + formatTime(Number(s.expiresAt)) + " 自动清除";
+        var actions = document.createElement("div");
+        actions.className = "row trash-actions";
+        var purge = document.createElement("button");
+        purge.className = "ghost";
+        purge.dataset.ui = "purge";
+        purge.textContent = "彻底删除";
+        purge.onclick = function () {
+          confirmDelete("彻底删除对话「" + (s.title || "未命名会话") + "」？此操作不可恢复。", function () {
+            call("trash.purge", { sessionId: s.sessionId }).then(function () { renderTrash(body); }).catch(showError);
+          });
+        };
+        var restore = document.createElement("button");
+        restore.className = "primary";
+        restore.dataset.ui = "restore";
+        restore.textContent = "恢复";
+        restore.onclick = function () {
+          call("trash.restore", { sessionId: s.sessionId }).then(function () {
+            placeholder("已恢复");
+            loadSessions();
+            renderTrash(body);
+          }).catch(showError);
+        };
+        actions.appendChild(purge);
+        actions.appendChild(restore);
+        row.appendChild(title);
+        row.appendChild(meta);
+        row.appendChild(actions);
+        body.appendChild(row);
+      });
+      if (note) body.appendChild(note);
+    }).catch(showError);
+  }
+
+  function renderNewChatSettings(body) {
+    loadUiAssistant().then(function () {
+      if (state.currentItem !== "newChat") return;
+      var note = body.querySelector(".placeholder-note");
+      body.textContent = "";
+      var head = document.createElement("div");
+      head.className = "agent-tool-group";
+      head.textContent = "新对话的第一条消息交给";
+      body.appendChild(head);
+      [["auto", "自动选择：先判断该交给哪个智能体（多一次模型调用）"], ["main", "对话：直接用通用对话智能体"]].forEach(function (option) {
+        var button = document.createElement("button");
+        button.className = "theme-option" + (chatSettings.newAgent === option[0] ? " active" : "");
+        button.dataset.ui = "new-agent";
+        button.dataset.uiKey = option[0];
+        button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
+        button.firstChild.textContent = option[1];
+        button.onclick = function () {
+          body.querySelectorAll("[data-ui='new-agent']").forEach(function (node) {
+            node.classList.toggle("active", node === button);
+          });
+          call("config.set", { payload: { chat: { newAgent: option[0] } } }).then(function (config) {
+            if (config && config.chat) applyChatSettings(config.chat);
+          }).catch(showError);
+        };
+        body.appendChild(button);
+      });
+      if (note) body.appendChild(note);
+    });
+  }
+
+  function renderUiAssistantSettings(body) {
+    loadUiAssistant().then(function () {
+      if (state.currentItem !== "uiAssistant") return;
+      var note = body.querySelector(".placeholder-note");
+      body.textContent = "";
+      fillUiAssistantSettings(body);
+      if (note) body.appendChild(note);
+    });
+  }
+
+  function fillUiAssistantSettings(body) {
+    function section(text) {
+      var head = document.createElement("div");
+      head.className = "agent-tool-group";
+      head.textContent = text;
+      body.appendChild(head);
+    }
+    var showRow = document.createElement("label");
+    showRow.className = "theme-option";
+    var showText = document.createElement("span");
+    showText.textContent = "显示悬浮按钮";
+    var show = document.createElement("input");
+    show.type = "checkbox";
+    show.checked = !!uiAssistant.fab;
+    show.dataset.ui = "show-fab";
+    show.setAttribute("aria-label", "显示悬浮按钮");
+    show.onchange = function () { saveUiAssistant({ fab: show.checked }); };
+    showRow.appendChild(showText);
+    showRow.appendChild(show);
+    body.appendChild(showRow);
+
+    section("轻点悬浮按钮时");
+    [["sheet", "打开指令面板（输入或按住说话）"], ["listen", "直接开始听，再点一下结束"]].forEach(function (option) {
+      var button = document.createElement("button");
+      button.className = "theme-option" + (uiAssistant.tap === option[0] ? " active" : "");
+      button.dataset.ui = "tap";
+      button.dataset.uiKey = option[0];
+      button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
+      button.firstChild.textContent = option[1];
+      button.onclick = function () {
+        saveUiAssistant({ tap: option[0] });
+        body.querySelectorAll("[data-ui='tap']").forEach(function (node) {
+          node.classList.toggle("active", node === button);
+        });
+      };
+      body.appendChild(button);
+    });
+
+    var row = document.createElement("div");
+    row.className = "row";
+    var reset = document.createElement("button");
+    reset.className = "ghost";
+    reset.dataset.ui = "reset-position";
+    reset.textContent = "重置按钮位置";
+    reset.onclick = function () { saveUiAssistant({ side: null, y: null }); placeholder("已重置"); };
+    var open = document.createElement("button");
+    open.className = "primary";
+    open.dataset.ui = "open-assistant";
+    open.textContent = "打开界面助手";
+    open.onclick = openCommandSheet;
+    row.appendChild(reset);
+    row.appendChild(open);
+    body.appendChild(row);
   }
 
   function regenerate() {
@@ -1951,6 +2855,10 @@
     state.currentStepSeq = 0;
     renderMessages();
 
+    if (!state.sessionId && state.agentKind === "auto" && state.pendingWorkspacePath) {
+      state.agentKind = "chat";
+      $("chat-title").textContent = "Mobile Agent";
+    }
     var params = { messages: [{ role: "user", content: text }] };
     if (state.sessionId) params.sessionId = state.sessionId;
     else if (state.pendingWorkspacePath) {
@@ -1964,6 +2872,23 @@
 
     call("chat.send", params, function (event) {
       if (state.stopped) return;
+      if (event.type === "routed") {
+        if (event.sessionId != null) state.sessionId = Number(event.sessionId);
+        if (state.routerPending) {
+          state.routerPending = false;
+          $("router-status").classList.add("hidden");
+          openPage("chat");
+        }
+        state.agentKind = event.agentId === "main" ? "chat" : event.agentId;
+        if (event.agentId !== "main") state.agentNames[event.agentId] = event.name || event.agentId;
+        $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
+        var note = routeNote(event);
+        state.messages.splice(state.messages.length - 2, 0, { role: "route", content: note });
+        syncDataPageButton();
+        persistUI();
+        scheduleRender();
+        return;
+      }
       if (event.type === "step-start") {
         var seq = Number(event.seq) || 0;
         state.currentStepSeq = seq;
@@ -2033,6 +2958,12 @@
         if (items.length) state.sessionId = items[0].sessionId;
       });
     }).then(function () {
+      // The app manager may have changed settings or agents: pick them up.
+      if (state.agentKind === "manager") {
+        uiAssistantReady = null;
+        loadUiAssistant();
+        loadAgents();
+      }
       return loadSessions();
     }).then(function () {
       setStatus("就绪", true);
@@ -2041,6 +2972,12 @@
       flushRender();
       showError(error);
     }).finally(function () {
+      // Failed before any routing decision: show the error where the reply would be.
+      if (state.routerPending) {
+        state.routerPending = false;
+        $("router-status").classList.add("hidden");
+        openPage("chat");
+      }
       state.busy = false;
       state.stopped = false;
       $("send-btn").disabled = false;
@@ -2065,7 +3002,9 @@
 
   function openSettingsItem(name) {
     state.currentItem = name;
-    $("settings-item-title").textContent = name;
+    // Rows keyed by an id (provider/serving/roadmap) show their label, not the key.
+    var row = document.querySelector('.settings-row[data-item="' + name + '"]');
+    $("settings-item-title").textContent = row ? row.textContent.trim() : name;
     var body = $("settings-item-body");
     body.textContent = "";
     var note = document.createElement("p");
@@ -2080,13 +3019,24 @@
     } else if (name === "serving") {
       var servingButton = document.createElement("button");
       servingButton.className = "primary";
+      servingButton.dataset.ui = "manage-serving";
       servingButton.textContent = "管理对外服务";
       servingButton.onclick = function () { openPanel("settings-panel"); loadServing(); };
       body.appendChild(servingButton);
       note.textContent = "开启后可通过 HTTP/SSE 对外提供运行时";
+    } else if (name === "trash") {
+      renderTrash(body);
+      note.textContent = "应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。";
+    } else if (name === "newChat") {
+      renderNewChatSettings(body);
+      note.textContent = "从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。";
+    } else if (name === "uiAssistant") {
+      renderUiAssistantSettings(body);
+      note.textContent = "界面助手按你的指令操作本应用；工具审批等受保护的按钮只能由你本人点击。";
     } else if (name === "roadmap") {
       var callEntry = document.createElement("button");
       callEntry.className = "primary";
+      callEntry.dataset.ui = "call";
       callEntry.textContent = "语音通话（开发中）";
       callEntry.onclick = function () { openPage("call"); };
       body.appendChild(callEntry);
@@ -2096,6 +3046,8 @@
       options.forEach(function (option) {
         var optionButton = document.createElement("button");
         optionButton.className = "theme-option" + (themeSetting === option[0] ? " active" : "");
+        optionButton.dataset.ui = "theme";
+        optionButton.dataset.uiKey = option[0];
         optionButton.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
         optionButton.firstChild.textContent = option[1];
         optionButton.onclick = function () {
@@ -2228,6 +3180,8 @@
     function providerCard(item, type, index) {
       var card = document.createElement("div");
       card.className = "provider-card";
+      card.dataset.ui = "provider";
+      card.dataset.uiKey = item.name || String(index);
       var preset = presetFor(type, item.name);
       var display = (preset && preset.displayName) || item.name || ("供应者 " + (index + 1));
 
@@ -2243,6 +3197,7 @@
       var remove = document.createElement("button");
       remove.className = "provider-remove";
       remove.setAttribute("aria-label", "删除该 provider");
+      remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon small"><use href="#i-delete"/></svg>';
       remove.onclick = function () {
         draft[type].splice(index, 1);
@@ -2267,12 +3222,15 @@
       keyWrap.className = "apikey-row";
       var apiKey = providerInput(item.api_key || "", "填写 API Key");
       apiKey.type = "password";
+      apiKey.dataset.ui = "api-key";
+      apiKey.setAttribute("data-ui-secret", "");
       apiKey.oninput = function () { item.api_key = apiKey.value; };
       keyWrap.appendChild(apiKey);
 
       function iconButton(iconId, label, onClick) {
         var btn = document.createElement("button");
         btn.className = "apikey-icon-btn";
+        btn.dataset.ui = iconId.replace(/^i-/, "") + "-key";
         btn.type = "button";
         btn.setAttribute("aria-label", label);
         btn.title = label;
@@ -2317,6 +3275,8 @@
         }).catch(function () { placeholder("粘贴失败"); });
       });
       var copyBtn = iconButton("i-copy", "复制", function () { copyText(apiKey.value); });
+      // Copying the key would let a controller move it somewhere readable.
+      copyBtn.setAttribute("data-ui-protected", "");
 
       var actions = document.createElement("div");
       actions.className = "apikey-actions";
@@ -2345,6 +3305,7 @@
     function addButton(type) {
       var add = document.createElement("button");
       add.className = "primary provider-add-btn";
+      add.dataset.ui = "add-provider";
       add.textContent = "+ 添加供应商";
       add.onclick = function () { startChoosing(type); };
       return add;
@@ -2356,6 +3317,8 @@
     PROVIDER_TABS.forEach(function (kind) {
       var tab = document.createElement("button");
       tab.className = "provider-subtab";
+      tab.dataset.ui = "subtab";
+      tab.dataset.uiKey = kind.type;
       tab.dataset.sub = kind.type;
       tab.textContent = kind.type.toUpperCase();
       tab.onclick = function () { switchProviderSub(kind.type); };
@@ -2376,6 +3339,7 @@
       subhead.appendChild(subtitle);
       var advancedLink = document.createElement("button");
       advancedLink.className = "provider-advanced-link";
+      advancedLink.dataset.ui = "advanced-json";
       advancedLink.textContent = "高级 JSON";
       advancedLink.onclick = function () { openAdvanced(kind.type); };
       subhead.appendChild(advancedLink);
@@ -2389,6 +3353,8 @@
         presets.forEach(function (preset) {
           var option = document.createElement("button");
           option.className = "provider-chooser-item";
+          option.dataset.ui = "preset";
+          option.dataset.uiKey = preset.name;
           option.textContent = preset.displayName + "（" + preset.model + "）";
           option.onclick = function () {
             var fresh = { name: preset.name, base_url: preset.base_url, api_key: "", model: preset.model };
@@ -2406,6 +3372,7 @@
         });
         var cancelChoose = document.createElement("button");
         cancelChoose.className = "ghost";
+        cancelChoose.dataset.ui = "cancel";
         cancelChoose.textContent = "取消";
         cancelChoose.onclick = function () { state.providerChoosing = null; renderProviderForm(); };
         chooser.appendChild(cancelChoose);
@@ -2460,6 +3427,9 @@
     saveBar.className = "provider-save-bar";
     var save = document.createElement("button");
     save.className = "primary";
+    save.dataset.ui = "save";
+    // Provider config holds keys and endpoints: only the user saves it.
+    save.setAttribute("data-ui-protected", "");
     save.textContent = "保存配置";
     save.onclick = saveProviderForm;
     saveBar.appendChild(save);
@@ -2548,6 +3518,8 @@
         var child = state.cloudPath ? state.cloudPath + "/" + entry.name : entry.name;
         var button = document.createElement("button");
         button.className = "cloud-file-item";
+        button.dataset.ui = "entry";
+        button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "cloud-file-name";
         name.textContent = entry.name + (entry.isDirectory ? "/" : "");
@@ -2621,6 +3593,8 @@
         var child = current ? current + "/" + entry.name : entry.name;
         var button = document.createElement("button");
         button.className = "dir-file-item";
+        button.dataset.ui = "entry";
+        button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "dir-file-name";
         name.textContent = entry.name + (entry.isDirectory ? "/" : "");
@@ -2628,6 +3602,7 @@
         if (!entry.isDirectory) {
           var importBtn = document.createElement("button");
           importBtn.className = "dir-import-btn";
+          importBtn.dataset.ui = "import";
           importBtn.textContent = "导入";
           importBtn.onclick = function (event) {
             event.stopPropagation();
@@ -2702,9 +3677,12 @@
     entries.forEach(function (entry) {
       var wrap = document.createElement("div");
       wrap.className = "dir-entry";
+      wrap.dataset.ui = "dir";
+      wrap.dataset.uiKey = String(entry.id);
 
       var item = document.createElement("div");
       item.className = "dir-entry-item" + (entry.id === activeId ? " active" : "");
+      item.dataset.ui = "activate";
       var meta = document.createElement("span");
       meta.className = "dir-entry-meta";
       var name = document.createElement("span");
@@ -2719,11 +3697,13 @@
 
       var chatBtn = document.createElement("button");
       chatBtn.className = "dir-entry-chat";
+      chatBtn.dataset.ui = "sessions";
       chatBtn.textContent = "会话 ▾";
       item.appendChild(chatBtn);
 
       var remove = document.createElement("button");
       remove.className = "dir-entry-remove";
+      remove.dataset.ui = "remove";
       remove.textContent = "移除";
       remove.onclick = function (event) {
         event.stopPropagation();
@@ -2780,6 +3760,8 @@
       items.forEach(function (s) {
         var button = document.createElement("button");
         button.className = "dir-session-item";
+        button.dataset.ui = "session";
+        button.dataset.uiKey = String(s.sessionId);
         button.textContent = s.title || "未命名会话";
         button.onclick = function (event) {
           event.stopPropagation();
@@ -2796,6 +3778,7 @@
       if (state.deviceAuthorized) {
         var fresh = document.createElement("button");
         fresh.className = "dir-session-new";
+        fresh.dataset.ui = "new-session";
         fresh.textContent = "＋ 新建会话";
         fresh.onclick = function (event) {
           event.stopPropagation();
@@ -2833,6 +3816,8 @@
       state.dataReturnToChat = false;
       state.sessionId = null;
       state.sessionTitle = "Mobile Agent";
+      state.agentKind = "chat";
+      state.returnToRouter = false;
       state.pendingWorkspacePath = path;
       state.messages = [];
       $("chat-title").textContent = "Mobile Agent";
@@ -2908,6 +3893,8 @@
       entries.forEach(function (entry) {
         var button = document.createElement("button");
         button.className = "dir-file-item";
+        button.dataset.ui = "entry";
+        button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "dir-file-name";
         name.textContent = entry.name + "/";
@@ -3137,7 +4124,7 @@
     $("account-avatar").onclick = function () { showTab("profile"); };
     $("account-name").onclick = function () { showTab("profile"); };
     each(".profile-menu-item", function (node) {
-      if (node.id === "notes-menu-item" || node.id === "records-menu-item" || node.id === "my-voice-menu-item") return;
+      if (node.id === "notes-menu-item" || node.id === "records-menu-item" || node.id === "my-voice-menu-item" || node.id === "assistant-menu-item") return;
       placeholder("功能未开放");
     });
     $("notes-menu-item").onclick = openNotesPage;
@@ -3170,11 +4157,21 @@
       each(".agent-category", function (n) { n.classList.remove("active"); });
       node.classList.add("active");
     });
-    $("create-agent-btn").onclick = function () { openPage("create-agent"); };
-    each(".agent-card", function (node) {
-      if (node.dataset.agent === "record-agent") { newRecordSession(); return; }
-      placeholder((node.dataset.agent || "智能体") + "（未开放）");
-    });
+    $("create-agent-btn").onclick = function () { openAgentEditor(null); };
+    $("agent-save-btn").onclick = saveAgent;
+    $("router-back-btn").onclick = closePage;
+    $("agent-picker").onclick = function (event) {
+      if (event.target === $("agent-picker")) $("agent-picker").classList.add("hidden");
+    };
+    $("router-send-btn").onclick = function () { sendFromRouter($("router-input").value); };
+    bindRouterMic($("router-mic-btn"));
+    $("agent-delete-btn").onclick = deleteAgent;
+    $("agent-draft-btn").onclick = draftAgent;
+    bindFab($("ui-command-fab"));
+    $("assistant-menu-item").onclick = openCommandSheet;
+    $("command-cancel-btn").onclick = closeCommandSheet;
+    $("command-run-btn").onclick = function () { runUiCommand($("command-input").value); };
+    bindCommandMic($("command-mic-btn"));
     each(".create-entry", function (node) {
       if (node.id === "note-create-entry" || node.id === "record-create-entry" || node.id === "voice-create-entry") return;
       placeholder(node.textContent + " 未开放");
@@ -3207,6 +4204,7 @@
 
     $("chat-title").onclick = function (event) {
       event.stopPropagation();
+      if (!state.sessionId && !state.busy) { openAgentPicker(); return; }
       state.actionTargetId = state.sessionId;
       state.actionTargetTitle = state.sessionTitle || "这个会话";
       $("session-menu").classList.toggle("hidden");
@@ -3345,6 +4343,8 @@
       return;
     }
     restoreUI();
+    loadAgents();
+    loadUiAssistant();
     call("session.list")
       .then(function () { setStatus("就绪", true); })
       .catch(function () { setStatus("等待服务…", false); });

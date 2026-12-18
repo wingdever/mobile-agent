@@ -1,10 +1,16 @@
 package com.wing.mobileagent.runtime
 
 import android.content.Context
+import com.wing.mobileagent.agents.AgentStudio
+import com.wing.mobileagent.config.AppSettings
+import com.wing.mobileagent.agents.AssetProfileStore
+import com.wing.mobileagent.agents.DirProfileStore
+import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.audio.AudioPlayer
 import com.wing.mobileagent.audio.AudioRecorder
 import com.wing.mobileagent.config.AppPaths
 import com.wing.mobileagent.core.AgentCore
+import com.wing.mobileagent.core.AgentRouter
 import com.wing.mobileagent.data.AppDatabase
 import com.wing.mobileagent.data.NoteStore
 import com.wing.mobileagent.data.RecordStore
@@ -22,7 +28,12 @@ import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.tools.NoteTools
 import com.wing.mobileagent.tools.RecordTools
+import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolRegistry
+import com.wing.mobileagent.tools.UiTools
+import com.wing.mobileagent.tools.AppTools
+import com.wing.mobileagent.data.SessionTrash
+import kotlinx.coroutines.launch
 import com.wing.mobileagent.workspace.Workspace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,15 +60,33 @@ class RuntimeHost(context: Context) {
     val voiceExporter = VoiceExporter(voiceStore, context.cacheDir)
     val audioRecorder = AudioRecorder()
     val audioPlayer = AudioPlayer()
+    val profiles = ProfileRegistry(listOf(
+        DirProfileStore(java.io.File(context.filesDir, "agents")),
+        AssetProfileStore(context.assets),
+    ))
+    val llm = LlmClient()
+    val settings = AppSettings(context)
+    val trash = SessionTrash(dao)
+    val agentsDir = java.io.File(context.filesDir, "agents")
+    // AgentStudio needs the catalog's tool list and the app tools need the
+    // studio: the lazy provider breaks the cycle.
+    private lateinit var studioRef: AgentStudio
+    val appTools = AppTools(
+        dao, trash, settings, profiles, { studioRef },
+        context.filesDir, context.getDatabasePath("agent.db"), permissions,
+    )
+    val toolCatalog = ToolCatalog(tools, noteTools, recordTools, UiTools(permissions), appTools)
+    val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
+        .also { studioRef = it }
     val router = RpcRouter(
         AgentCore(
             dao = dao,
             providers = providers,
-            llm = LlmClient(),
-            tools = tools,
-            noteTools = noteTools,
-            recordTools = recordTools,
+            llm = llm,
+            tools = toolCatalog,
+            profiles = profiles,
             deviceStorage = deviceStorage,
+            router = AgentRouter(providers, llm, profiles),
         ),
         providers,
         workspace,
@@ -70,7 +99,16 @@ class RuntimeHost(context: Context) {
         context.filesDir,
         approvals,
         permissions,
+        profiles,
+        studio,
+        settings,
+        trash,
     )
+
+    init {
+        // Conversations past their 回收站 period go for good.
+        scope.launch { runCatching { trash.purgeExpired() } }
+    }
 
     suspend fun handle(request: RpcRequest, emit: (RpcEvent) -> Unit): JsonObject =
         router.handle(request, emit)

@@ -1,0 +1,32 @@
+{
+  "name": "应用管家",
+  "description": "管理本应用：改设置、建改智能体、整理对话（重命名、移到回收站、恢复）、管理笔记与记录、查看存储占用",
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "app.settings.get": "allow",
+      "app.settings.set": "ask",
+      "app.agents.list": "allow",
+      "app.agents.get": "allow",
+      "app.agents.save": "ask",
+      "app.agents.delete": "ask",
+      "app.sessions.list": "allow",
+      "app.sessions.rename": "ask",
+      "app.sessions.trash": "ask",
+      "app.sessions.restore": "allow",
+      "app.trash.list": "allow",
+      "app.storage": "allow",
+      "note.list": "allow",
+      "note.read": "allow",
+      "note.create": "ask",
+      "note.update": "ask",
+      "note.delete": "ask",
+      "record.list": "allow",
+      "record.read": "allow",
+      "record.add": "ask",
+      "record.update": "ask",
+      "record.delete": "ask"
+    }
+  }
+}

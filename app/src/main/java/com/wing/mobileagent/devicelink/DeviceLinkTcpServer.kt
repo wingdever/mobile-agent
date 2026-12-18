@@ -106,8 +106,17 @@ class DeviceLinkTcpServer(
                 if (read == 0) continue
                 for (message in decoder.feed(buffer.copyOfRange(0, read))) {
                     val response = dispatch(message)
+                    val bytes = try {
+                        DeviceProtocol.encode(response)
+                    } catch (e: DeviceProtocol.FrameTooLarge) {
+                        // An oversized reply fails that call, not the connection.
+                        DeviceProtocol.encode(buildJsonObject {
+                            response["callId"]?.let { put("callId", it) }
+                            put("error", "response too large: ${e.size} bytes")
+                        })
+                    }
                     synchronized(writeLock) {
-                        output.write(DeviceProtocol.encode(response))
+                        output.write(bytes)
                         output.flush()
                     }
                 }

@@ -1,20 +1,28 @@
 package com.wing.mobileagent.core
 
+import com.wing.mobileagent.agents.AgentProfile
+import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.data.AgentDao
 import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.MessageEntity
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.data.StepEntity
+import com.wing.mobileagent.data.RouteEntity
+import com.wing.mobileagent.config.JsonCodec
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import com.wing.mobileagent.data.TurnEntity
 import com.wing.mobileagent.data.WorkspaceEntity
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.model.ToolCall
+import com.wing.mobileagent.policy.ProfilePermissions
+import com.wing.mobileagent.policy.CurrentSession
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
-import com.wing.mobileagent.tools.NoteTools
-import com.wing.mobileagent.tools.RecordTools
-import com.wing.mobileagent.tools.ToolRegistry
+import com.wing.mobileagent.tools.ToolCatalog
+import com.wing.mobileagent.tools.ToolCatalog.Companion.toolName
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
@@ -27,27 +35,159 @@ class AgentCore(
     private val dao: AgentDao,
     private val providers: ProviderRegistry,
     private val llm: LlmClient,
-    private val tools: ToolRegistry,
-    private val noteTools: NoteTools,
-    private val recordTools: RecordTools,
+    private val tools: ToolCatalog,
+    private val profiles: ProfileRegistry,
     private val deviceStorage: DeviceStorage,
+    private val router: AgentRouter,
 ) {
+    // The profile's per-tool permission levels apply for the whole turn.
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
+        val now = System.currentTimeMillis()
+        val text = openingText(params)
+        var agentId = params.string("agentId") ?: params.string("agent")
+        // "auto" (only when the user picks 自动选择): the router picks the agent for
+        // a new conversation from its first message; the session then belongs to
+        // that agent like any other. The decision is kept in the routes table.
+        // A bound device folder only works with file tools, so such chats skip the
+        // router and stay with main instead of risking an agent without fs.*.
+        val folderBound = !params.string("workspacePath").isNullOrBlank()
+        val route = if (params.long("sessionId") == null && agentId == AUTO && !folderBound) router.route(text) else null
+        agentId = route?.profile?.id ?: if (agentId == AUTO) ProfileRegistry.MAIN else agentId
+        val sessionId = params.long("sessionId")
+            ?: createSession(text, now, params.string("workspacePath"), agentId)
+        val routeId = route?.let { r ->
+            val id = dao.insertRoute(RouteEntity(
+                sessionId = sessionId,
+                text = r.text,
+                agentId = r.profile.id,
+                reason = r.reason,
+                routed = r.routed,
+                candidates = JsonCodec.json.encodeToString(ListSerializer(String.serializer()), r.candidates),
+                model = r.model,
+                latencyMs = r.latencyMs,
+                createdAt = now,
+            ))
+            // The new conversation's id comes with the decision, so the UI can go there now.
+            emit(RpcEvent("routed", buildJsonObject {
+                routeJson(r.profile.id, r.profile.name, r.reason, r.routed, null).forEach { (k, v) -> put(k, v) }
+                put("sessionId", sessionId)
+            }))
+            id
+        }
+        val session = dao.getSession(sessionId)
+        require(session?.deletedAt == null) { "该对话已在回收站中，请先在 设置 › 回收站 恢复" }
+        val profile = profileOf(session)
+        return withContext(ProfilePermissions(profile.permissions) + CurrentSession(sessionId)) {
+            runTurn(params, sessionId, session, profile, text, now, emit, routeId)
+        }
+    }
+
+    /** Routing decisions of one conversation, for the notes shown above routed messages. */
+    suspend fun listRoutes(sessionId: Long): JsonObject = buildJsonObject {
+        put("routes", buildJsonArray {
+            dao.listRoutes(sessionId).forEach { r ->
+                val name = runCatching { profiles.get(r.agentId).name }.getOrDefault(r.agentId)
+                add(routeJson(r.agentId, name, r.reason, r.routed, r.stepId))
+            }
+        })
+    }
+
+    /** The latest routing decisions across conversations, for the router page's history. */
+    suspend fun recentRoutes(limit: Int): JsonObject = buildJsonObject {
+        put("routes", buildJsonArray {
+            dao.listRecentRoutes(limit.coerceIn(1, 100)).forEach { r ->
+                val session = dao.getSession(r.sessionId)?.takeIf { it.deletedAt == null } ?: return@forEach
+                val name = runCatching { profiles.get(r.agentId).name }.getOrDefault(r.agentId)
+                add(buildJsonObject {
+                    routeJson(r.agentId, name, r.reason, r.routed, r.stepId).forEach { (k, v) -> put(k, v) }
+                    put("id", r.id)
+                    put("sessionId", r.sessionId)
+                    put("title", session.title)
+                    put("text", r.text.take(120))
+                    put("createdAt", r.createdAt)
+                })
+            }
+        })
+    }
+
+    private fun routeJson(agentId: String, name: String, reason: String, routed: Boolean, stepId: Long?) =
+        buildJsonObject {
+            put("agentId", agentId)
+            put("name", name)
+            put("reason", reason)
+            put("routed", routed)
+            stepId?.let { put("stepId", it) }
+        }
+
+    /**
+     * One UI command (voice control): the hidden operator agent drives this
+     * app's own screen through the ui.* tools. Ephemeral: nothing is stored and
+     * no session is created. Each action is reported as a `ui-step` event.
+     */
+    suspend fun command(text: String, emit: (RpcEvent) -> Unit): JsonObject {
+        require(text.isNotBlank()) { "指令不能为空" }
+        val profile = profiles.get(OPERATOR)
+        return withContext(ProfilePermissions(profile.permissions)) {
+            val target = providers.resolve(
+                profile.model.provider.ifBlank { null },
+                profile.model.name.ifBlank { null },
+            )
+            val effort = profile.model.effort.ifBlank { null }
+            val specs = tools.specs(profile, null)
+            val offered = specs.mapNotNull { it.toolName() }.toSet()
+            val messages = mutableListOf(
+                buildJsonObject { put("role", "system"); put("content", profile.systemPrompt()) },
+                userMessage(text),
+            )
+            var reply = llm.streamChat(target, messages, specs, effort = effort) { }
+            var steps = 0
+            while (reply.toolCalls.isNotEmpty() && steps < MAX_COMMAND_STEPS) {
+                messages.add(assistantMessage(reply.text, reply.toolCalls))
+                for (call in reply.toolCalls) {
+                    emit(RpcEvent("ui-step", buildJsonObject {
+                        put("name", call.name)
+                        put("arguments", call.arguments)
+                    }))
+                    messages.add(toolMessage(call.id, tools.execute(call, offered, null, emit)))
+                }
+                steps += 1
+                reply = llm.streamChat(target, messages, specs, effort = effort) { }
+            }
+            buildJsonObject {
+                put("role", "assistant")
+                put("content", reply.text.ifBlank { if (steps >= MAX_COMMAND_STEPS) "步骤过多，已停止" else "已完成" })
+                put("steps", steps)
+            }
+        }
+    }
+
+    private fun openingText(params: JsonObject): String {
         val incoming = (params["messages"] as? JsonArray)
             ?.mapNotNull { it as? JsonObject }
             ?: throw IllegalArgumentException("messages 不能为空")
         val opening = incoming.lastOrNull()
             ?.takeIf { it.string("role") == "user" }
             ?: throw IllegalArgumentException("最后一条消息必须是 user")
-        val text = opening.string("content").orEmpty()
+        return opening.string("content").orEmpty()
+    }
 
-        val now = System.currentTimeMillis()
-        val sessionId = params.long("sessionId")
-            ?: createSession(text, now, params.string("workspacePath"), params.string("agent"))
-        val session = dao.getSession(sessionId)
-        val binding = resolveBinding(session)
-        val noteMode = session?.agentKind == "note"
-        val recordMode = session?.agentKind == "record"
+    // Snapshot first, as agent does; sessions from before profiles resolve
+    // their stored kind ("chat"/"note"/"record") against current profiles.
+    private fun profileOf(session: SessionEntity?): AgentProfile =
+        session?.profileSnapshot?.let { AgentProfile.fromJson(it) }
+            ?: profiles.get(session?.agentKind)
+
+    private suspend fun runTurn(
+        params: JsonObject,
+        sessionId: Long,
+        session: SessionEntity?,
+        profile: AgentProfile,
+        text: String,
+        now: Long,
+        emit: (RpcEvent) -> Unit,
+        routeId: Long? = null,
+    ): JsonObject {
+        val binding = if (profile.usesFiles()) resolveBinding(session) else null
 
         // 会话绑定的目录已从设备目录移除：保留历史，提示重新绑定，不调用模型。
         if (binding != null && !binding.valid) {
@@ -68,40 +208,34 @@ class AgentCore(
         val turnId = dao.insertTurn(TurnEntity(sessionId = sessionId, status = "running", startedAt = now))
 
         var stepId = dao.insertStep(StepEntity(turnId = turnId, seq = 0, startedAt = now))
-        // 系统提示词随会话持久化（取第一条），UI 回放能读到；模型请求也从 surface 回放它。
-        if (noteMode && dao.getSystemPrompt(sessionId) == null) {
-            dao.insertMessage(
-                MessageEntity(stepId = stepId, role = "system", content = noteSystemText(), createdAt = now),
-            )
-        }
-        if (recordMode && dao.getSystemPrompt(sessionId) == null) {
-            dao.insertMessage(
-                MessageEntity(stepId = stepId, role = "system", content = recordSystemText(), createdAt = now),
-            )
-        }
-        if (binding != null && dao.getSystemPrompt(sessionId) == null) {
-            dao.insertMessage(
-                MessageEntity(stepId = stepId, role = "system", content = workspaceSystemText(binding.name), createdAt = now),
-            )
+        routeId?.let { dao.setRouteStep(it, stepId) }
+        // 系统提示词首轮由 profile 组装并随会话持久化（取第一条），UI 回放能读到；
+        // 模型请求也从 surface 回放它。绑定目录时追加工作目录说明。
+        if (dao.getSystemPrompt(sessionId) == null) {
+            val prompt = listOf(profile.systemPrompt(), binding?.let { workspaceSystemText(it.name) }.orEmpty())
+                .filter { it.isNotBlank() }
+                .joinToString("\n\n")
+            if (prompt.isNotEmpty()) {
+                dao.insertMessage(MessageEntity(stepId = stepId, role = "system", content = prompt, createdAt = now))
+            }
         }
         // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
-        if (noteMode || recordMode || binding != null) {
-            dao.getSystemPrompt(sessionId)?.let { prompt ->
-                emit(RpcEvent("system", buildJsonObject { put("content", prompt) }))
-            }
+        dao.getSystemPrompt(sessionId)?.let { prompt ->
+            emit(RpcEvent("system", buildJsonObject { put("content", prompt) }))
         }
         dao.insertMessage(MessageEntity(stepId = stepId, role = "user", content = text, createdAt = now))
 
         // 历史从本地 surface 回放；调用方只提供本轮输入。
         val requestMessages = surface(sessionId).toMutableList()
 
-        val target = providers.resolve(params.string("provider"), params.string("model"))
-        val effort = params.string("effort")
-        val specs = when {
-            noteMode -> noteTools.specs()
-            recordMode -> recordTools.specs()
-            else -> tools.specs(binding?.root)
-        }
+        // 本轮参数优先，缺省取 profile 的默认模型与 effort。
+        val target = providers.resolve(
+            params.string("provider") ?: profile.model.provider.ifBlank { null },
+            params.string("model") ?: profile.model.name.ifBlank { null },
+        )
+        val effort = params.string("effort") ?: profile.model.effort.ifBlank { null }
+        val specs = tools.specs(profile, binding?.root)
+        val offered = specs.mapNotNull { it.toolName() }.toSet()
         fun onReasoning(chunk: String) {
             emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
         }
@@ -121,11 +255,7 @@ class AgentCore(
             reply.toolCalls.forEach { call ->
                 // on：标记该工具开始执行，其余仍保持 wait。
                 emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
-                val result = when {
-                    noteMode -> noteTools.execute(call, emit)
-                    recordMode -> recordTools.execute(call, emit)
-                    else -> tools.execute(call, binding?.root, emit)
-                }
+                val result = tools.execute(call, offered, binding?.root, emit)
                 // over：标记该工具执行完成，附带结果。
                 emit(RpcEvent("tool_end", buildJsonObject {
                     put("id", call.id)
@@ -192,19 +322,6 @@ class AgentCore(
             "那会指向根下名为「$name」的子目录。" +
             "删除只能删文件或空目录，非空目录须先清空；删除永久不可恢复。移动/重命名不允许覆盖已存在项。"
 
-    private fun noteSystemText(): String =
-        "你在帮用户记录灵感记忆。用户会告诉你想要记住的内容，把它整理成一条标题加简短描述。" +
-            "先用 note.list 查看已有笔记：同一主题已有笔记时用 note.update 更新它，否则用 note.create 新建。" +
-            "用户明确要求删除时用 note.delete，其余情况不要删除。" +
-            "title 用 1 到 3 个小写英文单词，单词之间用 '-' 连接，例如 weekly-report-style。" +
-            "description 只写用户想记住的内容。写好后用一句话向用户确认。"
-
-    private fun recordSystemText(): String =
-        "你在帮用户记录日常。用户说的话就是一条事件正文，用 record.add 新增；" +
-            "记录时刻由系统自动生成，不要编造或复述时间。" +
-            "用户要求修改或删除某条记录时，先用 record.list 找到目标 id，再用 record.update 修改正文或 record.delete 删除；" +
-            "其余情况不要删除。record.update 只改正文，记录时刻不变。写好后用一句话向用户确认。"
-
     suspend fun listSessions(workspacePath: String? = null): JsonObject {
         val sessions = if (workspacePath == null) {
             dao.listSessions()
@@ -220,7 +337,9 @@ class AgentCore(
                     put("title", session.title)
                     put("model", session.model.orEmpty())
                     put("workspacePath", workspace?.folderPath.orEmpty())
-                    put("agentKind", session.agentKind)
+                    val agentId = ProfileRegistry.canonicalId(session.agentKind)
+                    put("agentId", agentId)
+                    put("agentKind", ProfileRegistry.legacyKind(agentId))
                     put("updatedAt", session.updatedAt)
                     put("stepIds", buildJsonArray {
                         dao.listStepIdsBySession(session.id).forEach { add(it) }
@@ -293,7 +412,10 @@ class AgentCore(
                 })
             }
         }
-        return result
+        // A prompt added to an older conversation is stored at its current step;
+        // providers expect system messages first, so they lead the replay.
+        val (system, rest) = result.partition { it.string("role") == "system" }
+        return system + rest
     }
 
     private suspend fun persistAssistant(stepId: Long, text: String, calls: List<ToolCall>, thought: String, createdAt: Long) {
@@ -350,15 +472,12 @@ class AgentCore(
         put("content", text)
     }
 
-    private suspend fun createSession(text: String, now: Long, workspacePath: String?, agentKind: String?): Long {
+    // 未知 agent id 直接拒绝，不回落到 main。目录绑定只对带 fs 工具的 profile 生效。
+    private suspend fun createSession(text: String, now: Long, workspacePath: String?, agentId: String?): Long {
         val title = text.take(40).ifEmpty { "新会话" }
-        val kind = when (agentKind) {
-            "note" -> "note"
-            "record" -> "record"
-            else -> "chat"
-        }
+        val profile = profiles.get(agentId)
         var workspaceId: Long? = null
-        if (kind != "record" && !workspacePath.isNullOrBlank()) {
+        if (profile.usesFiles() && !workspacePath.isNullOrBlank()) {
             val canonical = File(workspacePath).canonicalFile.path
             if (deviceStorage.entries().any { it.path == canonical }) {
                 workspaceId = dao.getWorkspaceByPath(canonical)?.id ?: dao.insertWorkspace(
@@ -376,7 +495,8 @@ class AgentCore(
                 title = title,
                 model = null,
                 workspaceId = workspaceId,
-                agentKind = kind,
+                agentKind = profile.id,
+                profileSnapshot = profile.toJson(),
                 createdAt = now,
                 updatedAt = now,
             ),
@@ -389,5 +509,10 @@ class AgentCore(
 
     companion object {
         const val MAX_TOOL_STEPS = 12
+        const val MAX_COMMAND_STEPS = 15
+        /** The hidden profile that runs UI commands. */
+        const val OPERATOR = "operator"
+        /** Pseudo agent id: let [AgentRouter] choose. */
+        const val AUTO = "auto"
     }
 }

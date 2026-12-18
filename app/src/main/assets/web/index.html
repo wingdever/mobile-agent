@@ -62,7 +62,7 @@
 
 <div id="app-shell">
 
-  <aside id="sidebar">
+  <aside id="sidebar" data-ui-layer="sidebar">
     <div id="sidebar-actions">
       <div class="sidebar-action-row">
         <button id="home-btn" class="home-btn"><svg class="icon"><use href="#i-home"/></svg> 主页</button>
@@ -90,12 +90,12 @@
     </div>
   </aside>
 
-  <div id="main-stage">
+  <div id="main-stage" data-ui-layer="page">
     <div id="sidebar-scrim" class="hidden"></div>
     <button id="edge-toggle-btn" class="hidden" aria-label="收起侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
     <div id="statusbar-spacer"></div>
 
-    <div id="page-stack">
+    <div id="page-stack" data-ui="">
 
       <section id="chat-tab" class="tab-page">
         <header id="chat-list-topbar">
@@ -110,60 +110,42 @@
 
       <section id="agents-tab" class="tab-page hidden">
         <header class="page-topbar">
-          <button class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">智能体</span>
         </header>
         <div class="placeholder-page">
           <div class="agents-search"><svg class="icon"><use href="#i-search"/></svg> 搜索智能体</div>
           <button id="create-agent-btn"><svg class="icon"><use href="#i-plus"/></svg> 创建智能体</button>
           <div class="agent-category-tabs">
-            <button class="agent-category active">工作</button>
-            <button class="agent-category">学习</button>
-            <button class="agent-category">生活</button>
-            <button class="agent-category">情感</button>
+            <button class="agent-category active" data-ui="category" data-ui-key="工作">工作</button>
+            <button class="agent-category" data-ui="category" data-ui-key="学习">学习</button>
+            <button class="agent-category" data-ui="category" data-ui-key="生活">生活</button>
+            <button class="agent-category" data-ui="category" data-ui-key="情感">情感</button>
           </div>
-          <div class="agent-grid">
-            <button class="agent-card" data-agent="workspace-agent">
-              <svg class="icon agent-card-icon"><use href="#i-folder"/></svg>
-              <span class="agent-card-name">workspace-agent</span>
-              <span class="agent-card-desc">绑定设备目录，用 fs.* 工具浏览、整理与管理文件。</span>
-              <span class="agent-card-tag">文件管理</span>
-            </button>
-            <button class="agent-card" data-agent="note-agent">
-              <svg class="icon agent-card-icon"><use href="#i-bulb"/></svg>
-              <span class="agent-card-name">note-agent</span>
-              <span class="agent-card-desc">记录并整理灵感记忆，把想记住的内容写成笔记。</span>
-              <span class="agent-card-tag">灵感记忆</span>
-            </button>
-            <button class="agent-card" data-agent="record-agent">
-              <svg class="icon agent-card-icon"><use href="#i-paste"/></svg>
-              <span class="agent-card-name">record-agent</span>
-              <span class="agent-card-desc">把用户说的话记为日常记录，含记录时刻和事件正文。</span>
-              <span class="agent-card-tag">日常记录</span>
-            </button>
-          </div>
+          <!-- 由 agent.list 渲染（app.js renderAgentGrid）；来源为 assets/agents 与 filesDir/agents。 -->
+          <div class="agent-grid" id="agent-grid"></div>
         </div>
       </section>
 
       <section id="create-tab" class="tab-page hidden">
         <header class="page-topbar">
-          <button class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">创作</span>
         </header>
         <div class="placeholder-page">
           <p class="slogan">把想象变成作品</p>
           <div class="create-grid">
-            <button class="create-entry">mermaid</button>
-            <button class="create-entry">svg</button>
-            <button class="create-entry">markdown</button>
-            <button class="create-entry">html</button>
-            <button class="create-entry">skill</button>
-            <button class="create-entry">knowledge</button>
-            <button class="create-entry">music</button>
-            <button class="create-entry">3d-model</button>
-            <button id="note-create-entry" class="create-entry" data-create="note">note</button>
-            <button id="record-create-entry" class="create-entry" data-create="record">record</button>
-            <button id="voice-create-entry" class="create-entry" data-create="voice">voice</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="mermaid">mermaid</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="svg">svg</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="markdown">markdown</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="html">html</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="skill">skill</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="knowledge">knowledge</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="music">music</button>
+            <button class="create-entry" data-ui="create-entry" data-ui-key="3d-model">3d-model</button>
+            <button id="note-create-entry" class="create-entry" data-create="note" data-ui="create-entry" data-ui-key="note">note</button>
+            <button id="record-create-entry" class="create-entry" data-create="record" data-ui="create-entry" data-ui-key="record">record</button>
+            <button id="voice-create-entry" class="create-entry" data-create="voice" data-ui="create-entry" data-ui-key="voice">voice</button>
           </div>
           <p class="placeholder-note">其余创作入口未开放</p>
         </div>
@@ -171,15 +153,15 @@
 
       <section id="cloud-tab" class="tab-page hidden">
         <header class="page-topbar">
-          <button class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">云盘</span>
         </header>
         <div id="cloud-subtabs">
-          <button class="cloud-subtab active" data-sub="storage">应用内存储</button>
-          <button class="cloud-subtab" data-sub="dedicated">专用目录</button>
-          <button class="cloud-subtab" data-sub="device">设备目录</button>
-          <button class="cloud-subtab" data-sub="ssh">SSH</button>
-          <button class="cloud-subtab" data-sub="adb">ADB</button>
+          <button class="cloud-subtab active" data-sub="storage" data-ui="subtab" data-ui-key="storage">应用内存储</button>
+          <button class="cloud-subtab" data-sub="dedicated" data-ui="subtab" data-ui-key="dedicated">专用目录</button>
+          <button class="cloud-subtab" data-sub="device" data-ui="subtab" data-ui-key="device">设备目录</button>
+          <button class="cloud-subtab" data-sub="ssh" data-ui="subtab" data-ui-key="ssh">SSH</button>
+          <button class="cloud-subtab" data-sub="adb" data-ui="subtab" data-ui-key="adb">ADB</button>
         </div>
         <div id="cloud-storage" class="cloud-subpage">
           <div id="cloud-path-bar">
@@ -262,7 +244,7 @@
           <div class="adb-status-panel">
             <h4>device-link 服务状态</h4>
             <div id="cloud-adb-status" class="adb-status-body">读取中…</div>
-            <button id="cloud-adb-toggle" class="primary">停止监听</button>
+            <button id="cloud-adb-toggle" class="primary" data-ui-protected>停止监听</button>
             <p class="placeholder-note">手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。</p>
           </div>
         </div>
@@ -270,7 +252,7 @@
 
       <section id="profile-tab" class="tab-page hidden">
         <header class="page-topbar">
-          <button class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">我的</span>
         </header>
         <div id="profile-header">
@@ -281,14 +263,15 @@
           <button id="profile-settings-btn" class="settings-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
         </div>
         <div id="profile-menu">
-          <button class="profile-menu-item">我的智能体</button>
-          <button class="profile-menu-item">我的收藏</button>
-          <button class="profile-menu-item">创作历史</button>
-          <button class="profile-menu-item">对话历史</button>
-          <button class="profile-menu-item">使用额度</button>
-          <button id="notes-menu-item" class="profile-menu-item">灵感记忆</button>
-          <button id="records-menu-item" class="profile-menu-item">日常记录</button>
-          <button id="my-voice-menu-item" class="profile-menu-item">我的声音</button>
+          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="我的智能体">我的智能体</button>
+          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="我的收藏">我的收藏</button>
+          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="创作历史">创作历史</button>
+          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="对话历史">对话历史</button>
+          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="使用额度">使用额度</button>
+          <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆">灵感记忆</button>
+          <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录">日常记录</button>
+          <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="我的声音">我的声音</button>
+          <button id="assistant-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="界面助手">界面助手</button>
         </div>
       </section>
 
@@ -380,10 +363,10 @@
             <span id="chat-title">Mobile Agent</span>
             <span id="chat-workspace" class="hidden"></span>
             <div id="session-menu" class="hidden">
-              <button class="session-menu-item" data-action="rename">重命名</button>
-              <button class="session-menu-item">复制</button>
-              <button class="session-menu-item">归档</button>
-              <button class="session-menu-item danger" data-action="delete">删除</button>
+              <button class="session-menu-item" data-action="rename" data-ui="menu-item" data-ui-key="重命名">重命名</button>
+              <button class="session-menu-item" data-ui="menu-item" data-ui-key="复制">复制</button>
+              <button class="session-menu-item" data-ui="menu-item" data-ui-key="归档">归档</button>
+              <button class="session-menu-item danger" data-action="delete" data-ui="menu-item" data-ui-key="删除">删除</button>
             </div>
           </div>
           <button id="speak-toggle" class="icon-btn hidden" aria-label="查看数据" title="查看数据"><svg class="icon"><use href="#i-folder"/></svg></button>
@@ -404,9 +387,9 @@
             <div id="welcome-avatar">A</div>
             <div id="welcome-title">聊聊新话题</div>
             <div id="suggestions">
-              <button class="suggestion-chip">帮我写一段周报</button>
-              <button class="suggestion-chip">解释一个概念</button>
-              <button class="suggestion-chip">整理一份计划</button>
+              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="帮我写一段周报">帮我写一段周报</button>
+              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="解释一个概念">解释一个概念</button>
+              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="整理一份计划">整理一份计划</button>
             </div>
           </div>
         </div>
@@ -419,15 +402,15 @@
             <svg class="icon"><use href="#i-folder"/></svg><span>项目</span>
           </button>
           <div id="workstation-menu" class="hidden">
-            <button class="workstation-option active" data-env="local">移动端</button>
-            <button class="workstation-option" data-env="cloud">云端</button>
+            <button class="workstation-option active" data-env="local" data-ui="env" data-ui-key="local">移动端</button>
+            <button class="workstation-option" data-env="cloud" data-ui="env" data-ui-key="cloud">云端</button>
           </div>
         </div>
         <div id="composer" class="mode-normal">
           <div id="attachment-tags"></div>
           <div id="voice-status" class="hidden"></div>
-          <div id="input-bar">
-            <div id="input-wrap">
+          <div id="input-bar" data-ui="">
+            <div id="input-wrap" data-ui="">
               <textarea id="input-textarea" rows="1" placeholder="长按输入框录音…"></textarea>
               <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
               <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
@@ -444,22 +427,25 @@
         <div id="settings-groups">
           <div id="status-row">连接中…</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="形象">形象 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="声音">声音 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="语言">语言 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="字号">字号 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="背景">背景 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="形象" data-ui="item" data-ui-key="形象">形象 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="声音" data-ui="item" data-ui-key="声音">声音 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="语言" data-ui="item" data-ui-key="语言">语言 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="字号" data-ui="item" data-ui-key="字号">字号 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="背景" data-ui="item" data-ui-key="背景">背景 <svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-group">
-            <button class="settings-row" data-item="provider">Provider 配置 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="serving">对外服务 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="provider" data-ui="item" data-ui-key="provider">Provider 配置 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving">对外服务 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="trash" data-ui="item" data-ui-key="trash">回收站 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="newChat" data-ui="item" data-ui-key="newChat">新对话 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="uiAssistant" data-ui="item" data-ui-key="uiAssistant">界面助手 <svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-group">
-            <button class="settings-row" data-item="账号与安全">账号与安全 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="隐私">隐私 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="通知">通知 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="帮助与反馈">帮助与反馈 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="roadmap">开发路线图 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="账号与安全" data-ui="item" data-ui-key="账号与安全">账号与安全 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="隐私" data-ui="item" data-ui-key="隐私">隐私 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="通知" data-ui="item" data-ui-key="通知">通知 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="帮助与反馈" data-ui="item" data-ui-key="帮助与反馈">帮助与反馈 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="roadmap" data-ui="item" data-ui-key="roadmap">开发路线图 <svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
         </div>
       </section>
@@ -472,8 +458,8 @@
         </header>
         <div id="settings-item-body"></div>
         <div id="danger-menu" class="hidden">
-          <button class="danger-action">清空该项数据</button>
-          <button class="danger-action">恢复默认设置</button>
+          <button class="danger-action" data-ui="danger" data-ui-key="清空该项数据">清空该项数据</button>
+          <button class="danger-action" data-ui="danger" data-ui-key="恢复默认设置">恢复默认设置</button>
         </div>
       </section>
 
@@ -490,37 +476,76 @@
         </div>
       </section>
 
+      <section id="router-page" class="down-page hidden">
+        <header class="page-topbar">
+          <button id="router-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">自动选择</span>
+        </header>
+        <div id="router-body">
+          <p class="placeholder-note">说一句话，自动交给合适的智能体，并为它新建一个对话。</p>
+          <textarea id="router-input" class="field" rows="3" placeholder="如：把这段话译成英文… / 记一下：今天 9 点开会"></textarea>
+          <div class="row">
+            <button id="router-mic-btn" class="ghost">按住说话</button>
+            <button id="router-send-btn" class="primary">发送</button>
+          </div>
+          <p id="router-status" class="router-status hidden"></p>
+          <div class="agent-tool-group">最近的路由</div>
+          <div id="router-history"></div>
+        </div>
+      </section>
+
       <section id="create-agent-page" class="down-page hidden">
         <header class="page-topbar">
           <button id="agent-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="agent-editor-title" class="topbar-title">创建智能体</span>
         </header>
-        <p class="placeholder-note">智能体创建页（结构占位，未开放）</p>
+        <div id="agent-editor-body">
+          <div id="agent-draft-box">
+            <label for="agent-draft-input">一句话描述你想要的智能体，AI 帮你写草稿</label>
+            <textarea id="agent-draft-input" class="field" rows="2" placeholder="如：帮我背英语单词，每次出 5 个词并考我"></textarea>
+            <div class="row"><button id="agent-draft-btn" class="ghost">AI 生成草稿</button></div>
+          </div>
+          <label for="agent-name-input">名称</label>
+          <input id="agent-name-input" class="field" type="text" maxlength="24" placeholder="如 单词教练">
+          <label for="agent-desc-input">用途（自动选择会据此把消息交给它）</label>
+          <input id="agent-desc-input" class="field" type="text" maxlength="120" placeholder="如 背英语单词、做词汇小测">
+          <label for="agent-instructions-input">指令</label>
+          <textarea id="agent-instructions-input" class="field" rows="8" placeholder="告诉它该做什么、怎么做、不做什么"></textarea>
+          <label>工具</label>
+          <div id="agent-tools-list"></div>
+          <p id="agent-editor-note" class="placeholder-note">保存后对新对话生效，已有对话不变。</p>
+          <div class="row">
+            <button id="agent-delete-btn" class="ghost hidden">删除</button>
+            <button id="agent-save-btn" class="primary">保存</button>
+          </div>
+        </div>
       </section>
 
     </div>
 
     <nav id="bottom-nav">
-      <button class="nav-item active" data-tab="chat"><svg class="icon nav-icon"><use href="#i-chat"/></svg><span class="nav-label">对话</span></button>
-      <button class="nav-item" data-tab="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
-      <button class="nav-item" data-tab="create"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">创作</span></button>
-      <button class="nav-item" data-tab="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
-      <button class="nav-item" data-tab="profile"><svg class="icon nav-icon"><use href="#i-user"/></svg><span class="nav-label">我的</span></button>
+      <button class="nav-item active" data-tab="chat" data-ui="nav" data-ui-key="chat"><svg class="icon nav-icon"><use href="#i-chat"/></svg><span class="nav-label">对话</span></button>
+      <button class="nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
+      <button class="nav-item" data-tab="create" data-ui="nav" data-ui-key="create"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">创作</span></button>
+      <button class="nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
+      <button class="nav-item" data-tab="profile" data-ui="nav" data-ui-key="profile"><svg class="icon nav-icon"><use href="#i-user"/></svg><span class="nav-label">我的</span></button>
     </nav>
+    <button id="ui-command-fab" aria-label="语音操控"><svg class="icon"><use href="#i-mic"/></svg></button>
   </div>
 
-  <div id="overlay" class="hidden">
+  <div id="overlay" class="hidden" data-ui-layer="overlay">
     <div id="attachment-menu" class="hidden">
-      <button class="attachment-item" data-kind="image">上传图片</button>
-      <button class="attachment-item" data-kind="file">上传文件</button>
-      <button class="attachment-item" data-kind="camera">拍照</button>
-      <button class="attachment-item" data-kind="voice">语音输入</button>
-      <button class="attachment-item" data-kind="video">视频输入</button>
+      <button class="attachment-item" data-kind="image" data-ui="attach" data-ui-key="image">上传图片</button>
+      <button class="attachment-item" data-kind="file" data-ui="attach" data-ui-key="file">上传文件</button>
+      <button class="attachment-item" data-kind="camera" data-ui="attach" data-ui-key="camera">拍照</button>
+      <button class="attachment-item" data-kind="voice" data-ui="attach" data-ui-key="voice">语音输入</button>
+      <button class="attachment-item" data-kind="video" data-ui="attach" data-ui-key="video">视频输入</button>
     </div>
     <div id="more-menu" class="hidden">
-      <button class="more-menu-item">重命名</button>
-      <button class="more-menu-item">删除</button>
-      <button class="more-menu-item">分享</button>
-      <button class="more-menu-item">导出</button>
+      <button class="more-menu-item" data-ui="menu-item" data-ui-key="重命名">重命名</button>
+      <button class="more-menu-item" data-ui="menu-item" data-ui-key="删除">删除</button>
+      <button class="more-menu-item" data-ui="menu-item" data-ui-key="分享">分享</button>
+      <button class="more-menu-item" data-ui="menu-item" data-ui-key="导出">导出</button>
     </div>
     <div id="settings-panel" class="hidden">
       <h3>Provider 配置（高级 JSON）</h3>
@@ -531,11 +556,11 @@
         <option value="t9n">T9N</option>
       </select>
       <label for="providers-input">Provider 配置（JSON 数组）</label>
-      <textarea id="providers-input" class="field json"></textarea>
-      <div class="row"><button id="save-config-btn" class="primary">保存</button></div>
+      <textarea id="providers-input" class="field json" data-ui-secret></textarea>
+      <div class="row"><button id="save-config-btn" class="primary" data-ui-protected>保存</button></div>
       <div id="serving-row">
         <label for="serving-enabled">对外提供运行时</label>
-        <input id="serving-enabled" type="checkbox">
+        <input id="serving-enabled" type="checkbox" data-ui-protected>
         <span id="serving-base-url" class="hint-text"></span>
         <span id="serving-token" class="token-text"></span>
       </div>
@@ -552,7 +577,7 @@
     </div>
   </div>
 
-  <div id="project-sheet" class="hidden">
+  <div id="project-sheet" class="hidden" data-ui-layer="sheet:project">
     <div id="project-sheet-panel">
       <div class="sheet-header">
         <span id="project-sheet-title">项目</span>
@@ -565,7 +590,7 @@
     </div>
   </div>
 
-  <div id="mermaid-viewer" class="hidden">
+  <div id="mermaid-viewer" class="hidden" data-ui-layer="viewer:mermaid">
     <header id="mermaid-viewer-topbar">
       <button id="mermaid-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
       <span id="mermaid-viewer-title">图表查看</span>
@@ -578,7 +603,30 @@
     </div>
   </div>
 
-  <div id="permission-modal" class="hidden">
+  <!-- Pick who answers a new conversation (tap the title before the first message). -->
+  <div id="agent-picker" class="hidden" data-ui-layer="sheet:agent-picker">
+    <section class="panel">
+      <h3>这个对话交给谁</h3>
+      <div id="agent-picker-list"></div>
+    </section>
+  </div>
+
+  <!-- Voice / text commands for the app's own UI assistant. -->
+  <div id="command-sheet" class="hidden" data-ui-layer="sheet:command">
+    <section class="panel">
+      <h3>让助手操作界面</h3>
+      <textarea id="command-input" class="field" rows="2" placeholder="如：打开云盘 / 回到中英翻译的会话 / 关掉深度思考"></textarea>
+      <div class="row">
+        <button id="command-mic-btn" class="ghost">按住说话</button>
+        <button id="command-cancel-btn" class="ghost">取消</button>
+        <button id="command-run-btn" class="primary">执行</button>
+      </div>
+    </section>
+  </div>
+  <!-- Outside every UI layer on purpose: the assistant never sees or touches it. -->
+  <div id="command-status" class="hidden"></div>
+
+  <div id="permission-modal" class="hidden" data-ui-layer="modal:permission" data-ui-protected>
     <section class="panel">
       <h3>工具权限确认</h3>
       <p id="permission-text"></p>
@@ -589,18 +637,18 @@
     </section>
   </div>
 
-  <div id="confirm-modal" class="hidden">
+  <div id="confirm-modal" class="hidden" data-ui-layer="modal:confirm">
     <section class="panel">
       <h3 id="confirm-title">删除会话</h3>
       <p id="confirm-text">确定删除这个会话吗？此操作不可恢复。</p>
       <div class="row">
         <button id="confirm-cancel-btn" class="ghost">取消</button>
-        <button id="confirm-ok-btn" class="primary">删除</button>
+        <button id="confirm-ok-btn" class="primary" data-ui-protected>删除</button>
       </div>
     </section>
   </div>
 
-  <div id="rename-modal" class="hidden">
+  <div id="rename-modal" class="hidden" data-ui-layer="modal:rename">
     <section class="panel">
       <h3>重命名会话</h3>
       <label for="rename-input">会话名称</label>
@@ -612,7 +660,7 @@
     </section>
   </div>
 
-  <div id="voice-transcript-modal" class="hidden">
+  <div id="voice-transcript-modal" class="hidden" data-ui-layer="modal:voice-transcript">
     <section class="panel">
       <h3>语音转写</h3>
       <div id="voice-transcript-hint" class="hint-text"></div>
@@ -626,11 +674,11 @@
     </section>
   </div>
 
-  <div id="session-action-sheet" class="hidden">
-    <button class="session-menu-item" data-action="rename">重命名</button>
-    <button class="session-menu-item">复制</button>
-    <button class="session-menu-item">归档</button>
-    <button class="session-menu-item danger" data-action="delete">删除</button>
+  <div id="session-action-sheet" class="hidden" data-ui-layer="sheet:session-action">
+    <button class="session-menu-item" data-action="rename" data-ui="menu-item" data-ui-key="重命名">重命名</button>
+    <button class="session-menu-item" data-ui="menu-item" data-ui-key="复制">复制</button>
+    <button class="session-menu-item" data-ui="menu-item" data-ui-key="归档">归档</button>
+    <button class="session-menu-item danger" data-action="delete" data-ui="menu-item" data-ui-key="删除">删除</button>
   </div>
 
 </div>

@@ -1,0 +1,15 @@
+{
+  "name": "灵感记忆",
+  "description": "记录并整理想要记住的内容",
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "note.list": "allow",
+      "note.read": "allow",
+      "note.create": "allow",
+      "note.update": "allow",
+      "note.delete": "ask"
+    }
+  }
+}

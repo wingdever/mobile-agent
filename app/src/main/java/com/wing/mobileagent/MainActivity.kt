@@ -16,6 +16,7 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.wing.mobileagent.bridge.AgentBridge
+import com.wing.mobileagent.config.DeviceLinkSettings
 import com.wing.mobileagent.config.ServingSettings
 import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
 import com.wing.mobileagent.devicelink.H5UiBridge
@@ -126,8 +127,9 @@ class MainActivity : AppCompatActivity() {
         startDeviceLinkServer()
     }
 
-    // device-link: 应用启动时在 loopback 监听，等待桌面经 adb forward 连入。
+    // device-link: 仅当用户在 ADB 面板打开过开关时，启动即在 loopback 监听，等待桌面经 adb forward 连入。
     private fun startDeviceLinkServer() {
+        if (!DeviceLinkSettings(this).enabled) return
         deviceLinkServer = DeviceLinkTcpServer.ensureStarted(runtime, runtime.scope)
     }
 

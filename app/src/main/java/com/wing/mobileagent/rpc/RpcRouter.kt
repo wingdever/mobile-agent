@@ -1,5 +1,9 @@
 package com.wing.mobileagent.rpc
 
+import com.wing.mobileagent.agents.AgentStudio
+import com.wing.mobileagent.config.AppSettings
+import com.wing.mobileagent.data.SessionTrash
+import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.AgentCore
@@ -23,6 +27,8 @@ import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.put
@@ -40,6 +46,10 @@ class RpcRouter(
     private val filesDir: File,
     private val approvals: ApprovalBus,
     private val permissions: PermissionGate,
+    private val profiles: ProfileRegistry,
+    private val studio: AgentStudio,
+    private val settings: AppSettings,
+    private val trash: SessionTrash,
 ) {
     private val json = JsonCodec.json
 
@@ -47,7 +57,20 @@ class RpcRouter(
         private const val MAX_READ = 200000
 
         private val ALLOWED_PARAMS = mapOf(
-            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath", "agent"),
+            "chat.send" to setOf("messages", "sessionId", "model", "effort", "search", "workspacePath", "agent", "agentId"),
+            "agent.list" to emptySet(),
+            "agent.get" to setOf("id"),
+            "agent.save" to setOf("id", "name", "description", "instructions", "tools"),
+            "agent.delete" to setOf("id"),
+            "agent.tools" to emptySet(),
+            "agent.draft" to setOf("request"),
+            "ui.command" to setOf("text"),
+            "asr.once" to setOf("audioPath"),
+            "route.list" to setOf("sessionId"),
+            "route.recent" to setOf("limit"),
+            "trash.list" to emptySet(),
+            "trash.restore" to setOf("sessionId"),
+            "trash.purge" to setOf("sessionId"),
             "session.list" to setOf("workspace_id", "workspacePath", "includeDeleted"),
             "session.delete" to setOf("sessionId"),
             "session.rename" to setOf("sessionId", "title"),
@@ -86,6 +109,38 @@ class RpcRouter(
         validate(request.fn, params)
         return when (request.fn) {
             AppConfig.CMD_CHAT_SEND -> core.chat(params, emit)
+            AppConfig.CMD_AGENT_LIST -> agentList()
+            AppConfig.CMD_AGENT_GET -> studio.get(params.string("id").orEmpty())
+            AppConfig.CMD_AGENT_SAVE -> studio.save(params)
+            AppConfig.CMD_AGENT_DELETE -> studio.delete(params.string("id").orEmpty())
+            AppConfig.CMD_AGENT_TOOLS -> studio.toolList()
+            AppConfig.CMD_AGENT_DRAFT -> studio.draft(params.string("request").orEmpty())
+            AppConfig.CMD_UI_COMMAND -> core.command(params.string("text").orEmpty(), emit)
+            AppConfig.CMD_ASR_ONCE -> asrOnce(params)
+            AppConfig.CMD_TRASH_LIST -> buildJsonObject {
+                put("days", SessionTrash.TRASH_DAYS)
+                put("sessions", buildJsonArray {
+                    trash.list().forEach { s ->
+                        add(buildJsonObject {
+                            put("sessionId", s.id)
+                            put("title", s.title)
+                            put("agentId", ProfileRegistry.canonicalId(s.agentKind))
+                            put("deletedAt", s.deletedAt ?: 0L)
+                            put("expiresAt", trash.expiresAt(s.deletedAt ?: 0L))
+                        })
+                    }
+                })
+            }
+            AppConfig.CMD_TRASH_RESTORE -> buildJsonObject {
+                put("restored", trash.restore(listOf(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))))
+            }
+            AppConfig.CMD_TRASH_PURGE -> buildJsonObject {
+                put("deleted", trash.purge(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空")))
+            }
+            AppConfig.CMD_ROUTE_RECENT -> core.recentRoutes(params.long("limit")?.toInt() ?: 30)
+            AppConfig.CMD_ROUTE_LIST -> core.listRoutes(
+                params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空")
+            )
             AppConfig.CMD_SESSION_LIST -> core.listSessions(params.string("workspacePath"))
             AppConfig.CMD_SESSION_DELETE ->
                 core.deleteSession(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))
@@ -100,8 +155,10 @@ class RpcRouter(
             AppConfig.CMD_FS_READ -> fsRead(params, emit)
             AppConfig.CMD_STORAGE_ACCESS -> storageAccess(params)
             AppConfig.CMD_APP_STORAGE -> appStorage(params)
-            AppConfig.CMD_CONFIG_GET -> buildJsonObject {}
-            AppConfig.CMD_CONFIG_SET -> ok()
+            AppConfig.CMD_CONFIG_GET -> settings.get()
+            AppConfig.CMD_CONFIG_SET -> settings.set(
+                params["payload"] as? JsonObject ?: throw IllegalArgumentException("payload 须为对象")
+            )
             AppConfig.CMD_CONFIG_PROVIDERS_GET -> {
                 val type = params.string("type") ?: "llm"
                 buildJsonObject {
@@ -492,6 +549,27 @@ class RpcRouter(
         return buildJsonObject { put("record", voiceRecordJson(record)) }
     }
 
+    /**
+     * Transcribe a fresh recording without keeping it (voice commands). The
+     * audio is deleted afterwards; a file a voice record refers to is refused,
+     * so this can never remove a saved recording.
+     */
+    private suspend fun asrOnce(params: JsonObject): JsonObject {
+        val path = params.string("audioPath")?.trim().orEmpty()
+        require(path.isNotEmpty()) { "audioPath 不能为空" }
+        val audio = voiceStore.resolveAudio(path)
+        // Compare resolved files: "/x.m4a" or "a/../x.m4a" must not reach a saved recording.
+        require(voiceStore.list().none { runCatching { voiceStore.resolveAudio(it.audioPath) }.getOrNull() == audio }) {
+            "该录音已保存，不能用于一次性转写"
+        }
+        require(audio.isFile) { "音频文件不存在: $path" }
+        try {
+            return buildJsonObject { put("text", asrClient.transcribe(providers.resolveAsr(null), audio).trim()) }
+        } finally {
+            audio.delete()
+        }
+    }
+
     private suspend fun voiceTranscribe(params: JsonObject): JsonObject {
         val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
         val record = voiceStore.get(id) ?: throw IllegalArgumentException("录音不存在: $id")
@@ -519,6 +597,18 @@ class RpcRouter(
         val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
         if (!voiceStore.delete(id)) throw IllegalArgumentException("录音不存在: $id")
         return ok()
+    }
+
+    // 名称与 agent 的 agent.list 一致；main 排在首位。
+    private fun agentList(): JsonObject = buildJsonObject {
+        put("agents", json.encodeToJsonElement(profiles.list().filterNot { it.hidden }.map { profile ->
+            buildJsonObject {
+                put("id", profile.id)
+                put("name", profile.name)
+                put("description", profile.description)
+                put("tools", json.encodeToJsonElement(profile.tools))
+            }
+        }))
     }
 
     private fun ok(): JsonObject = buildJsonObject { put("ok", true) }

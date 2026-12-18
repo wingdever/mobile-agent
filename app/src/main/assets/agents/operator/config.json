@@ -1,0 +1,13 @@
+{
+  "name": "界面助手",
+  "description": "按用户的语音或文字指令操作本应用界面",
+  "hidden": true,
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "ui.view": "allow",
+      "ui.act": "allow"
+    }
+  }
+}

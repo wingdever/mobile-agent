@@ -654,3 +654,65 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 
 .provider-save-bar { position: sticky; bottom: -16px; background: var(--bg); padding: 12px 0 4px; margin-top: 12px; border-top: 1px solid var(--line); }
 .provider-save-bar button { width: 100%; }
+
+/* 智能体编辑页 */
+#agent-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+#agent-draft-box { border: 1px dashed var(--line); border-radius: 10px; padding: 4px 12px 12px; margin-bottom: 8px; }
+#agent-tools-list { display: flex; flex-direction: column; gap: 4px; }
+.agent-tool-group { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.agent-tool-row { display: flex; align-items: flex-start; gap: 8px; padding: 6px 0; font-size: 14px; color: var(--text); margin: 0; }
+.agent-tool-row input { margin-top: 3px; }
+.agent-tool-desc { display: block; color: var(--muted); font-size: 12px; }
+.agent-route-note { color: var(--muted); font-size: 12px; text-align: center; padding: 6px 12px; }
+
+/* 语音操控 */
+#ui-command-fab {
+  /* top/left are set by placeFab(); this is only the pre-config spot. */
+  position: absolute; right: 14px; bottom: calc(88px + env(safe-area-inset-bottom, 0px)); z-index: 35;
+  width: 48px; height: 48px; border-radius: 50%; border: 0; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--accent); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.25); cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: left .2s ease, top .2s ease, opacity .3s ease, transform .15s ease;
+}
+#ui-command-fab[style*="top"] { right: auto; bottom: auto; }
+#ui-command-fab .icon { width: 22px; height: 22px; pointer-events: none; }
+#ui-command-fab.idle { opacity: .55; }
+#ui-command-fab.dragging { transition: none; transform: scale(1.08); opacity: 1; }
+#ui-command-fab.working { animation: fab-pulse 1.2s ease-in-out infinite; opacity: 1; }
+@keyframes fab-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59,111,242,.55), 0 4px 12px rgba(0,0,0,.25); }
+  50% { box-shadow: 0 0 0 10px rgba(59,111,242,0), 0 4px 12px rgba(0,0,0,.25); }
+}
+#command-sheet, #agent-picker {
+  position: absolute; inset: 0; z-index: 41; background: rgba(0,0,0,.45);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+#command-sheet .panel, #agent-picker .panel { width: 100%; background: var(--bg); border-radius: 14px 14px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+#command-sheet h3, #agent-picker h3 { margin: 0 0 10px; font-size: 16px; }
+#command-mic-btn.recording, #router-mic-btn.recording { border-color: var(--accent); color: var(--accent); }
+#command-status {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 60;
+  top: calc(12px + env(safe-area-inset-top, 0px)); max-width: 88vw;
+  background: rgba(20,24,30,.92); color: #fff; border-radius: 18px; padding: 8px 14px;
+  font-size: 13px; line-height: 1.4; box-shadow: 0 4px 12px rgba(0,0,0,.25); pointer-events: none;
+}
+.agent-grid-hint { grid-column: 1 / -1; text-align: center; }
+.theme-option input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+
+/* 自动选择（路由）页 */
+#router-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+#router-body .placeholder-note { margin-top: 0; }
+.router-status { color: var(--accent); font-size: 13px; margin: 10px 0 0; }
+#router-history { display: flex; flex-direction: column; }
+.router-item {
+  display: flex; flex-direction: column; gap: 3px; width: 100%; text-align: left;
+  border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text);
+  padding: 10px 0; cursor: pointer; font: inherit;
+}
+.router-item-text { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.router-item-meta { color: var(--muted); font-size: 12px; }
+.router-item-meta b { color: var(--accent); font-weight: 600; }
+#agent-picker-list { max-height: 60vh; overflow-y: auto; }
+.trash-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.trash-actions { margin-top: 8px; }
