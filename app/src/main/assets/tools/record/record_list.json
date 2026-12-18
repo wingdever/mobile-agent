@@ -1,0 +1,11 @@
+{
+  "name": "record_list",
+  "description": "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "mode": "read",
+  "group": "record"
+}

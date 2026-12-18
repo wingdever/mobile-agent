@@ -1,0 +1,23 @@
+{
+  "name": "app_sessions_rename",
+  "description": "重命名一个对话（需用户确认）",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "number",
+        "description": "对话 id"
+      },
+      "title": {
+        "type": "string",
+        "description": "新标题"
+      }
+    },
+    "required": [
+      "id",
+      "title"
+    ]
+  },
+  "mode": "write",
+  "group": "app"
+}

@@ -24,14 +24,6 @@ class RecordTools(
         timeZone = TimeZone.getDefault()
     }
 
-    fun specs(): List<JsonObject> = listOf(
-        toolSpec("record_list", "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序"),
-        toolSpec("record_read", "按 id 读取一条日常记录的完整内容", "id" to "记录 id"),
-        toolSpec("record_add", "新增一条日常记录，记录时刻由系统自动生成", "event" to "要记下的事件正文"),
-        toolSpec("record_update", "按 id 修改一条日常记录的事件正文，记录时刻不变", "id" to "记录 id", "event" to "修改后的事件正文"),
-        toolSpec("record_delete", "按 id 永久删除一条日常记录，不可恢复", "id" to "记录 id"),
-    )
-
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments) }
             .getOrNull() as? JsonObject ?: return "invalid arguments"

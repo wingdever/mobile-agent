@@ -1,0 +1,18 @@
+{
+  "name": "app_agents_delete",
+  "description": "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "智能体 id"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "write",
+  "group": "app"
+}

@@ -1,0 +1,28 @@
+{
+  "name": "app_settings_set",
+  "description": "修改一项应用设置（需用户确认）",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "group": {
+        "type": "string",
+        "description": "设置组，如 chat、uiAssistant"
+      },
+      "key": {
+        "type": "string",
+        "description": "设置项，如 newAgent"
+      },
+      "value": {
+        "type": "string",
+        "description": "新值：true/false、数字、可选值之一；null 恢复默认"
+      }
+    },
+    "required": [
+      "group",
+      "key",
+      "value"
+    ]
+  },
+  "mode": "write",
+  "group": "app"
+}

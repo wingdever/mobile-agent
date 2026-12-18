@@ -1,0 +1,23 @@
+{
+  "name": "memory_update",
+  "description": "改正一条已有的记忆",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "记忆编号"
+      },
+      "text": {
+        "type": "string",
+        "description": "改正后的内容"
+      }
+    },
+    "required": [
+      "id",
+      "text"
+    ]
+  },
+  "mode": "write",
+  "group": "memory"
+}

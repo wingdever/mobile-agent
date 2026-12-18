@@ -1,0 +1,11 @@
+{
+  "name": "app_storage",
+  "description": "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "mode": "read",
+  "group": "app"
+}

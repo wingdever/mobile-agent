@@ -1,0 +1,21 @@
+{
+  "name": "fs_stat",
+  "description": "查看文件/目录元信息",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "相对路径"
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
+  "mode": "read",
+  "group": "fs",
+  "requires": [
+    "fs.folder"
+  ]
+}

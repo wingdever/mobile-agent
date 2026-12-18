@@ -1,0 +1,23 @@
+{
+  "name": "note_create",
+  "description": "新增一条灵感记忆，返回新笔记 id",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "title": {
+        "type": "string",
+        "description": "简短标题"
+      },
+      "description": {
+        "type": "string",
+        "description": "要记住的内容的简短描述"
+      }
+    },
+    "required": [
+      "title",
+      "description"
+    ]
+  },
+  "mode": "write",
+  "group": "note"
+}

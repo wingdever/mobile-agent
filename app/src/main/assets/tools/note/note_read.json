@@ -1,0 +1,18 @@
+{
+  "name": "note_read",
+  "description": "按 id 读取一条灵感记忆的完整内容",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "笔记 id"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "read",
+  "group": "note"
+}

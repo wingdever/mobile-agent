@@ -9,73 +9,16 @@ import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.workspace.Workspace
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
-
-private val NUMBER_FIELDS = setOf("minSize", "maxSize", "modifiedAfter", "modifiedBefore")
-
-fun toolSpec(name: String, description: String, vararg fields: Pair<String, String>): JsonObject {
-    val properties = buildJsonObject {
-        fields.forEach { (key, desc) ->
-            put(key, buildJsonObject {
-                put("type", if (key in NUMBER_FIELDS) "number" else "string")
-                put("description", desc)
-            })
-        }
-    }
-    val required = buildJsonArray {
-        fields.forEach { (key, _) -> add(JsonPrimitive(key)) }
-    }
-    return buildJsonObject {
-        put("type", "function")
-        put("function", buildJsonObject {
-            put("name", name)
-            put("description", description)
-            put("parameters", buildJsonObject {
-                put("type", "object")
-                put("properties", properties)
-                put("required", required)
-            })
-        })
-    }
-}
 
 class ToolRegistry(
     private val workspace: Workspace,
     private val permissions: PermissionGate,
 ) {
     private val json = JsonCodec.json
-
-    // 未绑定会话只有基础三件套；绑定 workspace 的会话开放完整文件管理集。
-    fun specs(root: File?): List<JsonObject> {
-        val base = listOf(
-            toolSpec("fs_read", "读取文件文本", "path" to "相对路径"),
-            toolSpec("fs_write", "写入文本文件", "path" to "相对路径", "text" to "写入内容"),
-            toolSpec("fs_list", "列出目录", "path" to "相对路径，空表示根目录"),
-        )
-        if (root == null) return base
-        return base + listOf(
-            toolSpec("fs_mkdir", "新建目录", "path" to "相对路径"),
-            toolSpec("fs_move", "在同一工作目录内移动或重命名，不允许覆盖", "from" to "源相对路径", "to" to "目标相对路径"),
-            toolSpec("fs_delete", "删除文件或空目录，永久不可恢复；非空目录须先清空", "path" to "相对路径"),
-            toolSpec(
-                "fs_search",
-                "递归搜索文件与目录，按名称/类型/大小/修改时间筛选；结果过多会截断",
-                "path" to "起始相对路径，空表示根目录",
-                "name" to "名称包含的关键字，可选",
-                "kind" to "file 或 dir，可选，缺省全部",
-                "minSize" to "最小字节数，可选",
-                "maxSize" to "最大字节数，可选",
-                "modifiedAfter" to "修改时间下界（毫秒时间戳），可选",
-                "modifiedBefore" to "修改时间上界（毫秒时间戳），可选",
-            ),
-            toolSpec("fs_stat", "查看文件/目录元信息", "path" to "相对路径"),
-        )
-    }
 
     suspend fun execute(call: ToolCall, root: File?, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments) }

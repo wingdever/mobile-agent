@@ -72,42 +72,6 @@ class AppTools(
 
     private val json = JsonCodec.json
 
-    fun specs(): List<JsonObject> = listOf(
-        spec("app_guide", "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它"),
-        spec("app_settings_get", "读取本应用全部设置：当前值、含义与可选值"),
-        spec("app_settings_set", "修改一项应用设置（需用户确认）",
-            "group" to str("设置组，如 chat、uiAssistant"),
-            "key" to str("设置项，如 newAgent"),
-            "value" to str("新值：true/false、数字、可选值之一；null 恢复默认"),
-            required = listOf("group", "key", "value")),
-        spec("app_agents_list", "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改"),
-        spec("app_agents_get", "读取一个智能体的完整配置（含指令）",
-            "id" to str("智能体 id"), required = listOf("id")),
-        spec("app_agents_save", "新建或修改一个智能体（需用户确认）。不传 id 为新建；传 id 为修改，未给出的字段保持不变",
-            "id" to str("要修改的智能体 id；新建时省略"),
-            "name" to str("名称，24 字以内"),
-            "description" to str("用途，一句话；自动选择据此分配消息"),
-            "instructions" to str("系统指令"),
-            "tools" to strArray("工具名列表，取自 app_agents_list 中已有工具"),
-            required = emptyList()),
-        spec("app_agents_delete", "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
-            "id" to str("智能体 id"), required = listOf("id")),
-        spec("app_sessions_list", "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
-            "query" to str("标题包含的关键词"),
-            "agent" to str("智能体 id，如 translator；main 为通用对话"),
-            "older_than_days" to num("只列出超过这么多天未更新的对话"),
-            "limit" to num("最多返回条数，缺省 $LIST_DEFAULT"),
-            required = emptyList()),
-        spec("app_sessions_rename", "重命名一个对话（需用户确认）",
-            "id" to num("对话 id"), "title" to str("新标题"), required = listOf("id", "title")),
-        spec("app_sessions_trash", "把对话移到回收站（需用户确认）；${SessionTrash.TRASH_DAYS} 天内可在 设置 › 回收站 恢复",
-            "ids" to numArray("对话 id 列表，取自 app_sessions_list"), required = listOf("ids")),
-        spec("app_sessions_restore", "把回收站里的对话恢复",
-            "ids" to numArray("对话 id 列表，取自 app_trash_list"), required = listOf("ids")),
-        spec("app_trash_list", "列出回收站里的对话及其自动清除时间"),
-        spec("app_storage", "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小"),
-    )
-
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments.ifBlank { "{}" }) }
             .getOrNull() as? JsonObject ?: return "invalid arguments"
@@ -361,34 +325,5 @@ class AppTools(
 
     private fun JsonObject.long(key: String): Long? = (this[key] as? JsonPrimitive)?.let {
         it.longOrNull ?: it.content.trim().toDoubleOrNull()?.toLong()
-    }
-
-    private fun str(description: String) = buildJsonObject { put("type", "string"); put("description", description) }
-    private fun num(description: String) = buildJsonObject { put("type", "number"); put("description", description) }
-    private fun strArray(description: String) = buildJsonObject {
-        put("type", "array"); put("description", description)
-        put("items", buildJsonObject { put("type", "string") })
-    }
-    private fun numArray(description: String) = buildJsonObject {
-        put("type", "array"); put("description", description)
-        put("items", buildJsonObject { put("type", "number") })
-    }
-
-    private fun spec(
-        name: String,
-        description: String,
-        vararg props: Pair<String, JsonObject>,
-        required: List<String> = emptyList(),
-    ): JsonObject = buildJsonObject {
-        put("type", "function")
-        put("function", buildJsonObject {
-            put("name", name)
-            put("description", description)
-            put("parameters", buildJsonObject {
-                put("type", "object")
-                put("properties", buildJsonObject { props.forEach { (k, v) -> put(k, v) } })
-                put("required", buildJsonArray { required.forEach { add(it) } })
-            })
-        })
     }
 }

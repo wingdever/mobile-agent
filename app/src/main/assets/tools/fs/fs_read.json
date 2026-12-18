@@ -1,0 +1,18 @@
+{
+  "name": "fs_read",
+  "description": "读取文件文本",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "相对路径"
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
+  "mode": "read",
+  "group": "fs"
+}

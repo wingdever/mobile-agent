@@ -1,0 +1,21 @@
+{
+  "name": "app_sessions_restore",
+  "description": "把回收站里的对话恢复",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "ids": {
+        "type": "array",
+        "description": "对话 id 列表，取自 app_trash_list",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "required": [
+      "ids"
+    ]
+  },
+  "mode": "write",
+  "group": "app"
+}

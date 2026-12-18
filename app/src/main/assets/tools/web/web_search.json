@@ -1,0 +1,21 @@
+{
+  "name": "web_search",
+  "description": "联网搜索最新信息。返回可选的摘要答案和来源链接列表。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "queries": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "1–4 个搜索词，结果合并"
+      }
+    },
+    "required": [
+      "queries"
+    ]
+  },
+  "mode": "read",
+  "group": "web"
+}

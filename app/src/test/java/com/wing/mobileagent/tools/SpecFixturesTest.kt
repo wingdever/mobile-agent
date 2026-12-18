@@ -35,13 +35,35 @@ class SpecFixturesTest {
         return JsonCodec.json.parseToJsonElement(file.readText()).jsonObject["cases"]!!.jsonArray
     }
 
-    @Test fun webToolVectors() {
+    @Test fun webToolVectors() = run("fixtures/v1/tools/web.json", ::webOp)
+
+    @Test fun toolDefinitionVectors() = run("fixtures/v1/tools/definitions.json") { op, input ->
+        check(op == "tools.definition") { "unknown op $op" }
+        val d = definitions[input.jsonPrimitive.content] ?: throw IllegalStateException("not declared")
+        buildJsonObject {
+            put("name", d.name)
+            put("mode", d.mode)
+            put("group", d.group)
+            put("requires", buildJsonArray { d.requires.forEach { add(JsonPrimitive(it)) } })
+            put("parameters", stripDescriptions(d.parameters))
+        }
+    }
+
+    private val definitions = ToolDefinitions.fromDir(File("src/main/assets/tools"))
+
+    private fun stripDescriptions(e: JsonElement): JsonElement = when (e) {
+        is JsonObject -> JsonObject(e.filterKeys { it != "description" }.mapValues { stripDescriptions(it.value) })
+        is JsonArray -> JsonArray(e.map(::stripDescriptions))
+        else -> e
+    }
+
+    private fun run(path: String, op: (String, JsonElement) -> JsonElement) {
         val failures = mutableListOf<String>()
-        val all = cases("fixtures/v1/tools/web.json")
+        val all = cases(path)
         all.forEach { element ->
             val c = element.jsonObject
             val name = "${c.str("op")}: ${c.str("name")}"
-            val actual = runCatching { webOp(c.str("op"), c["input"]!!) }
+            val actual = runCatching { op(c.str("op"), c["input"]!!) }
             val wantError = c["error"]?.jsonPrimitive?.content
             when {
                 wantError != null -> {

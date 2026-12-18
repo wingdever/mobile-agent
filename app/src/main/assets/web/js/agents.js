@@ -176,6 +176,12 @@
   // Tool list is fixed per app build; fetch once.
   var agentToolsCache = null;
 
+  // Tool groups as the backend sends them (the first part of a tool name).
+  var TOOL_GROUPS = {
+    fs: App.t("文件工具"), note: App.t("灵感记忆"), record: App.t("日常记录"), ui: App.t("界面操作"),
+    app: App.t("应用管理"), web: App.t("联网搜索"), memory: App.t("记忆"),
+  };
+
   function loadAgentTools() {
     if (agentToolsCache) return Promise.resolve(agentToolsCache);
     return call("agent.tools").then(function (result) {
@@ -193,7 +199,7 @@
         lastGroup = tool.group;
         var head = document.createElement("div");
         head.className = "agent-tool-group";
-        head.textContent = tool.group;
+        head.textContent = TOOL_GROUPS[tool.group] || tool.group;
         box.appendChild(head);
       }
       var row = document.createElement("label");

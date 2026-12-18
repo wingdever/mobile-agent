@@ -17,14 +17,6 @@ class NoteTools(
 ) {
     private val json = JsonCodec.json
 
-    fun specs(): List<JsonObject> = listOf(
-        toolSpec("note_list", "列出全部灵感记忆，返回 id、标题、描述与修改时间"),
-        toolSpec("note_read", "按 id 读取一条灵感记忆的完整内容", "id" to "笔记 id"),
-        toolSpec("note_create", "新增一条灵感记忆，返回新笔记 id", "title" to "简短标题", "description" to "要记住的内容的简短描述"),
-        toolSpec("note_update", "按 id 更新一条灵感记忆", "id" to "笔记 id", "title" to "简短标题", "description" to "要记住的内容的简短描述"),
-        toolSpec("note_delete", "按 id 永久删除一条灵感记忆，不可恢复", "id" to "笔记 id"),
-    )
-
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments) }
             .getOrNull() as? JsonObject ?: return "invalid arguments"

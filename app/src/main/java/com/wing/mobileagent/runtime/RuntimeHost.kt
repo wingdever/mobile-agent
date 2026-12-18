@@ -29,6 +29,7 @@ import com.wing.mobileagent.storage.StorageAccess
 import com.wing.mobileagent.tools.NoteTools
 import com.wing.mobileagent.tools.RecordTools
 import com.wing.mobileagent.tools.ToolCatalog
+import com.wing.mobileagent.tools.ToolDefinitions
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.tools.UiTools
 import com.wing.mobileagent.tools.AppTools
@@ -91,6 +92,7 @@ class RuntimeHost(context: Context) {
     )
     val memory = MemoryStore(paths.memoryFile)
     val toolCatalog = ToolCatalog(
+        ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
         MemoryTools(memory, permissions),
     )

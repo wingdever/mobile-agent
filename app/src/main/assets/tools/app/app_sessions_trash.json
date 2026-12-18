@@ -1,0 +1,21 @@
+{
+  "name": "app_sessions_trash",
+  "description": "把对话移到回收站（需用户确认）；30 天内可在 设置 › 回收站 恢复",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "ids": {
+        "type": "array",
+        "description": "对话 id 列表，取自 app_sessions_list",
+        "items": {
+          "type": "number"
+        }
+      }
+    },
+    "required": [
+      "ids"
+    ]
+  },
+  "mode": "write",
+  "group": "app"
+}

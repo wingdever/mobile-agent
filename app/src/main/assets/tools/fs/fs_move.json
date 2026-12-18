@@ -1,0 +1,26 @@
+{
+  "name": "fs_move",
+  "description": "在同一工作目录内移动或重命名，不允许覆盖",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "from": {
+        "type": "string",
+        "description": "源相对路径"
+      },
+      "to": {
+        "type": "string",
+        "description": "目标相对路径"
+      }
+    },
+    "required": [
+      "from",
+      "to"
+    ]
+  },
+  "mode": "write",
+  "group": "fs",
+  "requires": [
+    "fs.folder"
+  ]
+}

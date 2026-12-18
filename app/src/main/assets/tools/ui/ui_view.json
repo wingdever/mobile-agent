@@ -1,0 +1,15 @@
+{
+  "name": "ui_view",
+  "description": "查看本应用当前界面：页面、可见层、具名部件，以及每个部件允许的动作。长文本会被截短并标 cut；传 node_id 则只返回该节点的完整文本（保留换行）。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "node_id": {
+        "type": "string",
+        "description": "可选：要读全文的节点 id，从最近一次界面里原样复制"
+      }
+    }
+  },
+  "mode": "read",
+  "group": "ui"
+}

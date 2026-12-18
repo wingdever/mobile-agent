@@ -1,0 +1,18 @@
+{
+  "name": "memory_forget",
+  "description": "删除一条记忆（用户要求忘记或它已过时）",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "记忆编号"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "write",
+  "group": "memory"
+}

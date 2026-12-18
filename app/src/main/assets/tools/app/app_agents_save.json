@@ -1,0 +1,35 @@
+{
+  "name": "app_agents_save",
+  "description": "新建或修改一个智能体（需用户确认）。不传 id 为新建；传 id 为修改，未给出的字段保持不变",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "要修改的智能体 id；新建时省略"
+      },
+      "name": {
+        "type": "string",
+        "description": "名称，24 字以内"
+      },
+      "description": {
+        "type": "string",
+        "description": "用途，一句话；自动选择据此分配消息"
+      },
+      "instructions": {
+        "type": "string",
+        "description": "系统指令"
+      },
+      "tools": {
+        "type": "array",
+        "description": "工具名列表，取自 app_agents_list 中已有工具",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "required": []
+  },
+  "mode": "write",
+  "group": "app"
+}

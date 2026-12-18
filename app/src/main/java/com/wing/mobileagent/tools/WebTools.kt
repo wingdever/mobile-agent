@@ -19,9 +19,6 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -56,28 +53,6 @@ class WebTools(
         .followSslRedirects(false)
         .dns(PublicDns)
         .build()
-
-    fun specs(): List<JsonObject> = listOf(
-        buildJsonObject {
-            put("type", "function")
-            put("function", buildJsonObject {
-                put("name", "web_search")
-                put("description", "联网搜索最新信息。返回可选的摘要答案和来源链接列表。")
-                put("parameters", buildJsonObject {
-                    put("type", "object")
-                    put("properties", buildJsonObject {
-                        put("queries", buildJsonObject {
-                            put("type", "array")
-                            put("items", buildJsonObject { put("type", "string") })
-                            put("description", "1–$MAX_QUERIES 个搜索词，结果合并")
-                        })
-                    })
-                    put("required", buildJsonArray { add("queries") })
-                })
-            })
-        },
-        toolSpec("web_fetch", "读取一个 HTTP(S) 网址的内容，解码为文本返回。", "url" to "要读取的 HTTP(S) 网址"),
-    )
 
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments.ifBlank { "{}" }) }

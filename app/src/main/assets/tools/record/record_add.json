@@ -1,0 +1,18 @@
+{
+  "name": "record_add",
+  "description": "新增一条日常记录，记录时刻由系统自动生成",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "event": {
+        "type": "string",
+        "description": "要记下的事件正文"
+      }
+    },
+    "required": [
+      "event"
+    ]
+  },
+  "mode": "write",
+  "group": "record"
+}

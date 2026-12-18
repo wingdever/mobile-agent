@@ -1,0 +1,28 @@
+{
+  "name": "app_sessions_list",
+  "description": "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "query": {
+        "type": "string",
+        "description": "标题包含的关键词"
+      },
+      "agent": {
+        "type": "string",
+        "description": "智能体 id，如 translator；main 为通用对话"
+      },
+      "older_than_days": {
+        "type": "number",
+        "description": "只列出超过这么多天未更新的对话"
+      },
+      "limit": {
+        "type": "number",
+        "description": "最多返回条数，缺省 50"
+      }
+    },
+    "required": []
+  },
+  "mode": "read",
+  "group": "app"
+}

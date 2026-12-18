@@ -1,0 +1,11 @@
+{
+  "name": "app_agents_list",
+  "description": "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "mode": "read",
+  "group": "app"
+}

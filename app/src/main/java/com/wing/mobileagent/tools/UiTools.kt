@@ -9,10 +9,6 @@ import com.wing.mobileagent.model.ToolCall
 import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.rpc.RpcEvent
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.add
-import kotlinx.serialization.json.buildJsonArray
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 /**
  * The app's own UI as tools for its own model: the same named tree and
@@ -21,44 +17,6 @@ import kotlinx.serialization.json.put
  */
 class UiTools(private val permissions: PermissionGate) {
     private val json = JsonCodec.json
-
-    fun specs(): List<JsonObject> = listOf(
-        buildJsonObject {
-            put("type", "function")
-            put("function", buildJsonObject {
-                put("name", "ui_view")
-                put("description", "查看本应用当前界面：页面、可见层、具名部件，以及每个部件允许的动作。长文本会被截短并标 cut；传 node_id 则只返回该节点的完整文本（保留换行）。")
-                put("parameters", buildJsonObject {
-                    put("type", "object")
-                    put("properties", buildJsonObject {
-                        put("node_id", prop("string", "可选：要读全文的节点 id，从最近一次界面里原样复制"))
-                    })
-                })
-            })
-        },
-        buildJsonObject {
-            put("type", "function")
-            put("function", buildJsonObject {
-                put("name", "ui_act")
-                put("description", "在本应用界面上执行一个动作，等界面稳定后返回新界面。只接受节点列出的动作；全局动作（back、nav:<tab>）的 node_id 用 \"screen\"。")
-                put("parameters", buildJsonObject {
-                    put("type", "object")
-                    put("properties", buildJsonObject {
-                        put("node_id", prop("string", "最近一次界面里方括号中的节点 id，原样复制；全局动作用 \"screen\""))
-                        put("action", prop("string", "节点列出的动作之一，如 click、setText、toggle、scroll、longPress，或全局的 back、nav:agents"))
-                        put("value", prop("string", "setText 的文本、select 的选项值、scroll 的 up/down"))
-                        put("wait_ms", prop("number", "等待界面稳定的毫秒数，缺省 2000"))
-                    })
-                    put("required", buildJsonArray { add("node_id"); add("action") })
-                })
-            })
-        },
-    )
-
-    private fun prop(type: String, description: String) = buildJsonObject {
-        put("type", type)
-        put("description", description)
-    }
 
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments.ifBlank { "{}" }) }

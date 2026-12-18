@@ -1,0 +1,31 @@
+{
+  "name": "ui_act",
+  "description": "在本应用界面上执行一个动作，等界面稳定后返回新界面。只接受节点列出的动作；全局动作（back、nav:<tab>）的 node_id 用 \"screen\"。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "node_id": {
+        "type": "string",
+        "description": "最近一次界面里方括号中的节点 id，原样复制；全局动作用 \"screen\""
+      },
+      "action": {
+        "type": "string",
+        "description": "节点列出的动作之一，如 click、setText、toggle、scroll、longPress，或全局的 back、nav:agents"
+      },
+      "value": {
+        "type": "string",
+        "description": "setText 的文本、select 的选项值、scroll 的 up/down"
+      },
+      "wait_ms": {
+        "type": "number",
+        "description": "等待界面稳定的毫秒数，缺省 2000"
+      }
+    },
+    "required": [
+      "node_id",
+      "action"
+    ]
+  },
+  "mode": "write",
+  "group": "ui"
+}

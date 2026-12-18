@@ -1,0 +1,21 @@
+{
+  "name": "fs_mkdir",
+  "description": "新建目录",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "相对路径"
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
+  "mode": "write",
+  "group": "fs",
+  "requires": [
+    "fs.folder"
+  ]
+}
