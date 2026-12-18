@@ -56,3 +56,11 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
 }
+
+// SpecFixturesTest reads the shared contract vectors from agent-specs (next to
+// this repo, or AGENT_SPECS_DIR): rerun the tests when they change.
+tasks.withType<Test>().configureEach {
+    val specs = System.getenv("AGENT_SPECS_DIR") ?: rootProject.file("../agent-specs").path
+    inputs.property("agentSpecsDir", specs)
+    inputs.files(fileTree(specs) { include("fixtures/**") }).withPropertyName("agentSpecsFixtures")
+}
