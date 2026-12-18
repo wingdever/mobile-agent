@@ -19,6 +19,8 @@ import com.wing.mobileagent.model.ProviderPresets
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.model.T9nProviderConfig
 import com.wing.mobileagent.model.SearchProviderConfig
+import com.wing.mobileagent.memory.MemoryItem
+import com.wing.mobileagent.memory.MemoryStore
 import com.wing.mobileagent.policy.ApprovalBus
 import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.storage.DeviceStorage
@@ -51,6 +53,7 @@ class RpcRouter(
     private val studio: AgentStudio,
     private val settings: AppSettings,
     private val trash: SessionTrash,
+    private val memory: MemoryStore,
 ) {
     private val json = JsonCodec.json
 
@@ -86,6 +89,11 @@ class RpcRouter(
             "config.providers.upsert" to setOf("type", "payload"),
             "config.providers.presets" to setOf("type"),
             "control.confirm" to setOf("confirmationId", "approved"),
+            "memory.list" to emptySet(),
+            "memory.add" to setOf("text"),
+            "memory.update" to setOf("id", "text"),
+            "memory.delete" to setOf("id"),
+            "memory.clear" to emptySet(),
             "note.list" to emptySet(),
             "note.get" to setOf("id"),
             "note.delete" to setOf("id"),
@@ -218,6 +226,11 @@ class RpcRouter(
                 val approved = params.string("approved")?.toBooleanStrictOrNull() ?: true
                 buildJsonObject { put("ok", approvals.confirm(id, approved)) }
             }
+            "memory.list" -> memoryList()
+            "memory.add" -> memoryItem(memory.add(params.string("text").orEmpty()))
+            "memory.update" -> memoryItem(memory.update(memoryId(params), params.string("text").orEmpty()))
+            "memory.delete" -> buildJsonObject { put("deleted", memory.delete(memoryId(params))) }
+            "memory.clear" -> { memory.clear(); ok() }
             AppConfig.CMD_NOTE_LIST -> noteList()
             AppConfig.CMD_NOTE_GET -> noteGet(params)
             AppConfig.CMD_NOTE_DELETE -> noteDelete(params)
@@ -236,6 +249,20 @@ class RpcRouter(
             AppConfig.CMD_VOICE_DELETE -> voiceDelete(params)
             else -> throw IllegalArgumentException("未知命令: ${request.fn}")
         }
+    }
+
+    private fun memoryId(params: JsonObject): Long =
+        params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+
+    private fun memoryItem(item: MemoryItem) = buildJsonObject {
+        put("id", item.id)
+        put("text", item.text)
+        put("createdAt", item.createdAt)
+        put("updatedAt", item.updatedAt)
+    }
+
+    private fun memoryList() = buildJsonObject {
+        put("items", JsonArray(memory.list().map { memoryItem(it) }))
     }
 
     private fun validate(fn: String, params: JsonObject) {

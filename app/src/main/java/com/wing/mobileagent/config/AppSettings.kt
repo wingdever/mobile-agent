@@ -41,6 +41,10 @@ class AppSettings internal constructor(private val store: Store) {
             "chat" to mapOf(
                 "newAgent" to choice("auto", "auto", "main"),
             ),
+            // Memory across chats: agents see and keep facts about the user.
+            "memory" to mapOf(
+                "enabled" to bool(true),
+            ),
             // The floating UI-assistant button.
             "uiAssistant" to mapOf(
                 "fab" to bool(false),                        // show the floating button (the composer routes UI commands too)
@@ -76,6 +80,12 @@ class AppSettings internal constructor(private val store: Store) {
         }
         store.put(writes)
         return get()
+    }
+
+    /** One boolean setting, e.g. flag("memory", "enabled"). */
+    fun flag(group: String, key: String): Boolean {
+        val spec = SPECS[group]?.get(key) ?: throw IllegalArgumentException("未知设置: $group.$key")
+        return (read("$group.$key", spec) as? JsonPrimitive)?.booleanOrNull ?: false
     }
 
     private fun read(key: String, spec: Spec): JsonElement {

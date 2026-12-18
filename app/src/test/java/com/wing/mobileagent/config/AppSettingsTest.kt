@@ -20,6 +20,13 @@ class AppSettingsTest {
     private fun payload(json: String) = JsonCodec.json.parseToJsonElement(json) as JsonObject
     private fun AppSettings.ui() = get()["uiAssistant"]!!.jsonObject
 
+    @Test fun memoryIsOnUntilTurnedOff() {
+        val settings = AppSettings(MemoryStore())
+        assertTrue(settings.flag("memory", "enabled"))
+        settings.set(payload("""{"memory":{"enabled":false}}"""))
+        assertEquals(false, settings.flag("memory", "enabled"))
+    }
+
     @Test fun defaultsBeforeAnythingIsStored() {
         val ui = AppSettings(MemoryStore()).ui()
         assertEquals("false", ui["fab"].toString())

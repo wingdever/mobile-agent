@@ -61,6 +61,7 @@ class AppPaths(context: Context) {
     val asrProvidersFile: File = File(providersDir, "asr.json")
     val t9nProvidersFile: File = File(providersDir, "t9n.json")
     val searchProvidersFile: File = File(providersDir, "search.json")
+    val memoryFile: File = File(files, "memory.json")
     val permissionsFile: File = File(files, "permissions.json")
     val workspacesRoot: File = File(files, "workspaces/default")
     val voicesDir: File = File(files, "voices")

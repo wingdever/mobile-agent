@@ -33,6 +33,8 @@ import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.tools.UiTools
 import com.wing.mobileagent.tools.AppTools
 import com.wing.mobileagent.tools.WebTools
+import com.wing.mobileagent.tools.MemoryTools
+import com.wing.mobileagent.memory.MemoryStore
 import com.wing.mobileagent.data.SessionTrash
 import kotlinx.coroutines.launch
 import com.wing.mobileagent.workspace.Workspace
@@ -87,7 +89,11 @@ class RuntimeHost(context: Context) {
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
         guide = { context.assets.open("docs/app-guide.md").use { it.readBytes().toString(Charsets.UTF_8) } },
     )
-    val toolCatalog = ToolCatalog(tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions))
+    val memory = MemoryStore(paths.memoryFile)
+    val toolCatalog = ToolCatalog(
+        tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
+        MemoryTools(memory, permissions),
+    )
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }
     val router = RpcRouter(
@@ -99,6 +105,8 @@ class RuntimeHost(context: Context) {
             profiles = profiles,
             deviceStorage = deviceStorage,
             router = AgentRouter(providers, llm, profiles),
+            memory = memory,
+            memoryOn = { settings.flag("memory", "enabled") },
         ),
         providers,
         workspace,
@@ -115,6 +123,7 @@ class RuntimeHost(context: Context) {
         studio,
         settings,
         trash,
+        memory,
     )
 
     init {

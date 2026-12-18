@@ -23,6 +23,7 @@ import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolCatalog.Companion.toolName
+import com.wing.mobileagent.memory.MemoryStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -42,6 +43,8 @@ class AgentCore(
     private val profiles: ProfileRegistry,
     private val deviceStorage: DeviceStorage,
     private val router: AgentRouter,
+    private val memory: MemoryStore? = null,
+    private val memoryOn: () -> Boolean = { false },
 ) {
     // The profile's per-tool permission levels apply for the whole turn.
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
@@ -258,8 +261,13 @@ class AgentCore(
         val effort = params.string("effort") ?: profile.model.effort.ifBlank { null }
         // 智能搜索 on: this turn may search the web, whatever the agent.
         val withWeb = params.string("search") == "true"
-        val specs = tools.specs(profile, binding?.root, withWeb)
-        if (withWeb) addSearchHint(requestMessages)
+        // Memory across chats: every agent sees what is known about the user and
+        // may add to it. Read fresh each turn, so a fact saved in one chat shows
+        // in the next turn of any other.
+        val withMemory = memory != null && memoryOn()
+        val specs = tools.specs(profile, binding?.root, withWeb, withMemory)
+        if (withMemory) appendSystem(requestMessages, memory!!.promptText())
+        if (withWeb) appendSystem(requestMessages, searchHint())
         val offered = specs.mapNotNull { it.toolName() }.toSet()
         // What the current model call has streamed, and tool calls still owed a
         // result: what a stop must save so the history stays well-formed.
@@ -354,10 +362,12 @@ class AgentCore(
         }
     }
 
-    // Not stored: the hint belongs to this turn only (the next may have search off).
-    private fun addSearchHint(messages: MutableList<JsonObject>) {
-        val hint = SEARCH_HINT + " 今天是 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
-            .format(java.util.Date()) + "。"
+    // Not stored: these blocks belong to this turn only (search may be off next
+    // time, and memory changes between turns).
+    private fun searchHint() = SEARCH_HINT + " 今天是 " +
+        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT).format(java.util.Date()) + "。"
+
+    private fun appendSystem(messages: MutableList<JsonObject>, hint: String) {
         val first = messages.firstOrNull()
         if (first?.string("role") == "system") {
             messages[0] = buildJsonObject {

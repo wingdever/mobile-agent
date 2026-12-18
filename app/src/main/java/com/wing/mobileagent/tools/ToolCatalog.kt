@@ -20,11 +20,17 @@ class ToolCatalog(
     private val ui: UiTools,
     private val app: AppTools,
     private val web: WebTools,
+    private val memory: MemoryTools? = null,
 ) {
-    /** [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists. */
-    fun specs(profile: AgentProfile, root: File?, withWeb: Boolean = false): List<JsonObject> {
+    /**
+     * [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists.
+     * [withMemory]: memory across chats is on, so every agent gets memory.*; those
+     * tools are not listed in the agent editor since no profile chooses them.
+     */
+    fun specs(profile: AgentProfile, root: File?, withWeb: Boolean = false, withMemory: Boolean = false): List<JsonObject> {
         val allowed = profile.tools.toSet() + if (withWeb) WEB_TOOLS else emptySet()
-        return all(root).filter { it.toolName() in allowed }
+        val chosen = all(root).filter { it.toolName() in allowed }
+        return if (withMemory && memory != null) chosen + memory.specs() else chosen
     }
 
     /**
@@ -50,6 +56,7 @@ class ToolCatalog(
             call.name.startsWith("ui.") -> ui.execute(call, emit)
             call.name.startsWith("app.") -> app.execute(call, emit)
             call.name.startsWith("web.") -> web.execute(call, emit)
+            call.name.startsWith("memory.") && memory != null -> memory.execute(call, emit)
             else -> files.execute(call, root, emit)
         }
     }
@@ -71,6 +78,7 @@ class ToolCatalog(
             "ui" -> "界面操作"
             "app" -> "应用管理"
             "web" -> "联网搜索"
+            "memory" -> "记忆"
             else -> "其他"
         }
     }

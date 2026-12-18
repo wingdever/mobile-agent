@@ -66,6 +66,119 @@
     }).catch(showError);
   }
 
+  /* 记忆: what every agent knows about the user, across chats. */
+  function renderMemorySettings(body) {
+    Promise.all([call("config.get", {}), call("memory.list", {})]).then(function (results) {
+      if (state.currentItem !== "memory") return;
+      var enabled = !(results[0] && results[0].memory && results[0].memory.enabled === false);
+      var items = (results[1] && results[1].items) || [];
+      var note = body.querySelector(".placeholder-note");
+      body.textContent = "";
+
+      var onRow = document.createElement("label");
+      onRow.className = "theme-option";
+      var onText = document.createElement("span");
+      onText.textContent = "跨对话记忆";
+      var on = document.createElement("input");
+      on.type = "checkbox";
+      on.checked = enabled;
+      on.dataset.ui = "memory-enabled";
+      on.setAttribute("aria-label", "跨对话记忆");
+      on.onchange = function () {
+        call("config.set", { payload: { memory: { enabled: on.checked } } })
+          .then(function () { placeholder(on.checked ? "已开启记忆" : "已关闭记忆（已记住的内容保留）"); })
+          .catch(showError);
+      };
+      onRow.appendChild(onText);
+      onRow.appendChild(on);
+      body.appendChild(onRow);
+
+      var head = document.createElement("div");
+      head.className = "agent-tool-group";
+      head.textContent = items.length ? "已记住 " + items.length + " 条（点一条可修改）" : "还没有记住任何内容";
+      body.appendChild(head);
+
+      items.forEach(function (item) {
+        var row = document.createElement("div");
+        row.className = "memory-item";
+        row.dataset.ui = "memory";
+        row.dataset.uiKey = String(item.id);
+        var text = document.createElement("div");
+        text.className = "memory-text";
+        text.textContent = item.text;
+        text.onclick = function () { editMemory(body, item); };
+        var remove = document.createElement("button");
+        remove.className = "provider-remove";
+        remove.dataset.ui = "delete";
+        remove.setAttribute("aria-label", "删除这条记忆");
+        remove.innerHTML = '<svg class="icon small"><use href="#i-delete"/></svg>';
+        remove.onclick = function () {
+          call("memory.delete", { id: item.id }).then(function () { renderMemorySettings(body); }).catch(showError);
+        };
+        row.appendChild(text);
+        row.appendChild(remove);
+        body.appendChild(row);
+      });
+
+      var addRow = document.createElement("div");
+      addRow.className = "row memory-add";
+      var input = document.createElement("input");
+      input.className = "field";
+      input.type = "text";
+      input.maxLength = 200;
+      input.placeholder = "手动添加，如：我喜欢简短的回答";
+      input.dataset.ui = "memory-input";
+      var add = document.createElement("button");
+      add.className = "primary";
+      add.dataset.ui = "memory-add";
+      add.textContent = "添加";
+      add.onclick = function () {
+        if (!input.value.trim()) return;
+        call("memory.add", { text: input.value }).then(function () { renderMemorySettings(body); }).catch(showError);
+      };
+      addRow.appendChild(input);
+      addRow.appendChild(add);
+      body.appendChild(addRow);
+
+      if (items.length) {
+        var clear = document.createElement("button");
+        clear.className = "ghost";
+        clear.dataset.ui = "memory-clear";
+        clear.textContent = "全部清除";
+        clear.onclick = function () {
+          confirmDelete("清除全部 " + items.length + " 条记忆？此操作不可恢复。", function () {
+            call("memory.clear", {}).then(function () { renderMemorySettings(body); }).catch(showError);
+          }, "清除记忆");
+        };
+        body.appendChild(clear);
+      }
+      if (note) body.appendChild(note);
+    }).catch(showError);
+  }
+
+  function editMemory(body, item) {
+    var row = body.querySelector("[data-ui='memory'][data-ui-key='" + item.id + "']");
+    if (!row || row.querySelector("input")) return;
+    var input = document.createElement("input");
+    input.className = "field";
+    input.type = "text";
+    input.maxLength = 200;
+    input.value = item.text;
+    input.dataset.ui = "memory-edit";
+    function save() {
+      var text = input.value.trim();
+      if (!text || text === item.text) { renderMemorySettings(body); return; }
+      call("memory.update", { id: item.id, text: text }).then(function () { renderMemorySettings(body); }).catch(showError);
+    }
+    input.onkeydown = function (e) {
+      if (e.key === "Enter") save();
+      if (e.key === "Escape") renderMemorySettings(body);
+    };
+    input.onblur = save;
+    row.replaceChild(input, row.firstChild);
+    input.focus();
+  }
+
   function renderNewChatSettings(body) {
     App.loadUiAssistant().then(function () {
       if (state.currentItem !== "newChat") return;
@@ -196,6 +309,9 @@
     } else if (name === "trash") {
       renderTrash(body);
       note.textContent = "应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。";
+    } else if (name === "memory") {
+      renderMemorySettings(body);
+      note.textContent = "开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。";
     } else if (name === "newChat") {
       renderNewChatSettings(body);
       note.textContent = "从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。";
