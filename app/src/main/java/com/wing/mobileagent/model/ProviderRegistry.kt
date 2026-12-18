@@ -43,6 +43,18 @@ data class T9nProviderConfig(
     val description: String? = null,
 )
 
+/** A web search service; `model` names its API: bocha, tavily, brave or searxng. */
+@Serializable
+data class SearchProviderConfig(
+    val name: String,
+    val base_url: String? = null,
+    val api_key: String? = null,
+    val model: String? = null,
+    val description: String? = null,
+)
+
+data class SearchTarget(val kind: String, val baseUrl: String, val apiKey: String)
+
 data class ModelTarget(
     val providerName: String,
     val model: String,
@@ -69,6 +81,7 @@ class ProviderRegistry(
     private val llmFile: File,
     private val asrFile: File,
     private val t9nFile: File,
+    private val searchFile: File,
 ) {
     private val json = JsonCodec.json
 
@@ -93,6 +106,22 @@ class ProviderRegistry(
     fun saveAsr(list: List<AsrProviderConfig>) = saveList(asrFile, list)
 
     fun saveT9n(list: List<T9nProviderConfig>) = saveList(t9nFile, list)
+
+    fun listSearch(): List<SearchProviderConfig> = loadList(searchFile)
+
+    fun saveSearch(list: List<SearchProviderConfig>) = saveList(searchFile, list)
+
+    /** The first usable search service. SearXNG needs no key; the others do. */
+    fun resolveSearch(): SearchTarget {
+        val provider = listSearch().firstOrNull { p ->
+            !p.base_url.isNullOrBlank() && (p.kind() == "searxng" || !p.api_key.isNullOrBlank())
+        } ?: throw IllegalStateException("未配置搜索服务，请在 设置 › Provider 配置 › SEARCH 添加并填写 API Key")
+        return SearchTarget(provider.kind(), provider.base_url!!.trim().trimEnd('/'), provider.api_key?.trim().orEmpty())
+    }
+
+    fun hasSearch(): Boolean = runCatching { resolveSearch() }.isSuccess
+
+    private fun SearchProviderConfig.kind(): String = (model ?: name).trim().lowercase()
 
     fun resolve(providerName: String?, modelName: String?): ModelTarget {
         val provider = if (!providerName.isNullOrBlank()) {

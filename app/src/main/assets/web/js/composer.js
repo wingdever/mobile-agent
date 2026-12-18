@@ -44,6 +44,7 @@
     var show = onChatPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
+    syncSearchToggle();
     App.syncSendButton();
     syncAgentChip();
     renderMentionList();
@@ -86,6 +87,35 @@
       $("input-textarea").value = text;
       App.send();
     });
+  }
+
+  /* 智能搜索: per chat, on the chat page; needs a search service configured. */
+
+  function syncSearchToggle() {
+    var on = !!state.search;
+    var row = $("smart-search-toggle");
+    row.classList.toggle("active", on);
+    row.setAttribute("aria-pressed", on ? "true" : "false");
+    row.lastChild.textContent = on ? " 智能搜索：已开启" : " 智能搜索";
+    $("search-chip").classList.toggle("hidden", !(on && onChatPage()));
+  }
+
+  function toggleSearch() {
+    App.closeOverlay();
+    if (state.search) { state.search = false; syncSearchToggle(); return; }
+    call("config.providers.get", { type: "search" }).then(function (result) {
+      var usable = ((result && result.providers) || []).some(function (p) {
+        var kind = String(p.model || p.name || "").toLowerCase();
+        return p.base_url && (kind === "searxng" || (p.api_key && p.api_key.trim()));
+      });
+      if (!usable) {
+        placeholder("先添加一个搜索服务并填写 API Key");
+        App.openSettingsItem("provider", "search");
+        return;
+      }
+      state.search = true;
+      syncSearchToggle();
+    }).catch(showError);
   }
 
   // Who answers an unsent new chat; a started conversation keeps its agent.
@@ -381,5 +411,6 @@
   App.setNewChatAgent = setNewChatAgent;
   App.syncAgentChip = syncAgentChip;
   App.syncComposer = syncComposer;
-  App.updateComposerFromInput = updateComposerFromInput;
+  App.updateComposerFromInput = updateComposerFromInput;  App.syncSearchToggle = syncSearchToggle;
+  App.toggleSearch = toggleSearch;
 })(window.App = window.App || {});

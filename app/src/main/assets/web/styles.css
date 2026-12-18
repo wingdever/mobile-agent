@@ -527,6 +527,13 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   border-radius: 14px; background: var(--panel); color: var(--accent);
   font-size: 13px; padding-left: 12px;
 }
+#search-chip {
+  display: inline-flex; align-self: flex-start; align-items: center; gap: 4px;
+  border-radius: 14px; background: var(--panel); color: var(--accent);
+  font-size: 13px; padding-left: 10px;
+}
+#composer #search-chip .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
+#attachment-menu .feature-toggle.active { color: var(--accent); }
 #composer #agent-chip .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
 .topbar-link { margin-left: auto; font-size: 13px; }
 #attachment-tags { display: flex; flex-wrap: wrap; gap: 6px; }

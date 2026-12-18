@@ -256,7 +256,10 @@ class AgentCore(
             params.string("model") ?: profile.model.name.ifBlank { null },
         )
         val effort = params.string("effort") ?: profile.model.effort.ifBlank { null }
-        val specs = tools.specs(profile, binding?.root)
+        // 智能搜索 on: this turn may search the web, whatever the agent.
+        val withWeb = params.string("search") == "true"
+        val specs = tools.specs(profile, binding?.root, withWeb)
+        if (withWeb) addSearchHint(requestMessages)
         val offered = specs.mapNotNull { it.toolName() }.toSet()
         // What the current model call has streamed, and tool calls still owed a
         // result: what a stop must save so the history stays well-formed.
@@ -348,6 +351,21 @@ class AgentCore(
                 put("content", partialText.toString())
                 put("stopped", true)
             }
+        }
+    }
+
+    // Not stored: the hint belongs to this turn only (the next may have search off).
+    private fun addSearchHint(messages: MutableList<JsonObject>) {
+        val hint = SEARCH_HINT + " 今天是 " + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.ROOT)
+            .format(java.util.Date()) + "。"
+        val first = messages.firstOrNull()
+        if (first?.string("role") == "system") {
+            messages[0] = buildJsonObject {
+                put("role", "system")
+                put("content", first.string("content").orEmpty() + "\n\n" + hint)
+            }
+        } else {
+            messages.add(0, buildJsonObject { put("role", "system"); put("content", hint) })
         }
     }
 
@@ -614,6 +632,10 @@ class AgentCore(
         const val MAX_COMMAND_STEPS = 15
         /** The result a tool call gets when the turn is stopped before it runs. */
         const val STOPPED_TOOL_RESULT = "（用户已停止，未执行）"
+        /** Added to the system prompt of a turn with 智能搜索 on. */
+        const val SEARCH_HINT = "本轮已开启联网搜索。问题涉及最新信息、事实核对或你不确定的内容时，" +
+            "先用 web.search 搜索，摘要不够时用 web.fetch 读原文；不要编造。" +
+            "用到搜索结果时，在回答末尾列出参考来源（标题和链接）。"
         /** The hidden profile that runs UI commands. */
         const val OPERATOR = "operator"
         /** The file agent: owns fs.* and every folder-bound chat. */

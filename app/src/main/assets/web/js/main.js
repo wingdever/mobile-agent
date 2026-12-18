@@ -146,8 +146,8 @@
     }
     bindToggle("deep-think-toggle", "deepThink");
     // 智能搜索未接入联网搜索工具：置灰禁用，点击提示。
-    $("smart-search-toggle").classList.add("disabled");
-    $("smart-search-toggle").onclick = function () { App.closeOverlay(); placeholder("智能搜索暂未接入（无联网搜索工具）"); };
+    $("smart-search-toggle").onclick = App.toggleSearch;
+    $("search-chip-clear").onclick = App.toggleSearch;
     each(".suggestion-chip", function (node) {
       $("input-textarea").value = node.textContent;
       App.updateComposerFromInput();

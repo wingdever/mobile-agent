@@ -32,6 +32,7 @@ import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolRegistry
 import com.wing.mobileagent.tools.UiTools
 import com.wing.mobileagent.tools.AppTools
+import com.wing.mobileagent.tools.WebTools
 import com.wing.mobileagent.data.SessionTrash
 import kotlinx.coroutines.launch
 import com.wing.mobileagent.workspace.Workspace
@@ -56,7 +57,9 @@ class RuntimeHost(context: Context) {
     val workspace = Workspace(context, paths.workspacesRoot)
     val externalStorage = StorageAccess(context)
     val deviceStorage = DeviceStorage(context)
-    val providers = ProviderRegistry(paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile)
+    val providers = ProviderRegistry(
+        paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile, paths.searchProvidersFile,
+    )
     val tools = ToolRegistry(workspace, permissions)
     val dao = AppDatabase.get(context).dao()
     val noteStore = NoteStore(dao)
@@ -84,7 +87,7 @@ class RuntimeHost(context: Context) {
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
         guide = { context.assets.open("docs/app-guide.md").use { it.readBytes().toString(Charsets.UTF_8) } },
     )
-    val toolCatalog = ToolCatalog(tools, noteTools, recordTools, UiTools(permissions), appTools)
+    val toolCatalog = ToolCatalog(tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions))
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }
     val router = RpcRouter(

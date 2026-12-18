@@ -19,9 +19,11 @@ class ToolCatalog(
     private val records: RecordTools,
     private val ui: UiTools,
     private val app: AppTools,
+    private val web: WebTools,
 ) {
-    fun specs(profile: AgentProfile, root: File?): List<JsonObject> {
-        val allowed = profile.tools.toSet()
+    /** [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists. */
+    fun specs(profile: AgentProfile, root: File?, withWeb: Boolean = false): List<JsonObject> {
+        val allowed = profile.tools.toSet() + if (withWeb) WEB_TOOLS else emptySet()
         return all(root).filter { it.toolName() in allowed }
     }
 
@@ -37,7 +39,7 @@ class ToolCatalog(
     fun names(): Set<String> = all(LISTING_ROOT).mapNotNull { it.toolName() }.toSet()
 
     private fun all(root: File?): List<JsonObject> =
-        files.specs(root) + notes.specs() + records.specs() + ui.specs() + app.specs()
+        files.specs(root) + notes.specs() + records.specs() + ui.specs() + app.specs() + web.specs()
 
     /** Only tools offered this turn run; anything else the model names is refused. */
     suspend fun execute(call: ToolCall, offered: Set<String>, root: File?, emit: (RpcEvent) -> Unit): String {
@@ -47,6 +49,7 @@ class ToolCatalog(
             call.name.startsWith("record.") -> records.execute(call, emit)
             call.name.startsWith("ui.") -> ui.execute(call, emit)
             call.name.startsWith("app.") -> app.execute(call, emit)
+            call.name.startsWith("web.") -> web.execute(call, emit)
             else -> files.execute(call, root, emit)
         }
     }
@@ -57,6 +60,8 @@ class ToolCatalog(
         /** Stand-in root for listing only; never used to run a tool. */
         private val LISTING_ROOT = File("/")
 
+        val WEB_TOOLS = setOf("web.search", "web.fetch")
+
         fun JsonObject.toolName(): String? = obj("function")?.string("name")
 
         fun groupOf(name: String): String = when (name.substringBefore('.')) {
@@ -65,6 +70,7 @@ class ToolCatalog(
             "record" -> "日常记录"
             "ui" -> "界面操作"
             "app" -> "应用管理"
+            "web" -> "联网搜索"
             else -> "其他"
         }
     }

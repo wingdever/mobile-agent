@@ -13,9 +13,7 @@
     var deep = $("deep-think-toggle");
     deep.classList.add("active");
     deep.setAttribute("aria-pressed", "true");
-    var search = $("smart-search-toggle");
-    search.classList.remove("active");
-    search.setAttribute("aria-pressed", "false");
+    App.syncSearchToggle();
   }
 
   function deleteSession(sessionId) {
@@ -402,6 +400,7 @@
       state.model = snapshot.model;
       state.deepThink = snapshot.deepThink;
       state.search = snapshot.search;
+      App.syncSearchToggle();
       state.pendingWorkspacePath = snapshot.workspace;
       state.activeWorkspacePath = "";
       var deep = $("deep-think-toggle");
