@@ -4,13 +4,13 @@
 
 打开应用 → 设置 → 「Provider 配置」。页面以 LLM / ASR / T9N 三个子页切换，每页只显示该类 provider。新增 provider 时从内置供应商列表中选一个（接口地址与默认模型自动带入），只需填写 API Key；已配置的 provider 以卡片展示，密钥屏蔽显示、可修改或删除。点「保存配置」提交全部改动。需要编辑完整字段时点每个子页的「高级：编辑当前 JSON」。
 
-配置保存在 App 私有目录，按用途分为 `llm-providers.json`、`asr-providers.json`、`t9n-providers.json` 三个文件。首次启动不预填任何 provider，页面显示空态，需自行添加并填写 API Key 后才能使用对话/转写。
+配置保存在 App 私有目录的 `providers/` 下，按用途分为 `llm.json`、`asr.json`、`t9n.json` 三个文件。首次启动不预填任何 provider，页面显示空态，需自行添加并填写 API Key 后才能使用对话/转写。
 
 ## 配置格式
 
 三个文件各自是顶层数组，字段采用 snake_case。界面新建时由后端 `config.providers.presets`（按 `type` 返回内置供应商清单）带出 `name` / `base_url` / `model`，用户只填 `api_key`；完整字段仍可通过高级 JSON 编辑。
 
-LLM 文件（`llm-providers.json`）字段：
+LLM 文件（`providers/llm.json`）字段：
 
 | 字段 | 说明 |
 |---|---|
@@ -24,7 +24,7 @@ LLM 文件（`llm-providers.json`）字段：
 
 `description`、`reasoning_param` 可省略。agent 配置里的 `effort` 等额外字段会被忽略；保存后这些字段不会保留。
 
-ASR provider 字段（`asr-providers.json[]`）：
+ASR provider 字段（`providers/asr.json[]`）：
 
 | 字段 | 说明 |
 |---|---|

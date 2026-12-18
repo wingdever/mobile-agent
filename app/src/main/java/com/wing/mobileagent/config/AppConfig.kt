@@ -43,10 +43,11 @@ object AppConfig {
 
 class AppPaths(context: Context) {
     val files: File = context.filesDir
-    val llmProvidersFile: File = File(files, "llm-providers.json")
-    val asrProvidersFile: File = File(files, "asr-providers.json")
-    val t9nProvidersFile: File = File(files, "t9n-providers.json")
+    val providersDir: File = File(files, "providers")
+    val llmProvidersFile: File = File(providersDir, "llm.json")
+    val asrProvidersFile: File = File(providersDir, "asr.json")
+    val t9nProvidersFile: File = File(providersDir, "t9n.json")
     val permissionsFile: File = File(files, "permissions.json")
-    val workspaceRoot: File = File(files, "workspace")
+    val workspacesRoot: File = File(files, "workspaces/default")
     val voicesDir: File = File(files, "voices")
 }

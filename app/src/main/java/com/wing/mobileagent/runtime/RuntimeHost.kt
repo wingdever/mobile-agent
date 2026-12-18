@@ -34,7 +34,7 @@ class RuntimeHost(context: Context) {
     val approvals = ApprovalBus()
     val paths = AppPaths(context)
     val permissions = PermissionGate(paths.permissionsFile, approvals)
-    val workspace = Workspace(context, paths.workspaceRoot)
+    val workspace = Workspace(context, paths.workspacesRoot)
     val externalStorage = StorageAccess(context)
     val deviceStorage = DeviceStorage(context)
     val providers = ProviderRegistry(paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile)
