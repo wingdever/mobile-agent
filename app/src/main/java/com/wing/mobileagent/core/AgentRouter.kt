@@ -4,6 +4,7 @@ import com.wing.mobileagent.agents.AgentProfile
 import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
+import kotlinx.coroutines.CancellationException
 
 /**
  * Picks which agent should own a new conversation from its first message.
@@ -53,6 +54,8 @@ class AgentRouter(
             val target = providers.resolve(null, null)
             model = "${target.providerName}/${target.model}"
             llm.askJson(target, systemPrompt(candidates), input)
+        } catch (e: CancellationException) {
+            throw e // a stop is not a routing failure: never fall back to main for it
         } catch (e: Exception) {
             return result(main, "路由失败：${e.message ?: e::class.java.simpleName}".take(80), false)
         }

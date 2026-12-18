@@ -39,6 +39,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
+import com.wing.mobileagent.core.string
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.coroutineContext
 
 class RuntimeHost(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -111,8 +119,45 @@ class RuntimeHost(context: Context) {
         scope.launch { runCatching { trash.purgeExpired() } }
     }
 
-    suspend fun handle(request: RpcRequest, emit: (RpcEvent) -> Unit): JsonObject =
-        router.handle(request, emit)
+    // Running chat.send calls by callId, so chat.stop can cancel one.
+    private val running = ConcurrentHashMap<String, Job>()
+    private val stopRequested = ConcurrentHashMap.newKeySet<String>()
+
+    suspend fun handle(request: RpcRequest, emit: (RpcEvent) -> Unit): JsonObject {
+        if (request.fn == "chat.stop") return stop(request.params.string("callId"))
+        val callId = request.callId
+        if (request.fn != "chat.send" || callId == null) return router.handle(request, emit)
+        running[callId] = coroutineContext.job
+        try {
+            return router.handle(request, emit)
+        } catch (e: CancellationException) {
+            // Stopped before the turn began (while routing): nothing was said yet.
+            if (callId !in stopRequested) throw e
+            return buildJsonObject {
+                put("role", "assistant")
+                put("content", "")
+                put("stopped", true)
+            }
+        } finally {
+            running.remove(callId)
+            stopRequested.remove(callId)
+        }
+    }
+
+    /**
+     * Cancels a running chat.send: the model request is aborted and the turn
+     * ends as stopped, keeping what was streamed (AgentCore.runTurn). The send
+     * itself still returns normally, with `stopped: true`.
+     */
+    private fun stop(callId: String?): JsonObject {
+        require(!callId.isNullOrBlank()) { "callId 不能为空" }
+        val job = running[callId]
+        if (job != null) {
+            stopRequested.add(callId)
+            job.cancel()
+        }
+        return buildJsonObject { put("stopped", job != null) }
+    }
 
     fun importFile(name: String, bytes: ByteArray) = workspace.import(name, bytes)
 }

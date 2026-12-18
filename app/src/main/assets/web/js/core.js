@@ -212,8 +212,9 @@
     entry(event);
   };
 
-  function call(fn, params, onEvent) {
-    var request = { fn: fn, params: params || {}, callId: makeId() };
+  // callId: pass one to refer to this call later (chat.stop does).
+  function call(fn, params, onEvent, callId) {
+    var request = { fn: fn, params: params || {}, callId: callId || makeId() };
     return App.transport.call(request, function (event) {
       if (event.type === "approval-request") showPermission(event);
       else if (onEvent) onEvent(event);

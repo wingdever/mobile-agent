@@ -400,6 +400,12 @@
           row.appendChild(block);
         });
       }
+      if (isAssistant && m.stopped) {
+        var note = document.createElement("div");
+        note.className = "stopped-note";
+        note.textContent = "已停止";
+        row.appendChild(note);
+      }
       if (isAssistant && idx === lastAssistant && !state.busy) row.appendChild(actionRow(m));
       box.appendChild(row);
     });

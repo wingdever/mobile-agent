@@ -81,8 +81,11 @@
     if (!state.deepThink) params.effort = "none";
     if (state.search) params.search = true;
 
+    var callId = App.makeId();
+    state.turnCallId = callId;
     call("chat.send", params, function (event) {
-      if (state.stopped) return;
+      // After a stop the rest of the stream is ignored, except where the chat now lives.
+      if (state.stopped && event.type !== "routed") return;
       if (event.type === "routed") {
         if (event.agentId === "operator") return;
         if (event.sessionId != null) state.sessionId = Number(event.sessionId);
@@ -170,13 +173,22 @@
       if (!state.phase || state.phase.kind !== "write") App.setPhase("write");
       assistant.content += deltaText(event.delta);
       App.scheduleRender();
-    }).then(function (result) {
+    }, callId).then(function (result) {
       if (result && result.uiCommand) {
         // Routed to the UI assistant: no conversation was made. Clear the
         // composer back to fresh and run the text once the send is over.
         uiCommandText = result.text || text;
         state.messages = [];
         state.pendingWorkspacePath = "";
+        return null;
+      }
+      if (result && result.stopped) {
+        // Keep what was on screen; the server saved the same partial reply.
+        var last = state.messages[state.messages.length - 1];
+        if (last && last.role === "assistant") last.stopped = true;
+        App.flushRender();
+        state.pendingWorkspacePath = "";
+        // Stopped before the chat was created: there is no session to find.
         return null;
       }
       if (result && typeof result.content === "string") {
@@ -226,11 +238,14 @@
     });
   }
 
+  // Ends the turn on the server too: the model call is aborted and the reply
+  // so far is kept (chat.stop). The send then finishes with stopped: true.
   function stop() {
-    if (!state.busy) return;
+    if (!state.busy || state.stopped) return;
     state.stopped = true;
     App.syncSendButton();
     App.flushRender();
+    if (state.turnCallId) call("chat.stop", { callId: state.turnCallId }).catch(showError);
   }
 
   // Live estimate until the server's stats event replaces it.

@@ -754,3 +754,5 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #agent-picker-list { max-height: 60vh; overflow-y: auto; }
 .trash-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .trash-actions { margin-top: 8px; }
+/* 已停止的回复 */
+.stopped-note { color: var(--muted); font-size: 12px; margin-top: 4px; }

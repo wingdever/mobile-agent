@@ -23,6 +23,8 @@ import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolCatalog.Companion.toolName
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -256,67 +258,119 @@ class AgentCore(
         val effort = params.string("effort") ?: profile.model.effort.ifBlank { null }
         val specs = tools.specs(profile, binding?.root)
         val offered = specs.mapNotNull { it.toolName() }.toSet()
+        // What the current model call has streamed, and tool calls still owed a
+        // result: what a stop must save so the history stays well-formed.
+        val partialText = StringBuilder()
+        val partialThought = StringBuilder()
+        val owedCalls = mutableListOf<String>()
         fun onReasoning(chunk: String) {
+            partialThought.append(chunk)
             emit(RpcEvent("reasoning", buildJsonObject { put("delta", chunk) }))
         }
+        fun onToken(chunk: String) {
+            partialText.append(chunk)
+            emitDelta(emit, chunk)
+        }
 
-        // step 生命周期事件：前端据此把同一 turn 内每步渲染成独立节点。
-        emit(RpcEvent("step-start", buildJsonObject { put("seq", 0) }))
-        var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
-        var stepSeq = 0
+        try {
+            // step 生命周期事件：前端据此把同一 turn 内每步渲染成独立节点。
+            emit(RpcEvent("step-start", buildJsonObject { put("seq", 0) }))
+            var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning, onDelta = ::onToken)
+            var stepSeq = 0
 
-        emitStats(emit, stepSeq, reply)
-        while (reply.toolCalls.isNotEmpty() && stepSeq < MAX_TOOL_STEPS) {
-            persistAssistant(stepId, reply, now)
-            requestMessages.add(assistantMessage(reply.text, reply.toolCalls))
-            // 一次性下发本步全部工具调用：前端先把它们都渲染为 wait。
-            emit(RpcEvent("tool_calls", buildJsonObject {
-                put("calls", modelToolCalls(reply.toolCalls))
-            }))
-            reply.toolCalls.forEach { call ->
-                // on：标记该工具开始执行，其余仍保持 wait。
-                emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
-                val result = tools.execute(call, offered, binding?.root, emit)
-                // over：标记该工具执行完成，附带结果。
-                emit(RpcEvent("tool_end", buildJsonObject {
-                    put("id", call.id)
-                    put("content", result)
-                }))
-                requestMessages.add(toolMessage(call.id, result))
-                dao.insertMessage(
-                    MessageEntity(
-                        stepId = stepId,
-                        role = "tool",
-                        content = result,
-                        toolCallId = call.id,
-                        createdAt = System.currentTimeMillis(),
-                    ),
-                )
-            }
-            // 本步的工具调用与结果已全部产出，标记该步完成。
-            emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
-            stepSeq += 1
-            stepId = dao.insertStep(
-                StepEntity(turnId = turnId, seq = stepSeq, startedAt = System.currentTimeMillis()),
-            )
-            emit(RpcEvent("step-start", buildJsonObject { put("seq", stepSeq) }))
-            // 后续轮次仍传工具规格：模型可能继续发起工具调用（agent 每步都带 toolDefs）。
-            reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
             emitStats(emit, stepSeq, reply)
-        }
+            while (reply.toolCalls.isNotEmpty() && stepSeq < MAX_TOOL_STEPS) {
+                persistAssistant(stepId, reply, now)
+                partialText.setLength(0)
+                partialThought.setLength(0)
+                owedCalls.addAll(reply.toolCalls.map { it.id })
+                requestMessages.add(assistantMessage(reply.text, reply.toolCalls))
+                // 一次性下发本步全部工具调用：前端先把它们都渲染为 wait。
+                emit(RpcEvent("tool_calls", buildJsonObject {
+                    put("calls", modelToolCalls(reply.toolCalls))
+                }))
+                reply.toolCalls.forEach { call ->
+                    // on：标记该工具开始执行，其余仍保持 wait。
+                    emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
+                    val result = tools.execute(call, offered, binding?.root, emit)
+                    // over：标记该工具执行完成，附带结果。
+                    emit(RpcEvent("tool_end", buildJsonObject {
+                        put("id", call.id)
+                        put("content", result)
+                    }))
+                    requestMessages.add(toolMessage(call.id, result))
+                    dao.insertMessage(
+                        MessageEntity(
+                            stepId = stepId,
+                            role = "tool",
+                            content = result,
+                            toolCallId = call.id,
+                            createdAt = System.currentTimeMillis(),
+                        ),
+                    )
+                    owedCalls.remove(call.id)
+                }
+                // 本步的工具调用与结果已全部产出，标记该步完成。
+                emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
+                stepSeq += 1
+                stepId = dao.insertStep(
+                    StepEntity(turnId = turnId, seq = stepSeq, startedAt = System.currentTimeMillis()),
+                )
+                emit(RpcEvent("step-start", buildJsonObject { put("seq", stepSeq) }))
+                // 后续轮次仍传工具规格：模型可能继续发起工具调用（agent 每步都带 toolDefs）。
+                reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning, onDelta = ::onToken)
+                emitStats(emit, stepSeq, reply)
+            }
 
-        dao.insertMessage(assistantEntity(stepId, reply, System.currentTimeMillis()))
-        emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
-        emit(RpcEvent("turn-end", buildJsonObject { put("status", "done") }))
-        val endedAt = System.currentTimeMillis()
-        dao.finishSteps(turnId, "done", endedAt)
-        dao.finishTurn(turnId, "done", endedAt)
-        dao.getSession(sessionId)?.copy(updatedAt = endedAt)?.let { dao.updateSession(it) }
+            dao.insertMessage(assistantEntity(stepId, reply, System.currentTimeMillis()))
+            partialText.setLength(0) // saved: a late stop must not save it twice
+            partialThought.setLength(0)
+            emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
+            emit(RpcEvent("turn-end", buildJsonObject { put("status", "done") }))
+            val endedAt = System.currentTimeMillis()
+            dao.finishSteps(turnId, "done", endedAt)
+            dao.finishTurn(turnId, "done", endedAt)
+            dao.getSession(sessionId)?.copy(updatedAt = endedAt)?.let { dao.updateSession(it) }
 
-        return buildJsonObject {
-            put("role", "assistant")
-            put("content", reply.text)
+            return buildJsonObject {
+                put("role", "assistant")
+                put("content", reply.text)
+            }
+        } catch (e: CancellationException) {
+            // Stopped by the user (chat.stop) or the app going away: keep what was
+            // said, owe no tool results, and close the turn as stopped.
+            withContext(NonCancellable) {
+                saveStopped(stepId, turnId, sessionId, partialText.toString(), partialThought.toString(), owedCalls)
+            }
+            emit(RpcEvent("turn-end", buildJsonObject { put("status", "stopped") }))
+            return buildJsonObject {
+                put("role", "assistant")
+                put("content", partialText.toString())
+                put("stopped", true)
+            }
         }
+    }
+
+    private suspend fun saveStopped(
+        stepId: Long,
+        turnId: Long,
+        sessionId: Long,
+        text: String,
+        thought: String,
+        owedCalls: List<String>,
+    ) {
+        val at = System.currentTimeMillis()
+        if (owedCalls.isNotEmpty()) {
+            // The model asked for these; every call needs a result before the next turn.
+            owedCalls.forEach { id ->
+                dao.insertMessage(MessageEntity(stepId = stepId, role = "tool", content = STOPPED_TOOL_RESULT, toolCallId = id, createdAt = at))
+            }
+        } else if (text.isNotBlank() || thought.isNotBlank()) {
+            dao.insertMessage(MessageEntity(stepId = stepId, role = "assistant", content = text, thought = thought, createdAt = at))
+        }
+        dao.finishSteps(turnId, "stopped", at)
+        dao.finishTurn(turnId, "stopped", at)
+        dao.getSession(sessionId)?.copy(updatedAt = at)?.let { dao.updateSession(it) }
     }
 
     // 会话绑定解析：null 表示未绑定（用应用私有 workspace）；否则给出根目录、显示名与是否仍有效。
@@ -558,6 +612,8 @@ class AgentCore(
     companion object {
         const val MAX_TOOL_STEPS = 12
         const val MAX_COMMAND_STEPS = 15
+        /** The result a tool call gets when the turn is stopped before it runs. */
+        const val STOPPED_TOOL_RESULT = "（用户已停止，未执行）"
         /** The hidden profile that runs UI commands. */
         const val OPERATOR = "operator"
         /** The file agent: owns fs.* and every folder-bound chat. */
