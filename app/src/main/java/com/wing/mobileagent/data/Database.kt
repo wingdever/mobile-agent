@@ -159,6 +159,12 @@ data class MessageEntity(
     val toolCallId: String? = null,
     val thought: String? = null,
     val createdAt: Long,
+    // Assistant messages: how long the model thought, and its call's token usage.
+    val thinkMs: Long? = null,
+    val inputTokens: Int? = null,
+    val outputTokens: Int? = null,
+    val reasoningTokens: Int? = null,
+    val cachedTokens: Int? = null,
 )
 
 @Entity(
@@ -331,7 +337,7 @@ interface AgentDao {
 
 @Database(
     entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -424,13 +430,23 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN thinkMs INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN inputTokens INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN outputTokens INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN reasoningTokens INTEGER")
+                db.execSQL("ALTER TABLE messages ADD COLUMN cachedTokens INTEGER")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

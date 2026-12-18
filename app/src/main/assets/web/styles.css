@@ -457,7 +457,16 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 }
 .assistant-actions button:hover { background: var(--panel); color: var(--text); }
 .assistant-actions .action-right { margin-left: auto; }
-#stop-btn { align-self: center; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--text); padding: 6px 16px; cursor: pointer; }
+/* 回合状态行：阶段 + 计时 */
+.turn-status {
+  display: flex; align-items: center; gap: 6px;
+  color: var(--muted); font-size: 13px; padding: 4px 2px;
+}
+.live-secs { font-variant-numeric: tabular-nums; }
+/* token 用量弹窗 */
+.usage-title { font-weight: 600; margin: 12px 0 4px; }
+.usage-title:first-child { margin-top: 0; }
+.usage-line { color: var(--muted); font-size: 13px; line-height: 1.6; }
 #skill-bar { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 4px 12px; border-top: 1px solid var(--line); }
 .entry-btn {
   display: inline-flex; align-items: center; gap: 5px;
@@ -542,6 +551,9 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #composer.mode-normal #input-textarea { padding-right: 100px; }
 #composer.mode-content #send-btn { display: flex; right: 4px; }
 #composer.mode-content #plus-btn { display: none; }
+/* 运行中：发送键变停止键 */
+#composer.busy #send-btn { display: flex; right: 4px; }
+#composer.busy #plus-btn { display: none; }
 #composer.mode-content #input-textarea { padding-right: 52px; }
 #send-btn {
   border: 0; border-radius: 50%; background: var(--accent); color: #fff;
@@ -601,12 +613,12 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #serving-row label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 #serving-row input { width: auto; }
 #serving-base-url, #serving-token { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; word-break: break-all; }
-#permission-modal, #confirm-modal, #rename-modal, #voice-transcript-modal {
+#permission-modal, #confirm-modal, #rename-modal, #voice-transcript-modal, #usage-modal {
   position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,.5);
   display: flex; align-items: center; justify-content: center; padding: 12px;
 }
-#permission-modal .panel, #confirm-modal .panel, #rename-modal .panel, #voice-transcript-modal .panel { width: min(560px, 92vw); background: var(--bg); border-radius: 12px; padding: 18px; }
-#permission-modal h3, #confirm-modal h3, #rename-modal h3, #voice-transcript-modal h3 { margin: 0 0 10px; font-size: 17px; }
+#permission-modal .panel, #confirm-modal .panel, #rename-modal .panel, #voice-transcript-modal .panel, #usage-modal .panel { width: min(560px, 92vw); background: var(--bg); border-radius: 12px; padding: 18px; }
+#permission-modal h3, #confirm-modal h3, #rename-modal h3, #voice-transcript-modal h3, #usage-modal h3 { margin: 0 0 10px; font-size: 17px; }
 #permission-text, #confirm-text { word-break: break-all; }
 
 /* ---------- 语音转写 ---------- */

@@ -13,6 +13,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import com.wing.mobileagent.data.TurnEntity
 import com.wing.mobileagent.data.WorkspaceEntity
+import com.wing.mobileagent.model.AssistantReply
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
 import com.wing.mobileagent.model.ToolCall
@@ -264,8 +265,9 @@ class AgentCore(
         var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
         var stepSeq = 0
 
+        emitStats(emit, stepSeq, reply)
         while (reply.toolCalls.isNotEmpty() && stepSeq < MAX_TOOL_STEPS) {
-            persistAssistant(stepId, reply.text, reply.toolCalls, reply.reasoning, now)
+            persistAssistant(stepId, reply, now)
             requestMessages.add(assistantMessage(reply.text, reply.toolCalls))
             // 一次性下发本步全部工具调用：前端先把它们都渲染为 wait。
             emit(RpcEvent("tool_calls", buildJsonObject {
@@ -300,17 +302,10 @@ class AgentCore(
             emit(RpcEvent("step-start", buildJsonObject { put("seq", stepSeq) }))
             // 后续轮次仍传工具规格：模型可能继续发起工具调用（agent 每步都带 toolDefs）。
             reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning) { chunk -> emitDelta(emit, chunk) }
+            emitStats(emit, stepSeq, reply)
         }
 
-        dao.insertMessage(
-            MessageEntity(
-                stepId = stepId,
-                role = "assistant",
-                content = reply.text,
-                thought = reply.reasoning,
-                createdAt = System.currentTimeMillis(),
-            ),
-        )
+        dao.insertMessage(assistantEntity(stepId, reply, System.currentTimeMillis()))
         emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
         emit(RpcEvent("turn-end", buildJsonObject { put("status", "done") }))
         val endedAt = System.currentTimeMillis()
@@ -390,6 +385,8 @@ class AgentCore(
                     put("content", message.content)
                     put("toolCallId", message.toolCallId.orEmpty())
                     put("thought", message.thought.orEmpty())
+                    statsJson(message.thinkMs, message.inputTokens, message.outputTokens, message.reasoningTokens, message.cachedTokens)
+                        .forEach { (k, v) -> put(k, v) }
                     // assistant 消息带上它触发的工具调用，供 UI 回放工具调用过程。
                     if (calls.isNotEmpty()) put("tool_calls", storedToolCalls(calls))
                 })
@@ -437,10 +434,42 @@ class AgentCore(
         return system + rest
     }
 
-    private suspend fun persistAssistant(stepId: Long, text: String, calls: List<ToolCall>, thought: String, createdAt: Long) {
-        val messageId = dao.insertMessage(
-            MessageEntity(stepId = stepId, role = "assistant", content = text, thought = thought, createdAt = createdAt),
-        )
+    private fun assistantEntity(stepId: Long, reply: AssistantReply, createdAt: Long) = MessageEntity(
+        stepId = stepId,
+        role = "assistant",
+        content = reply.text,
+        thought = reply.reasoning,
+        createdAt = createdAt,
+        thinkMs = reply.thinkMs,
+        inputTokens = reply.usage?.input,
+        outputTokens = reply.usage?.output,
+        reasoningTokens = reply.usage?.reasoning,
+        cachedTokens = reply.usage?.cached,
+    )
+
+    // One model call's thinking time and token usage, for the live step.
+    private fun emitStats(emit: (RpcEvent) -> Unit, seq: Int, reply: AssistantReply) {
+        if (reply.usage == null && reply.thinkMs == null) return
+        emit(RpcEvent("stats", buildJsonObject {
+            put("seq", seq)
+            statsJson(reply.thinkMs, reply.usage?.input, reply.usage?.output, reply.usage?.reasoning, reply.usage?.cached)
+                .forEach { (k, v) -> put(k, v) }
+        }))
+    }
+
+    private fun statsJson(thinkMs: Long?, input: Int?, output: Int?, reasoning: Int?, cached: Int?) = buildJsonObject {
+        thinkMs?.let { put("thinkMs", it) }
+        if (input != null) put("usage", buildJsonObject {
+            put("input", input)
+            put("output", output ?: 0)
+            reasoning?.let { put("reasoning", it) }
+            cached?.let { put("cached", it) }
+        })
+    }
+
+    private suspend fun persistAssistant(stepId: Long, reply: AssistantReply, createdAt: Long) {
+        val calls = reply.toolCalls
+        val messageId = dao.insertMessage(assistantEntity(stepId, reply, createdAt))
         calls.forEachIndexed { seq, call ->
             dao.insertCall(
                 CallEntity(replyId = messageId, seq = seq, callId = call.id, name = call.name, arguments = call.arguments),

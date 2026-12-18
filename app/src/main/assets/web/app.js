@@ -53,7 +53,10 @@
     voicePlaying: false,
     voiceLongPressTimer: null,
     voiceRecording: false,
-    voicePending: null
+    voicePending: null,
+    // Who a side page's composer addresses (see sendFromSidePage).
+    sideAgent: "auto",
+    activeDeviceEntry: null
   };
   var pending = {};
   var config = { mode: "local", baseUrl: "", token: "" };
@@ -244,7 +247,7 @@
     }
     var dismissable = [
       "project-sheet", "session-action-sheet", "session-menu", "workstation-menu",
-      "more-menu", "danger-menu", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
+      "more-menu", "danger-menu", "usage-modal", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
     ];
     for (var i = 0; i < dismissable.length; i++) {
       var node = $(dismissable[i]);
@@ -506,6 +509,7 @@
     if (tab) tab.classList.remove("hidden");
     if (name === "agents") loadAgents();
     syncNavActive();
+    syncComposer();
     toggleSidebar(false);
     closeOverlay();
     if (name === "cloud") loadCloudPath(state.cloudPath);
@@ -540,6 +544,7 @@
     if (page) page.classList.remove("hidden");
     closeOverlay();
     syncNavActive();
+    syncComposer();
     persistUI();
   }
 
@@ -878,7 +883,7 @@
       ["like", "点赞", function () { placeholder("已记录反馈"); }],
       ["dislike", "点踩", function () { placeholder("已记录反馈"); }],
       ["share", "分享", function () { placeholder("分享未开放"); }],
-      ["token", "查看本轮 token 额度消耗", function () { placeholder("本轮 token 消耗统计未开放"); }],
+      ["token", "查看本轮 token 用量", function () { openUsage(message); }],
       ["regenerate", "重新生成", function () { regenerate(); }],
     ];
     actions.forEach(function (item) {
@@ -948,12 +953,19 @@
         details.className = "reasoning-block";
         details.dataset.ui = "reasoning";
         details.open = !!m.thoughtExpanded;
-        var thinking = state.busy && idx === lastAssistant && !details.open;
+        var thinking = state.busy && idx === lastAssistant && m.thinkMs == null && !state.stopped;
         var summary = document.createElement("summary");
         summary.dataset.ui = "expand";
-        summary.innerHTML = thinking
-          ? '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg><span>思考中…</span>'
-          : '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span>深度思考</span>';
+        summary.innerHTML = (thinking && !details.open
+          ? '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg>'
+          : '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg>') + '<span></span>';
+        var label = summary.lastChild;
+        if (thinking) {
+          label.textContent = "思考中 · ";
+          label.appendChild(liveSeconds(m.thinkStart || state.turnStart));
+        } else {
+          label.textContent = m.thinkMs != null ? "已思考 " + formatSeconds(m.thinkMs) : "深度思考";
+        }
         // 点击时浏览器尚未切换 open（默认行为在 click 之后），读到的是旧值，
         // 故取反立即写入新状态；流式重绘据此重建，展开得以保持。
         summary.onclick = function () { m.thoughtExpanded = !details.open; };
@@ -978,16 +990,20 @@
         details.appendChild(collapse);
         row.appendChild(details);
       }
-      var bubble = document.createElement("div");
-      bubble.className = "message-bubble";
-      bubble.dataset.ui = "content";
-      if (isAssistant) {
-        renderMarkdown(bubble, m.content || "");
-        renderMermaid(bubble);
-      } else {
-        bubble.textContent = m.content || "";
+      // An assistant step with no text yet (thinking, calling tools) shows no
+      // empty bubble; the turn status line below says what is going on.
+      if (!isAssistant || m.content) {
+        var bubble = document.createElement("div");
+        bubble.className = "message-bubble";
+        bubble.dataset.ui = "content";
+        if (isAssistant) {
+          renderMarkdown(bubble, m.content || "");
+          renderMermaid(bubble);
+        } else {
+          bubble.textContent = m.content || "";
+        }
+        row.appendChild(bubble);
       }
-      row.appendChild(bubble);
       // 工具调用排在回答之后：每步结构为 思考 → 回答 → 工具。
       if (isAssistant && m.toolCalls && m.toolCalls.length) {
         m.toolCalls.forEach(function (call) {
@@ -1000,7 +1016,135 @@
       if (isAssistant && idx === lastAssistant && !state.busy) row.appendChild(actionRow(m));
       box.appendChild(row);
     });
+    if (state.busy && !state.stopped) box.appendChild(turnStatusRow());
     box.scrollTop = box.scrollHeight;
+  }
+
+  /* ---------- 回合状态：阶段、计时、停止 ---------- */
+
+  // What the running turn is doing: wait | think | tool | write.
+  function setPhase(kind, name) {
+    state.phase = { kind: kind, name: name || "" };
+  }
+
+  function turnStatusRow() {
+    var row = document.createElement("div");
+    row.className = "message turn-status";
+    row.dataset.ui = "status";
+    var phase = state.phase || { kind: "wait" };
+    var text = phase.kind === "think" ? "思考中" :
+      phase.kind === "tool" ? "调用 " + phase.name :
+      phase.kind === "write" ? "生成中" : "等待回复";
+    row.innerHTML = '<svg class="icon small reasoning-spinner"><use href="#i-spinner"/></svg><span></span>';
+    var label = row.lastChild;
+    label.textContent = text + " · ";
+    label.appendChild(liveSeconds(state.turnStart));
+    return row;
+  }
+
+  // A seconds counter the ticker keeps current without a re-render.
+  function liveSeconds(since) {
+    var span = document.createElement("span");
+    span.className = "live-secs";
+    span.dataset.since = String(since || Date.now());
+    span.textContent = formatSeconds(Date.now() - Number(span.dataset.since));
+    return span;
+  }
+
+  function formatSeconds(ms) {
+    var s = Math.max(0, Math.round(Number(ms) / 1000));
+    return s < 60 ? s + " 秒" : Math.floor(s / 60) + " 分 " + (s % 60) + " 秒";
+  }
+
+  var liveTicker = null;
+  function startTicker() {
+    if (liveTicker) return;
+    liveTicker = setInterval(function () {
+      var now = Date.now();
+      document.querySelectorAll(".live-secs").forEach(function (node) {
+        node.textContent = formatSeconds(now - Number(node.dataset.since));
+      });
+    }, 1000);
+  }
+  function stopTicker() {
+    if (liveTicker) { clearInterval(liveTicker); liveTicker = null; }
+  }
+
+  // While the open chat runs, its send button is the stop button.
+  function syncSendButton() {
+    var busy = state.busy && !state.stopped && onChatPage();
+    $("composer").classList.toggle("busy", busy);
+    $("send-btn").disabled = state.busy && !busy;
+    $("send-btn").querySelector("use").setAttribute("href", busy ? "#i-stop" : "#i-send");
+    $("send-btn").setAttribute("aria-label", busy ? "停止生成" : "发送");
+  }
+
+  /* ---------- token 用量 ---------- */
+
+  function sumUsage(list) {
+    var total = { input: 0, output: 0, reasoning: 0, cached: 0, thinkMs: 0, calls: 0 };
+    list.forEach(function (m) {
+      if (m.thinkMs != null) total.thinkMs += Number(m.thinkMs);
+      if (!m.usage) return;
+      total.calls += 1;
+      total.input += Number(m.usage.input) || 0;
+      total.output += Number(m.usage.output) || 0;
+      total.reasoning += Number(m.usage.reasoning) || 0;
+      total.cached += Number(m.usage.cached) || 0;
+    });
+    return total;
+  }
+
+  function usageLine(u) {
+    var parts = ["输入 " + fmtNum(u.input), "输出 " + fmtNum(u.output)];
+    if (u.reasoning) parts.push("其中推理 " + fmtNum(u.reasoning));
+    if (u.cached) parts.push("缓存命中 " + fmtNum(u.cached));
+    return parts.join(" · ");
+  }
+
+  function fmtNum(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+
+  // The turn holding this message: every assistant step since its user message.
+  function openUsage(message) {
+    var at = state.messages.indexOf(message);
+    var from = at;
+    while (from > 0 && state.messages[from - 1].role !== "user") from--;
+    var steps = state.messages.slice(from, at + 1).filter(function (m) { return m.role === "assistant"; });
+    var assistants = state.messages.filter(function (m) { return m.role === "assistant"; });
+    var turn = sumUsage(steps);
+    var session = sumUsage(assistants);
+    var body = $("usage-body");
+    body.textContent = "";
+    function section(title, lines) {
+      var h = document.createElement("div");
+      h.className = "usage-title";
+      h.textContent = title;
+      body.appendChild(h);
+      lines.forEach(function (text) {
+        var p = document.createElement("div");
+        p.className = "usage-line";
+        p.textContent = text;
+        body.appendChild(p);
+      });
+    }
+    if (!turn.calls) {
+      section("本轮", ["服务商未提供用量数据" + (turn.thinkMs ? "；思考 " + formatSeconds(turn.thinkMs) : "")]);
+    } else {
+      section("本轮（" + steps.length + " 次模型调用）", [
+        "合计 " + fmtNum(turn.input + turn.output) + " tokens",
+        usageLine(turn),
+      ].concat(turn.thinkMs ? ["思考 " + formatSeconds(turn.thinkMs)] : []));
+      if (steps.length > 1) {
+        section("每一步", steps.map(function (m, i) {
+          return (i + 1) + ". " + (m.usage ? usageLine(m.usage) : "未提供") +
+            (m.thinkMs != null ? " · 思考 " + formatSeconds(m.thinkMs) : "");
+        }));
+      }
+    }
+    if (session.calls) {
+      section("整个对话", ["合计 " + fmtNum(session.input + session.output) + " tokens · " + session.calls + " 次调用", usageLine(session)]);
+    }
+    $("usage-modal").classList.remove("hidden");
   }
 
   var renderTimer = null;
@@ -1282,6 +1426,10 @@
             return true;
           }).map(function (m) {
             var item = { role: m.role, content: cleanText(m.content), thought: cleanText(m.thought), step: stepIndex };
+            if (m.role === "assistant") {
+              if (m.thinkMs != null) item.thinkMs = Number(m.thinkMs);
+              if (m.usage) item.usage = m.usage;
+            }
             if (m.role === "assistant" && m.tool_calls && m.tool_calls.length) {
               item.toolCalls = m.tool_calls.map(function (c) {
                 return { id: c.id, name: c.function && c.function.name, arguments: c.function && c.function.arguments, result: resultsById[c.id] || "", state: "over" };
@@ -1333,8 +1481,68 @@
 
   function agentKindOf(agent) { return agent.id === "main" ? "chat" : agent.id; }
 
+  /* The composer is shared by the main pages. On the chat page it talks to
+     the open chat; on a side page (智能体/创作/云盘/我的) it always starts a new
+     one, addressed to state.sideAgent, and on 云盘 › 设备目录 bound to the
+     folder being browsed. */
+  var COMPOSER_TABS = ["agents", "create", "cloud", "profile"];
+
+  function onChatPage() { return state.page === "chat"; }
+
+  function syncComposer() {
+    var show = onChatPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
+    $("composer").classList.toggle("hidden", !show);
+    syncSendButton();
+    syncAgentChip();
+    renderMentionList();
+  }
+
+  // The folder a side-page message is bound to: the active device folder,
+  // while 云盘 › 设备目录 is on screen.
+  function composerFolder() {
+    if (onChatPage() || state.page || state.tab !== "cloud" || state.cloudSub !== "device") return null;
+    return state.deviceAuthorized ? state.activeDeviceEntry : null;
+  }
+
+  function composerIsNew() {
+    return !onChatPage() || (!state.sessionId && !state.messages.length && !state.busy);
+  }
+
+  function composerAgent() { return onChatPage() ? state.agentKind : state.sideAgent; }
+
+  // Start the new chat a side-page message asked for, then send it there.
+  function sendFromSidePage() {
+    var text = $("input-textarea").value.trim();
+    if (!text) return;
+    if (state.busy) { placeholder("当前对话还在进行，请稍后"); return; }
+    var kind = state.sideAgent;
+    var folder = composerFolder();
+    state.sideAgent = "auto";
+    if (kind === "operator" && !folder) {
+      $("input-textarea").value = "";
+      updateComposerFromInput();
+      runUiCommand(text);
+      return;
+    }
+    var started = folder
+      ? newSessionForWorkspace(folder.path, folder.name || folder.path)
+      : Promise.resolve(newSession() || true);
+    started.then(function (ok) {
+      if (!ok) { $("input-textarea").value = text; updateComposerFromInput(); return; }
+      // "auto" means the new-chat default, which the setting may make main.
+      if (!folder && kind !== "auto") setNewChatAgent(kind);
+      $("input-textarea").value = text;
+      send();
+    });
+  }
+
   // Who answers an unsent new chat; a started conversation keeps its agent.
   function setNewChatAgent(kind) {
+    if (!onChatPage()) {
+      state.sideAgent = kind;
+      syncAgentChip();
+      return;
+    }
     state.agentKind = kind;
     $("chat-title").textContent = agentTitle(kind) || "Mobile Agent";
     syncDataPageButton();
@@ -1343,11 +1551,18 @@
   }
 
   function syncAgentChip() {
-    // A folder chat always goes to the file agent; its badge already says so.
-    var show = !state.sessionId && state.messages.length === 0 && state.agentKind !== "auto" &&
-      !state.pendingWorkspacePath;
-    $("agent-chip").classList.toggle("hidden", !show);
-    if (show) $("agent-chip-label").textContent = "交给 " + (agentTitle(state.agentKind) || "Mobile Agent");
+    var folder = composerFolder();
+    var label = "";
+    if (folder) {
+      label = "在「" + (folder.name || folder.path) + "」中 · " + agentTitle("workspace");
+    } else if (composerIsNew() && composerAgent() !== "auto" && !(onChatPage() && state.pendingWorkspacePath)) {
+      // A folder chat always goes to the file agent; its badge already says so.
+      label = "交给 " + (agentTitle(composerAgent()) || "Mobile Agent");
+    }
+    $("agent-chip").classList.toggle("hidden", !label);
+    // Only a chosen agent can be cleared; the folder follows the page.
+    $("agent-chip-clear").classList.toggle("hidden", !!folder);
+    $("agent-chip-label").textContent = label;
   }
 
   function findAgent(token) {
@@ -1361,7 +1576,7 @@
 
   // "@query" alone in an unsent new chat's input lists the matching agents.
   function currentMention() {
-    if (state.sessionId || state.busy || state.messages.length || state.pendingWorkspacePath) return null;
+    if (!composerIsNew() || composerFolder() || (onChatPage() && state.pendingWorkspacePath)) return null;
     var m = /^@(\S*)$/.exec($("input-textarea").value);
     return m ? m[1].toLowerCase() : null;
   }
@@ -2749,7 +2964,9 @@
 
   function setComposerMode(mode) {
     state.composerMode = mode;
-    $("composer").className = "mode-" + mode;
+    var node = $("composer");
+    node.classList.remove("mode-normal", "mode-content");
+    node.classList.add("mode-" + mode);
   }
 
   function autoResizeInput() {
@@ -2931,6 +3148,7 @@
   }
 
   function send() {
+    if (!onChatPage()) { sendFromSidePage(); return; }
     if (state.busy) return;
     var text = $("input-textarea").value.trim();
     if (!state.sessionId && !state.messages.length) {
@@ -2952,8 +3170,10 @@
     }
     state.busy = true;
     state.stopped = false;
-    $("send-btn").disabled = true;
-    $("stop-btn").classList.remove("hidden");
+    state.turnStart = Date.now();
+    setPhase("wait");
+    startTicker();
+    syncSendButton();
     $("input-textarea").value = "";
     setComposerMode("normal");
     autoResizeInput();
@@ -3018,6 +3238,7 @@
           assistant = { role: "assistant", step: seq, content: "", thought: "", toolCalls: [] };
           state.messages.push(assistant);
         }
+        setPhase("wait");
         scheduleRender();
         return;
       }
@@ -3025,7 +3246,16 @@
         scheduleRender();
         return;
       }
+      if (event.type === "stats") {
+        // The server's numbers for the step that just finished its model call.
+        if (event.thinkMs != null) assistant.thinkMs = Number(event.thinkMs);
+        if (event.usage) assistant.usage = event.usage;
+        scheduleRender();
+        return;
+      }
       if (event.type === "reasoning") {
+        if (!assistant.thinkStart) assistant.thinkStart = Date.now();
+        if (!state.phase || state.phase.kind !== "think") { setPhase("think"); scheduleRender(); }
         assistant.thought += deltaText(event.delta);
         scheduleRender();
         return;
@@ -3048,21 +3278,26 @@
           };
         });
         assistant.toolCalls = assistant.toolCalls.concat(calls);
+        endThinking(assistant);
         scheduleRender();
         return;
       }
       if (event.type === "tool_start") {
         var tc = findToolCall(assistant, event.id);
         if (tc) tc.state = "on";
+        setPhase("tool", tc && tc.name);
         scheduleRender();
         return;
       }
       if (event.type === "tool_end") {
         var tc2 = findToolCall(assistant, event.id);
         if (tc2) { tc2.state = "over"; tc2.result = event.content || ""; }
+        setPhase("wait");
         scheduleRender();
         return;
       }
+      endThinking(assistant);
+      if (!state.phase || state.phase.kind !== "write") setPhase("write");
       assistant.content += deltaText(event.delta);
       scheduleRender();
     }).then(function (result) {
@@ -3110,8 +3345,8 @@
       }
       state.busy = false;
       state.stopped = false;
-      $("send-btn").disabled = false;
-      $("stop-btn").classList.add("hidden");
+      stopTicker();
+      syncSendButton();
       renderMessages();
       if (uiCommandText) {
         syncAgentChip();
@@ -3124,8 +3359,13 @@
   function stop() {
     if (!state.busy) return;
     state.stopped = true;
-    $("stop-btn").classList.add("hidden");
+    syncSendButton();
     flushRender();
+  }
+
+  // Live estimate until the server's stats event replaces it.
+  function endThinking(assistant) {
+    if (assistant.thinkStart && assistant.thinkMs == null) assistant.thinkMs = Date.now() - assistant.thinkStart;
   }
 
   /* ---------- 设置 ---------- */
@@ -3788,14 +4028,17 @@
       if (state.deviceAuthorized && activeId) {
         var active = null;
         for (var i = 0; i < entries.length; i++) if (entries[i].id === activeId) active = entries[i];
+        state.activeDeviceEntry = active;
         if (active) {
           $("device-browser").classList.remove("hidden");
           if (!state.devicePath) loadDirPath("device", "");
         }
       } else {
+        state.activeDeviceEntry = null;
         $("device-browser").classList.add("hidden");
       }
       $("device-picker").classList.add("hidden");
+      syncAgentChip();
     }).catch(showError);
   }
 
@@ -3965,6 +4208,7 @@
       setComposerMode("normal");
       autoResizeInput();
       $("input-textarea").focus();
+      return true;
     });
   }
 
@@ -4061,6 +4305,7 @@
     if (sub === "dedicated") refreshDedicated();
     if (sub === "device") refreshDevice();
     if (sub === "adb") refreshAdbStatus();
+    syncAgentChip();
   }
 
   // Kotlin pushes status changes here via H5UiBridge.emit (no polling).
@@ -4406,8 +4651,15 @@
     bindVoiceLongPress($("input-textarea"));
     $("plus-btn").onclick = function () { openPanel("attachment-menu"); };
     each(".attachment-item", function (node) { handleAttachment(node.dataset.kind); });
-    $("send-btn").onclick = send;
-    $("stop-btn").onclick = stop;
+    $("send-btn").onclick = function () {
+      if (onChatPage() && state.busy) stop();
+      else if (onChatPage()) send();
+      else sendFromSidePage();
+    };
+    $("usage-close-btn").onclick = function () { $("usage-modal").classList.add("hidden"); };
+    $("usage-modal").onclick = function (event) {
+      if (event.target === $("usage-modal")) $("usage-modal").classList.add("hidden");
+    };
 
     each(".settings-row", function (node) { openSettingsItem(node.dataset.item); });
     $("back-btn").onclick = backFromSettingsItem;
