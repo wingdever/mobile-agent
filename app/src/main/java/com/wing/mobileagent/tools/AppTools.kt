@@ -48,14 +48,14 @@ class AppTools(
     private val filesDir: File,
     private val databaseFile: File,
     private val permissions: PermissionGate,
-    /** The user guide (assets/docs/app-guide.md), for app.guide. */
+    /** The user guide (assets/docs/app-guide.md), for app_guide. */
     private val guide: () -> String,
 ) {
     companion object {
         /** Agents that run or manage the app: not editable by an agent. */
         val PROTECTED_AGENTS = setOf("manager", "operator")
         /** Tool groups only the user may grant. */
-        private val PRIVILEGED_PREFIXES = listOf("app.", "ui.")
+        private val PRIVILEGED_PREFIXES = listOf("app_", "ui_")
         private const val LIST_DEFAULT = 50
         private const val LIST_MAX = 200
         private const val PREVIEW_TITLES = 20
@@ -73,39 +73,39 @@ class AppTools(
     private val json = JsonCodec.json
 
     fun specs(): List<JsonObject> = listOf(
-        spec("app.guide", "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它"),
-        spec("app.settings.get", "读取本应用全部设置：当前值、含义与可选值"),
-        spec("app.settings.set", "修改一项应用设置（需用户确认）",
+        spec("app_guide", "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它"),
+        spec("app_settings_get", "读取本应用全部设置：当前值、含义与可选值"),
+        spec("app_settings_set", "修改一项应用设置（需用户确认）",
             "group" to str("设置组，如 chat、uiAssistant"),
             "key" to str("设置项，如 newAgent"),
             "value" to str("新值：true/false、数字、可选值之一；null 恢复默认"),
             required = listOf("group", "key", "value")),
-        spec("app.agents.list", "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改"),
-        spec("app.agents.get", "读取一个智能体的完整配置（含指令）",
+        spec("app_agents_list", "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改"),
+        spec("app_agents_get", "读取一个智能体的完整配置（含指令）",
             "id" to str("智能体 id"), required = listOf("id")),
-        spec("app.agents.save", "新建或修改一个智能体（需用户确认）。不传 id 为新建；传 id 为修改，未给出的字段保持不变",
+        spec("app_agents_save", "新建或修改一个智能体（需用户确认）。不传 id 为新建；传 id 为修改，未给出的字段保持不变",
             "id" to str("要修改的智能体 id；新建时省略"),
             "name" to str("名称，24 字以内"),
             "description" to str("用途，一句话；自动选择据此分配消息"),
             "instructions" to str("系统指令"),
-            "tools" to strArray("工具名列表，取自 app.agents.list 中已有工具"),
+            "tools" to strArray("工具名列表，取自 app_agents_list 中已有工具"),
             required = emptyList()),
-        spec("app.agents.delete", "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
+        spec("app_agents_delete", "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
             "id" to str("智能体 id"), required = listOf("id")),
-        spec("app.sessions.list", "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
+        spec("app_sessions_list", "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
             "query" to str("标题包含的关键词"),
             "agent" to str("智能体 id，如 translator；main 为通用对话"),
             "older_than_days" to num("只列出超过这么多天未更新的对话"),
             "limit" to num("最多返回条数，缺省 $LIST_DEFAULT"),
             required = emptyList()),
-        spec("app.sessions.rename", "重命名一个对话（需用户确认）",
+        spec("app_sessions_rename", "重命名一个对话（需用户确认）",
             "id" to num("对话 id"), "title" to str("新标题"), required = listOf("id", "title")),
-        spec("app.sessions.trash", "把对话移到回收站（需用户确认）；${SessionTrash.TRASH_DAYS} 天内可在 设置 › 回收站 恢复",
-            "ids" to numArray("对话 id 列表，取自 app.sessions.list"), required = listOf("ids")),
-        spec("app.sessions.restore", "把回收站里的对话恢复",
-            "ids" to numArray("对话 id 列表，取自 app.trash.list"), required = listOf("ids")),
-        spec("app.trash.list", "列出回收站里的对话及其自动清除时间"),
-        spec("app.storage", "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小"),
+        spec("app_sessions_trash", "把对话移到回收站（需用户确认）；${SessionTrash.TRASH_DAYS} 天内可在 设置 › 回收站 恢复",
+            "ids" to numArray("对话 id 列表，取自 app_sessions_list"), required = listOf("ids")),
+        spec("app_sessions_restore", "把回收站里的对话恢复",
+            "ids" to numArray("对话 id 列表，取自 app_trash_list"), required = listOf("ids")),
+        spec("app_trash_list", "列出回收站里的对话及其自动清除时间"),
+        spec("app_storage", "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小"),
     )
 
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
@@ -115,26 +115,26 @@ class AppTools(
             val (display, warning) = approvalText(call.name, args)
             if (!permissions.authorize(call.name, args.toString(), emit, display, warning)) return "permission denied"
             when (call.name) {
-                "app.guide" -> guideText()
-                "app.settings.get" -> settingsText()
-                "app.settings.set" -> setSetting(args)
-                "app.agents.list" -> agentsText()
-                "app.agents.get" -> studio().get(requireId(args)).toString()
-                "app.agents.save" -> saveAgent(args)
-                "app.agents.delete" -> {
+                "app_guide" -> guideText()
+                "app_settings_get" -> settingsText()
+                "app_settings_set" -> setSetting(args)
+                "app_agents_list" -> agentsText()
+                "app_agents_get" -> studio().get(requireId(args)).toString()
+                "app_agents_save" -> saveAgent(args)
+                "app_agents_delete" -> {
                     val id = guardAgent(requireId(args))
                     val result = studio().delete(id)
                     if (result["restoredBuiltin"]?.jsonPrimitive?.content == "true") "ok, 已恢复内置版本：$id" else "ok, 已删除：$id"
                 }
-                "app.sessions.list" -> sessionsText(args)
-                "app.sessions.rename" -> {
+                "app_sessions_list" -> sessionsText(args)
+                "app_sessions_rename" -> {
                     val session = liveSession(args.long("id") ?: throw IllegalArgumentException("id 不能为空"))
                     val title = args.string("title")?.trim()?.takeIf { it.isNotEmpty() }
                         ?: throw IllegalArgumentException("title 不能为空")
                     dao.updateSession(session.copy(title = title.take(80)))
                     "ok"
                 }
-                "app.sessions.trash" -> {
+                "app_sessions_trash" -> {
                     val current = coroutineContext[CurrentSession]?.id
                     require(current == null || current !in idList(args)) {
                         "不能把正在进行的这个对话移到回收站；请先结束本对话，再在其他对话里处理"
@@ -142,9 +142,9 @@ class AppTools(
                     val sessions = idList(args).map { liveSession(it) }
                     "ok, 已移到回收站 ${trash.trash(sessions.map { it.id })} 个对话；${SessionTrash.TRASH_DAYS} 天内可恢复"
                 }
-                "app.sessions.restore" -> "ok, 已恢复 ${trash.restore(idList(args))} 个对话"
-                "app.trash.list" -> trashText()
-                "app.storage" -> storageText()
+                "app_sessions_restore" -> "ok, 已恢复 ${trash.restore(idList(args))} 个对话"
+                "app_trash_list" -> trashText()
+                "app_storage" -> storageText()
                 else -> "unknown tool: ${call.name}"
             }
         }.getOrElse { "error: ${it.message}" }
@@ -153,28 +153,28 @@ class AppTools(
     // ---- approval text: what the user is asked to allow ----
 
     private suspend fun approvalText(name: String, args: JsonObject): Pair<String?, String?> = when (name) {
-        "app.settings.set" -> {
+        "app_settings_set" -> {
             val key = "${args.string("group")}.${args.string("key")}"
             "将修改设置 $key 为 ${args.string("value")}" + (SETTING_LABELS[key]?.let { "\n（$it）" } ?: "") to null
         }
-        "app.agents.save" -> {
+        "app_agents_save" -> {
             val id = args.string("id")?.takeIf { it.isNotBlank() }
             val name = args.string("name") ?: id?.let { runCatching { profiles.get(it).name }.getOrNull() } ?: "?"
             val tools = (args["tools"] as? JsonArray)?.joinToString("、") { it.jsonPrimitive.content }
             (if (id == null) "将新建智能体「$name」" else "将修改智能体「$name」($id)") +
                 (tools?.let { "\n工具：${it.ifEmpty { "无" }}" } ?: "") to null
         }
-        "app.agents.delete" -> {
+        "app_agents_delete" -> {
             val id = args.string("id").orEmpty()
             val name = runCatching { profiles.get(id).name }.getOrDefault(id)
             "将删除智能体「$name」($id)；若为内置智能体，则恢复为默认版本" to "用户创建的智能体删除后不可恢复；已有对话不受影响。"
         }
-        "app.sessions.rename" -> {
+        "app_sessions_rename" -> {
             val id = args.long("id")
             val old = id?.let { dao.getSession(it)?.title } ?: "?"
             "将把对话「$old」重命名为「${args.string("title")}」" to null
         }
-        "app.sessions.trash" -> {
+        "app_sessions_trash" -> {
             val sessions = runCatching { idList(args) }.getOrDefault(emptyList()).mapNotNull { dao.getSession(it) }
             val shown = sessions.take(PREVIEW_TITLES).joinToString("\n") { "· ${it.title}" }
             val more = if (sessions.size > PREVIEW_TITLES) "\n…等共 ${sessions.size} 个" else ""

@@ -26,12 +26,12 @@ class AgentStudioTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val tools = listOf(
-        ToolInfo("note.list", "列出", "灵感记忆"),
-        ToolInfo("note.delete", "删除", "灵感记忆"),
-        ToolInfo("ui.view", "看界面", "界面操作"),
-        ToolInfo("ui.act", "操作界面", "界面操作"),
-        ToolInfo("app.sessions.trash", "移到回收站", "应用管理"),
-        ToolInfo("app.sessions.list", "列出对话", "应用管理"),
+        ToolInfo("note_list", "列出", "灵感记忆"),
+        ToolInfo("note_delete", "删除", "灵感记忆"),
+        ToolInfo("ui_view", "看界面", "界面操作"),
+        ToolInfo("ui_act", "操作界面", "界面操作"),
+        ToolInfo("app_sessions_trash", "移到回收站", "应用管理"),
+        ToolInfo("app_sessions_list", "列出对话", "应用管理"),
     )
 
     private fun studio(user: File, builtin: File): Pair<AgentStudio, ProfileRegistry> {
@@ -55,14 +55,14 @@ class AgentStudioTest {
     @Test fun createWritesAProfileTheRegistryReads() {
         val user = tmp.newFolder("user"); val builtin = tmp.newFolder("builtin")
         val (studio, registry) = studio(user, builtin)
-        val id = save(studio, "name" to "单词教练", "description" to "背单词", "instructions" to "每次出 5 个词", "tools" to listOf("note.list", "note.delete"))
+        val id = save(studio, "name" to "单词教练", "description" to "背单词", "instructions" to "每次出 5 个词", "tools" to listOf("note_list", "note_delete"))
         assertTrue(id, id.startsWith("agent-"))
         val profile = registry.get(id)
         assertEquals("单词教练", profile.name)
         assertEquals("每次出 5 个词", profile.instructions)
-        assertEquals(listOf("note.list", "note.delete"), profile.tools)
+        assertEquals(listOf("note_list", "note_delete"), profile.tools)
         // Destructive tools default to ask; others carry no explicit level.
-        assertEquals(mapOf("note.delete" to "ask"), profile.permissions)
+        assertEquals(mapOf("note_delete" to "ask"), profile.permissions)
         assertFalse(File(user, ".$id.tmp").exists())
     }
 
@@ -76,16 +76,16 @@ class AgentStudioTest {
     @Test fun editKeepsFieldsTheFormDoesNotShow() {
         val user = tmp.newFolder("user"); val builtin = tmp.newFolder("builtin")
         File(builtin, "note").mkdirs()
-        File(builtin, "note/config.json").writeText("""{"name":"灵感记忆","model":"m1","provider":"p1","persona":"温和","permissions":{"tools":{"note.list":"allow"}}}""")
-        File(builtin, "note/tools.json").writeText("""["note.list"]""")
+        File(builtin, "note/config.json").writeText("""{"name":"灵感记忆","model":"m1","provider":"p1","persona":"温和","permissions":{"tools":{"note_list":"allow"}}}""")
+        File(builtin, "note/tools.json").writeText("""["note_list"]""")
         val (studio, registry) = studio(user, builtin)
-        save(studio, "id" to "note", "name" to "我的记忆", "instructions" to "新指令", "tools" to listOf("note.list"))
+        save(studio, "id" to "note", "name" to "我的记忆", "instructions" to "新指令", "tools" to listOf("note_list"))
         val profile = registry.get("note")
         assertEquals("我的记忆", profile.name)
         assertEquals("m1", profile.model.name)
         assertEquals("p1", profile.model.provider)
         assertEquals("温和", profile.persona)
-        assertEquals("allow", profile.permissions["note.list"])
+        assertEquals("allow", profile.permissions["note_list"])
         val got = studio.get("note")
         assertTrue(got["builtin"]!!.jsonPrimitive.content.toBoolean())
         assertTrue(got["custom"]!!.jsonPrimitive.content.toBoolean())
@@ -107,12 +107,12 @@ class AgentStudioTest {
     @Test fun toolsThatChangeTheAppAskByDefault() {
         val user = tmp.newFolder("user"); val builtin = tmp.newFolder("builtin")
         val (studio, registry) = studio(user, builtin)
-        val id = save(studio, "name" to "Cleaner", "tools" to listOf("app.sessions.trash", "app.sessions.list", "ui.act", "note.list"))
+        val id = save(studio, "name" to "Cleaner", "tools" to listOf("app_sessions_trash", "app_sessions_list", "ui_act", "note_list"))
         val levels = registry.get(id).permissions
-        assertEquals("ask", levels["app.sessions.trash"])
-        assertEquals("ask", levels["ui.act"])
-        assertEquals(null, levels["app.sessions.list"])
-        assertEquals(null, levels["note.list"])
+        assertEquals("ask", levels["app_sessions_trash"])
+        assertEquals("ask", levels["ui_act"])
+        assertEquals(null, levels["app_sessions_list"])
+        assertEquals(null, levels["note_list"])
     }
 
     @Test fun aliasIdsAreReserved() {
@@ -126,7 +126,7 @@ class AgentStudioTest {
     @Test fun toolListCarriesGroups() {
         val (studio, _) = studio(tmp.newFolder("user"), tmp.newFolder("builtin"))
         val list = studio.toolList()["tools"]!!.jsonArray.map { it.jsonObject }
-        assertEquals(listOf("note.list", "note.delete", "ui.view", "ui.act", "app.sessions.trash", "app.sessions.list"), list.map { it["name"]!!.jsonPrimitive.content })
+        assertEquals(listOf("note_list", "note_delete", "ui_view", "ui_act", "app_sessions_trash", "app_sessions_list"), list.map { it["name"]!!.jsonPrimitive.content })
         assertEquals("应用管理", (list.last()["group"] as JsonPrimitive).content)
     }
 }

@@ -677,7 +677,7 @@ app-shell
 
 **灵感记忆**
 
-- **note-create-entry**：创作页的 note 入口，新建 `agent_kind` 为 `note` 的会话，聊天页标题显示「灵感记忆」；该会话持有 `note.list` / `note.read` / `note.create` / `note.update` / `note.delete` 五个工具，由 agent 按用户意图记录或整理笔记。
+- **note-create-entry**：创作页的 note 入口，新建 `agent_kind` 为 `note` 的会话，聊天页标题显示「灵感记忆」；该会话持有 `note_list` / `note_read` / `note_create` / `note_update` / `note_delete` 五个工具，由 agent 按用户意图记录或整理笔记。
 - **notes-menu-item**：「我的」页的灵感记忆入口，打开 `notes-page` 并以 `note.list` 拉取笔记，按 `updatedAt` 倒序逐条渲染，标题、完整描述、记录与修改时间默认展开显示，空结果显示 `notes-empty`。
 - **notes-new-btn**：打开空白 `note-editor-page` 新建笔记。
 - **notes-edit**：常显的 SVG 编辑图标，打开 `note-editor-page`，以 `note.get` 回显该条标题与内容。
@@ -689,7 +689,7 @@ app-shell
 
 **日常记录**
 
-- **record-create-entry**：创作页的 record 入口，新建 `agent_kind` 为 `record` 的会话，聊天页标题显示「日常记录」；该会话持有 `record.add` / `record.list` / `record.read` / `record.update` / `record.delete` 五个工具，由 agent 把用户说的话记为一条记录。记录时刻由数据层在写入时生成，模型不传时间，也不修改已有记录的时刻。
+- **record-create-entry**：创作页的 record 入口，新建 `agent_kind` 为 `record` 的会话，聊天页标题显示「日常记录」；该会话持有 `record_add` / `record_list` / `record_read` / `record_update` / `record_delete` 五个工具，由 agent 把用户说的话记为一条记录。记录时刻由数据层在写入时生成，模型不传时间，也不修改已有记录的时刻。
 - **sidebar-record-btn**：从侧栏直接新建日常记录会话，聊天页标题显示「日常记录」；从任意下钻页均可使用。
 - **records-menu-item**：「我的」页的日常记录入口，打开 `records-page` 并以 `record.list` 拉取记录，按 `time` 倒序逐条渲染 `yyyy-MM-dd HH:mm` 与事件正文，空结果显示 `records-empty`。正文以 `textContent` 渲染为纯文本并保留换行，不解析 HTML。
 - **records-new-btn**：打开空白 `record-editor-page` 新建记录，时刻显示当前时间且只读。
@@ -742,7 +742,7 @@ app-shell
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
 - **device-unlock**：未授予「所有文件访问权限」时进入设备目录页即常驻显示（非整页遮罩，目录列表仍可见）；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权，已授权则隐藏引导条。会话下拉未授权时不显示「新建会话」，只提示需先授权。
 - **dir-entry-chat**：下拉该设备目录归属的会话表（`session.list` 按 `workspacePath` 过滤）；点会话打开历史，`dir-session-new` 新建会话并在首次 `chat.send` 传 `workspacePath` 自动绑定 workspace。`chat-workspace` 回显目录名，绑定目录被移除时标记失效并提示重新绑定。
-- 工具审批弹层：默认全部工具不弹，仅 `fs.delete` 与 `note.delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
+- 工具审批弹层：默认全部工具不弹，仅 `fs_delete` 与 `note_delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
 
 **设置与服务**
 

@@ -50,7 +50,7 @@ class MemoryStoreTest {
         store.add("用户在杭州")
         val prompt = store.promptText()
         assertTrue(prompt.contains("[1] 用户在杭州"))
-        assertTrue(prompt.contains("memory.save"))
+        assertTrue(prompt.contains("memory_save"))
     }
 
     @Test fun toolsSaveUpdateForget() = runBlocking {
@@ -58,11 +58,11 @@ class MemoryStoreTest {
         val gate = PermissionGate(File(tmp.root, "permissions.json"), ApprovalBus())
         val tools = MemoryTools(store, gate)
         fun call(name: String, args: String) = runBlocking { tools.execute(ToolCall("c", name, args)) {} }
-        assertEquals("已记住 [1] 用户养了一只猫", call("memory.save", """{"text":"用户养了一只猫"}"""))
-        assertEquals("已更新 [1] 用户养了两只猫", call("memory.update", """{"id":"1","text":"用户养了两只猫"}"""))
-        assertEquals("已忘记 [1]", call("memory.forget", """{"id":"[1]"}"""))
-        assertTrue(call("memory.forget", """{"id":"1"}""").startsWith("没有这条记忆"))
-        assertTrue(call("memory.save", """{"text":""}""").startsWith("error:"))
+        assertEquals("已记住 [1] 用户养了一只猫", call("memory_save", """{"text":"用户养了一只猫"}"""))
+        assertEquals("已更新 [1] 用户养了两只猫", call("memory_update", """{"id":"1","text":"用户养了两只猫"}"""))
+        assertEquals("已忘记 [1]", call("memory_forget", """{"id":"[1]"}"""))
+        assertTrue(call("memory_forget", """{"id":"1"}""").startsWith("没有这条记忆"))
+        assertTrue(call("memory_save", """{"text":""}""").startsWith("error:"))
         assertTrue(store.list().isEmpty())
     }
 }

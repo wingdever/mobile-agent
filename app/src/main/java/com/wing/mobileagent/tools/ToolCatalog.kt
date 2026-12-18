@@ -51,12 +51,12 @@ class ToolCatalog(
     suspend fun execute(call: ToolCall, offered: Set<String>, root: File?, emit: (RpcEvent) -> Unit): String {
         if (call.name !in offered) return "unknown tool: ${call.name}"
         return when {
-            call.name.startsWith("note.") -> notes.execute(call, emit)
-            call.name.startsWith("record.") -> records.execute(call, emit)
-            call.name.startsWith("ui.") -> ui.execute(call, emit)
-            call.name.startsWith("app.") -> app.execute(call, emit)
+            call.name.startsWith("note_") -> notes.execute(call, emit)
+            call.name.startsWith("record_") -> records.execute(call, emit)
+            call.name.startsWith("ui_") -> ui.execute(call, emit)
+            call.name.startsWith("app_") -> app.execute(call, emit)
             call.name in WebTools.TOOLS -> web.execute(call, emit)
-            call.name.startsWith("memory.") && memory != null -> memory.execute(call, emit)
+            call.name.startsWith("memory_") && memory != null -> memory.execute(call, emit)
             else -> files.execute(call, root, emit)
         }
     }
@@ -71,7 +71,7 @@ class ToolCatalog(
 
         fun JsonObject.toolName(): String? = obj("function")?.string("name")
 
-        fun groupOf(name: String): String = when (if (name in WebTools.TOOLS) "web" else name.substringBefore('.')) {
+        fun groupOf(name: String): String = when (ToolNames.group(name)) {
             "fs" -> "文件"
             "note" -> "灵感记忆"
             "record" -> "日常记录"

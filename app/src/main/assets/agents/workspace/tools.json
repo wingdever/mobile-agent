@@ -1,1 +1,1 @@
-["fs.read", "fs.write", "fs.list", "fs.mkdir", "fs.move", "fs.delete", "fs.search", "fs.stat"]
+["fs_read", "fs_write", "fs_list", "fs_mkdir", "fs_move", "fs_delete", "fs_search", "fs_stat"]

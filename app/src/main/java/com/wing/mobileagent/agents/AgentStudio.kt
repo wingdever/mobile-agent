@@ -3,6 +3,7 @@ package com.wing.mobileagent.agents
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.askJson
 import com.wing.mobileagent.core.string
+import com.wing.mobileagent.tools.ToolNames
 import com.wing.mobileagent.core.stringOrNull
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
@@ -38,8 +39,8 @@ class AgentStudio(
         /** Ids with a meaning of their own: the router pseudo-agent. */
         private val RESERVED = setOf("auto")
         private val APP_READS = setOf(
-            "app.guide", "app.settings.get", "app.agents.list", "app.agents.get", "app.sessions.list",
-            "app.sessions.restore", "app.trash.list", "app.storage",
+            "app_guide", "app_settings_get", "app_agents_list", "app_agents_get", "app_sessions_list",
+            "app_sessions_restore", "app_trash_list", "app_storage",
         )
         private const val NAME_MAX = 24
         private const val DESCRIPTION_MAX = 120
@@ -81,7 +82,8 @@ class AgentStudio(
         val instructions = params.string("instructions")?.trim().orEmpty()
         require(instructions.length <= INSTRUCTIONS_MAX) { "指令过长" }
         val known = toolInfo().map { it.name }.toSet()
-        val chosen = (params["tools"] as? JsonArray)?.mapNotNull { it.stringOrNull()?.trim() }.orEmpty().distinct()
+        val chosen = (params["tools"] as? JsonArray)?.mapNotNull { it.stringOrNull()?.let(ToolNames::canonical) }
+            .orEmpty().distinct()
         val unknown = chosen.filterNot { it in known }
         require(unknown.isEmpty()) { "未知工具: ${unknown.joinToString()}" }
 
@@ -128,7 +130,7 @@ class AgentStudio(
     suspend fun draft(request: String): JsonObject {
         require(request.isNotBlank()) { "请描述想要的智能体" }
         // Drafts never propose the app-control groups; the user adds those by hand.
-        val offerable = toolInfo().filterNot { it.name.startsWith("ui.") || it.name.startsWith("app.") }
+        val offerable = toolInfo().filterNot { it.name.startsWith("ui_") || it.name.startsWith("app_") }
         val system = buildString {
             append("你帮用户设计一个手机端智能体（Agent Profile）。可用工具：\n")
             offerable.forEach { append("- ").append(it.name).append("：").append(it.description).append('\n') }
@@ -151,7 +153,7 @@ class AgentStudio(
     }
 
     // Keep explicit levels for listed tools; destructive tools and anything that
-    // changes the app (app.* writes, ui.act) default to ask.
+    // changes the app (app.* writes, ui_act) default to ask.
     private fun permissionsFor(base: JsonObject, chosen: List<String>): JsonObject {
         val existing = ((base["permissions"] as? JsonObject)?.get("tools") as? JsonObject) ?: JsonObject(emptyMap())
         return buildJsonObject {
@@ -166,8 +168,8 @@ class AgentStudio(
     }
 
     private fun asksByDefault(tool: String): Boolean =
-        tool.endsWith(".delete") || tool == "ui.act" ||
-            (tool.startsWith("app.") && tool !in APP_READS)
+        tool.endsWith("_delete") || tool == "ui_act" ||
+            (tool.startsWith("app_") && tool !in APP_READS)
 
     private fun newId(name: String): String {
         val slug = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').take(32)

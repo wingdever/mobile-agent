@@ -5,11 +5,11 @@
   "persona": "",
   "permissions": {
     "tools": {
-      "record.list": "allow",
-      "record.read": "allow",
-      "record.add": "allow",
-      "record.update": "allow",
-      "record.delete": "ask"
+      "record_list": "allow",
+      "record_read": "allow",
+      "record_add": "allow",
+      "record_update": "allow",
+      "record_delete": "ask"
     }
   }
 }

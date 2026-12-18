@@ -6,8 +6,8 @@
   "persona": "",
   "permissions": {
     "tools": {
-      "ui.view": "allow",
-      "ui.act": "allow"
+      "ui_view": "allow",
+      "ui_act": "allow"
     }
   }
 }

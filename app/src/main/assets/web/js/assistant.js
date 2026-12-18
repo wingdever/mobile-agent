@@ -34,7 +34,7 @@
   function closeCommandSheet() { $("command-sheet").classList.add("hidden"); }
 
   function describeUiStep(event) {
-    if (event.name === "ui.view") return "查看界面";
+    if (event.name === "ui_view" || event.name === "ui.view") return "查看界面";
     var args = {};
     try { args = JSON.parse(event.arguments || "{}"); } catch (e) {}
     var target = String(args.node_id || "").split("/").pop();

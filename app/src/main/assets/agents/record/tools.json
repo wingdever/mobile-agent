@@ -1,1 +1,1 @@
-["record.list", "record.read", "record.add", "record.update", "record.delete"]
+["record_list", "record_read", "record_add", "record_update", "record_delete"]

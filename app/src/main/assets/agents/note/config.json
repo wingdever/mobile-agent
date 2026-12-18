@@ -5,11 +5,11 @@
   "persona": "",
   "permissions": {
     "tools": {
-      "note.list": "allow",
-      "note.read": "allow",
-      "note.create": "allow",
-      "note.update": "allow",
-      "note.delete": "ask"
+      "note_list": "allow",
+      "note_read": "allow",
+      "note_create": "allow",
+      "note_update": "allow",
+      "note_delete": "ask"
     }
   }
 }

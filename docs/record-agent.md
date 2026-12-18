@@ -31,15 +31,15 @@ record 会话持有五个工具，命名与 RPC 命令共用：
 
 | 工具 | 参数 | 行为 | 权限 |
 |---|---|---|---|
-| `record.add` | `event` | 新增一条记录，`time` 由 store 生成，返回新 id | allow |
-| `record.list` | — | 列出全部记录（id、time、event），按 time 倒序 | allow |
-| `record.read` | `id` | 按 id 读取单条完整内容 | allow |
-| `record.update` | `id`, `event` | 修改指定记录的正文，`time` 不变 | allow |
-| `record.delete` | `id` | 按 id 永久删除一条记录 | ask |
+| `record_add` | `event` | 新增一条记录，`time` 由 store 生成，返回新 id | allow |
+| `record_list` | — | 列出全部记录（id、time、event），按 time 倒序 | allow |
+| `record_read` | `id` | 按 id 读取单条完整内容 | allow |
+| `record_update` | `id`, `event` | 修改指定记录的正文，`time` 不变 | allow |
+| `record_delete` | `id` | 按 id 永久删除一条记录 | ask |
 
-- 发现：用户要求修改或删除某条记录时，先 `record.list` 找到目标 id，必要时 `record.read` 看全文；用户陈述一件新事件时直接 `record.add`。
+- 发现：用户要求修改或删除某条记录时，先 `record_list` 找到目标 id，必要时 `record_read` 看全文；用户陈述一件新事件时直接 `record_add`。
 - 写入：`event` 取用户想记下的内容原文，`time` 不出现在工具参数里。
-- 删除：仅在用户明确要求时调用 `record.delete`，challenge 的 `display` 为目标事件正文摘要，`warning` 为不可恢复提示。
+- 删除：仅在用户明确要求时调用 `record_delete`，challenge 的 `display` 为目标事件正文摘要，`warning` 为不可恢复提示。
 - 所有记录按 `id` 定位，不使用文件路径，无越界面。
 
 ## 4. System prompt
@@ -105,7 +105,7 @@ record 会话注入最小提示段：说明当前 agent 负责记录日常；每
 - `data/RecordStore.kt`：`list()` / `get(id)` / `add(event)` / `update(id,event)` / `delete(id)`，供 RPC 与工具共用；`add` 内部生成 `time`，`update` 不触碰 `time`。
 - `tools/RecordTools.kt`：五个工具的规格与执行分支，调用权限判定；删除附 challenge 文案。
 - `tools/ToolRegistry.kt`：工具规格构造函数提为包级函数，供 note 与 record 共用。
-- `policy/PermissionGate.kt`：模板补齐五项工具权限，仅 `record.delete` 为 `ask`。
+- `policy/PermissionGate.kt`：模板补齐五项工具权限，仅 `record_delete` 为 `ask`。
 - `core/AgentCore.kt`：会话创建写入 `agent_kind`；`chat()` 按类型选工具集与 prompt；`listSessions` 返回 `agent_kind`。
 - `runtime/RuntimeHost.kt`：构造并注入 `RecordStore`、`RecordTools`。
 - `config/AppConfig.kt`：新增五条 record RPC 命令常量。
@@ -117,13 +117,13 @@ record 会话注入最小提示段：说明当前 agent 负责记录日常；每
 - 应用 targetSdk 35；记录数据全在应用私有数据库，不引入新的提权与外部存储依赖。
 - 数据库升级必须保留既有会话、消息与笔记；`agent_kind` 缺省值为 `chat`。
 - `time` 由服务端生成，工具不接受 time 参数，编辑不改写 time。
-- 工具权限默认 `allow`，仅 `record.delete` 为 `ask`；前端删除走二次确认，不经审批总线。
+- 工具权限默认 `allow`，仅 `record_delete` 为 `ask`；前端删除走二次确认，不经审批总线。
 - 事件正文按纯文本展示，不渲染 HTML；身份按 `id` 定位，不使用文件路径。
 
 ## 9. 验收
 
 - 创作页 record 入口、侧栏 record 入口进入日常记录会话，聊天页标题显示「日常记录」；历史 record 会话重开后仍是 record 身份。
-- 说出一件日常事件后，agent 调用 `record.add` 新增记录；「我的 → 日常记录」按记录时刻倒序显示时间与事件正文。
+- 说出一件日常事件后，agent 调用 `record_add` 新增记录；「我的 → 日常记录」按记录时刻倒序显示时间与事件正文。
 - 要求修改某条记录时，agent 先列出记录找到 id，更新后正文变化、时间不变、排序位置不变。
 - 要求删除时工具侧弹审批 challenge，确认后记录移除；审批文案含事件摘要与不可恢复警示。
 - 时间线页可新建、编辑、删除记录；删除弹二次确认，确认后刷新、取消不变；正文为空不保存。

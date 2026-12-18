@@ -25,32 +25,32 @@ class RecordTools(
     }
 
     fun specs(): List<JsonObject> = listOf(
-        toolSpec("record.list", "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序"),
-        toolSpec("record.read", "按 id 读取一条日常记录的完整内容", "id" to "记录 id"),
-        toolSpec("record.add", "新增一条日常记录，记录时刻由系统自动生成", "event" to "要记下的事件正文"),
-        toolSpec("record.update", "按 id 修改一条日常记录的事件正文，记录时刻不变", "id" to "记录 id", "event" to "修改后的事件正文"),
-        toolSpec("record.delete", "按 id 永久删除一条日常记录，不可恢复", "id" to "记录 id"),
+        toolSpec("record_list", "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序"),
+        toolSpec("record_read", "按 id 读取一条日常记录的完整内容", "id" to "记录 id"),
+        toolSpec("record_add", "新增一条日常记录，记录时刻由系统自动生成", "event" to "要记下的事件正文"),
+        toolSpec("record_update", "按 id 修改一条日常记录的事件正文，记录时刻不变", "id" to "记录 id", "event" to "修改后的事件正文"),
+        toolSpec("record_delete", "按 id 永久删除一条日常记录，不可恢复", "id" to "记录 id"),
     )
 
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments) }
             .getOrNull() as? JsonObject ?: return "invalid arguments"
         val id = args.long("id")
-        val display = if (call.name == "record.delete") {
+        val display = if (call.name == "record_delete") {
             id?.let { store.get(it)?.event }?.let { "将永久删除日常记录：$it" } ?: "将永久删除日常记录"
         } else null
-        val warning = if (call.name == "record.delete") "此操作不可恢复。" else null
+        val warning = if (call.name == "record_delete") "此操作不可恢复。" else null
         if (!permissions.authorize(call.name, args.toString(), emit, display, warning)) return "permission denied"
         return runCatching {
             when (call.name) {
-                "record.list" -> {
+                "record_list" -> {
                     val records = store.list()
                     if (records.isEmpty()) "暂无日常记录" else buildString {
                         append("id\ttime\tevent\n")
                         records.forEach { append("${it.id}\t${format(it.time)}\t${it.event}\n") }
                     }.trimEnd()
                 }
-                "record.read" -> {
+                "record_read" -> {
                     val recordId = id ?: throw IllegalArgumentException("id 不能为空")
                     val record = store.get(recordId) ?: throw IllegalArgumentException("记录不存在: $recordId")
                     buildJsonObject {
@@ -59,19 +59,19 @@ class RecordTools(
                         put("event", record.event)
                     }.toString()
                 }
-                "record.add" -> {
+                "record_add" -> {
                     val event = args.string("event")?.takeIf { it.isNotBlank() }
                         ?: throw IllegalArgumentException("event 不能为空")
                     "ok, record id=${store.add(event)}"
                 }
-                "record.update" -> {
+                "record_update" -> {
                     val recordId = id ?: throw IllegalArgumentException("id 不能为空")
                     val event = args.string("event")?.takeIf { it.isNotBlank() }
                         ?: throw IllegalArgumentException("event 不能为空")
                     if (!store.update(recordId, event)) throw IllegalArgumentException("记录不存在: $recordId")
                     "ok"
                 }
-                "record.delete" -> {
+                "record_delete" -> {
                     val recordId = id ?: throw IllegalArgumentException("id 不能为空")
                     if (!store.delete(recordId)) throw IllegalArgumentException("记录不存在: $recordId")
                     "ok"

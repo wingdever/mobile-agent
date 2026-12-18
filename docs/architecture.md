@@ -22,11 +22,12 @@
 - 命令名照搬 agent 的 `<domain>.<verb>` 子集，参数与事件形状遵循 agent-specs。
 - 会话可绑定设备目录对应的 workspace；绑定会话使用完整 `fs.*` 工具集（含 mkdir/move/delete/search/stat），未绑定会话使用基础三件套。工具 path 相对工作目录根解析，拒绝绝对与越界。
 - 绑定会话注入最小 system prompt 段说明工作目录与删除边界；会话绑定的目录被移除后保留历史并提示重新绑定。
-- 灵感记忆会话以 `sessions.agent_kind` 标记，与 workspace-agent 同为 `AgentCore` 的会话变体；持有 `note.list` / `note.read` / `note.create` / `note.update` / `note.delete` 工具并注入记录笔记的 system prompt 段。工具按 `id` 操作 `notes` 表，权限默认 allow，仅 `note.delete` 需逐次审批；审批文案含目标标题与不可恢复警示。
-- 日常记录会话以 `sessions.agent_kind = "record"` 标记，与 note 同为 `AgentCore` 的会话变体；持有 `record.list` / `record.read` / `record.add` / `record.update` / `record.delete` 工具并注入记录日常的 system prompt 段。每条记录由记录时刻与事件正文组成，时刻由 `RecordStore.add()` 在写入时生成，模型不传时间、`record.update` 不改时刻；权限默认 allow，仅 `record.delete` 需逐次审批，审批文案含事件摘要与不可恢复警示。
+- 灵感记忆会话以 `sessions.agent_kind` 标记，与 workspace-agent 同为 `AgentCore` 的会话变体；持有 `note_list` / `note_read` / `note_create` / `note_update` / `note_delete` 工具并注入记录笔记的 system prompt 段。工具按 `id` 操作 `notes` 表，权限默认 allow，仅 `note_delete` 需逐次审批；审批文案含目标标题与不可恢复警示。
+- 日常记录会话以 `sessions.agent_kind = "record"` 标记，与 note 同为 `AgentCore` 的会话变体；持有 `record_list` / `record_read` / `record_add` / `record_update` / `record_delete` 工具并注入记录日常的 system prompt 段。每条记录由记录时刻与事件正文组成，时刻由 `RecordStore.add()` 在写入时生成，模型不传时间、`record_update` 不改时刻；权限默认 allow，仅 `record_delete` 需逐次审批，审批文案含事件摘要与不可恢复警示。
 - 语音转写不经审批总线、不作为 agent 工具：H5 长按聊天输入框调 Bridge 原生录音，音频写入 `filesDir/voices/`，再由 `voice.create` / `voice.transcribe` 落到 `voice_records` 表并调用云端 ASR。三份数据（音频文件、原始转录、修正文本）独立保留，修正文本可由弹框或记录详情页编辑。单条/全部导出由 `VoiceExporter` 打成 zip 经 SAF 另存。
 - 模型接入按 agent 的 provider 注册表实现；鉴权为 Bearer Token。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json`（LLM，按 `models[].enabled` 选模型）、`asr.json`（语音转写，按 `model` 选）、`t9n.json`（翻译，仅配置占位）、`web.json`（联网工具用的服务，`model` 填接口种类 tavily/bocha/brave/searxng，见 agent-specs v2 `config/web.md`；工具 `web_search`/`web_fetch` 按 v1 `tools/web.md` 与 agent 对齐），各自顶层数组。ASR 请求仅当 provider 配置 `language` 时才携带该字段。各服务的接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护，mobile-agent 只消费配置、不含适配器层。
-- 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs.delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
+- 权限判定读 App 私有目录中的配置副本；首次启动从内置模板生成。默认全部工具免审，仅 `fs_delete` 需逐次 challenge（清单 + 不可恢复警示）；已有配置在加载时与新模板合并完成迁移，用户显式设置的项优先。
+- 工具名一律 snake_case（`group_verb`，如 `fs_read`、`app_sessions_rename`），只用 `[a-zA-Z0-9_-]`、不超过 64 字符：OpenAI、Anthropic 等拒收含点号的工具名（agent-specs v1 `tools/README.md`）。RPC 命令（`note.list`、`chat.send`）不进模型，仍用点号。2026-12 之前存下的点号工具名（用户智能体、会话快照、`permissions.json`、历史里的工具调用与系统提示词）在读取时由 `ToolNames` 改成新名。
 
 ## 存储层
 

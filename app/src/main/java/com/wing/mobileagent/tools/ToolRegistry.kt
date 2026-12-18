@@ -53,17 +53,17 @@ class ToolRegistry(
     // 未绑定会话只有基础三件套；绑定 workspace 的会话开放完整文件管理集。
     fun specs(root: File?): List<JsonObject> {
         val base = listOf(
-            toolSpec("fs.read", "读取文件文本", "path" to "相对路径"),
-            toolSpec("fs.write", "写入文本文件", "path" to "相对路径", "text" to "写入内容"),
-            toolSpec("fs.list", "列出目录", "path" to "相对路径，空表示根目录"),
+            toolSpec("fs_read", "读取文件文本", "path" to "相对路径"),
+            toolSpec("fs_write", "写入文本文件", "path" to "相对路径", "text" to "写入内容"),
+            toolSpec("fs_list", "列出目录", "path" to "相对路径，空表示根目录"),
         )
         if (root == null) return base
         return base + listOf(
-            toolSpec("fs.mkdir", "新建目录", "path" to "相对路径"),
-            toolSpec("fs.move", "在同一工作目录内移动或重命名，不允许覆盖", "from" to "源相对路径", "to" to "目标相对路径"),
-            toolSpec("fs.delete", "删除文件或空目录，永久不可恢复；非空目录须先清空", "path" to "相对路径"),
+            toolSpec("fs_mkdir", "新建目录", "path" to "相对路径"),
+            toolSpec("fs_move", "在同一工作目录内移动或重命名，不允许覆盖", "from" to "源相对路径", "to" to "目标相对路径"),
+            toolSpec("fs_delete", "删除文件或空目录，永久不可恢复；非空目录须先清空", "path" to "相对路径"),
             toolSpec(
-                "fs.search",
+                "fs_search",
                 "递归搜索文件与目录，按名称/类型/大小/修改时间筛选；结果过多会截断",
                 "path" to "起始相对路径，空表示根目录",
                 "name" to "名称包含的关键字，可选",
@@ -73,7 +73,7 @@ class ToolRegistry(
                 "modifiedAfter" to "修改时间下界（毫秒时间戳），可选",
                 "modifiedBefore" to "修改时间上界（毫秒时间戳），可选",
             ),
-            toolSpec("fs.stat", "查看文件/目录元信息", "path" to "相对路径"),
+            toolSpec("fs_stat", "查看文件/目录元信息", "path" to "相对路径"),
         )
     }
 
@@ -85,14 +85,14 @@ class ToolRegistry(
         if (!permissions.authorize(call.name, args.toString(), emit, display, warning)) return "permission denied"
         return runCatching {
             when (call.name) {
-                "fs.read" -> resolve(base, args.string("path").orEmpty()).readText()
-                "fs.write" -> {
+                "fs_read" -> resolve(base, args.string("path").orEmpty()).readText()
+                "fs_write" -> {
                     val target = resolve(base, args.string("path").orEmpty())
                     target.parentFile?.mkdirs()
                     target.writeText(args.string("text").orEmpty())
                     "ok"
                 }
-                "fs.list" -> {
+                "fs_list" -> {
                     val rel = args.string("path").orEmpty()
                     val dir = resolve(base, rel)
                     if (!dir.exists()) throw IllegalArgumentException("目录不存在: $rel（实际路径 ${dir.path}）")
@@ -115,12 +115,12 @@ class ToolRegistry(
                     }
                     body.trimEnd()
                 }
-                "fs.mkdir" -> {
+                "fs_mkdir" -> {
                     val target = resolve(base, args.string("path").orEmpty())
                     if (!target.mkdirs() && !target.isDirectory) throw IllegalStateException("新建目录失败")
                     "ok"
                 }
-                "fs.move" -> {
+                "fs_move" -> {
                     val from = resolve(base, args.string("from").orEmpty())
                     val to = resolve(base, args.string("to").orEmpty())
                     require(from.exists()) { "源不存在" }
@@ -129,7 +129,7 @@ class ToolRegistry(
                     require(from.renameTo(to)) { "移动失败" }
                     "ok"
                 }
-                "fs.delete" -> {
+                "fs_delete" -> {
                     val target = resolve(base, args.string("path").orEmpty())
                     require(target.exists()) { "目标不存在" }
                     if (target.isDirectory && target.listFiles().orEmpty().isNotEmpty()) {
@@ -138,18 +138,18 @@ class ToolRegistry(
                     require(target.delete()) { "删除失败" }
                     "ok"
                 }
-                "fs.search" -> search(base, args)
-                "fs.stat" -> stat(base, args.string("path").orEmpty())
+                "fs_search" -> search(base, args)
+                "fs_stat" -> stat(base, args.string("path").orEmpty())
                 else -> "unknown tool: ${call.name}"
             }
         }.getOrElse { "tool error: ${it.message}" }
     }
 
     private fun describe(name: String, args: JsonObject, base: File): Pair<String?, String?> = when (name) {
-        "fs.delete" -> "将永久删除：${args.string("path").orEmpty()}" to "此操作不可恢复。"
-        "fs.move" -> "将移动：${args.string("from").orEmpty()} → ${args.string("to").orEmpty()}" to null
-        "fs.write" -> "将写入文件：${args.string("path").orEmpty()}" to null
-        "fs.mkdir" -> "将新建目录：${args.string("path").orEmpty()}" to null
+        "fs_delete" -> "将永久删除：${args.string("path").orEmpty()}" to "此操作不可恢复。"
+        "fs_move" -> "将移动：${args.string("from").orEmpty()} → ${args.string("to").orEmpty()}" to null
+        "fs_write" -> "将写入文件：${args.string("path").orEmpty()}" to null
+        "fs_mkdir" -> "将新建目录：${args.string("path").orEmpty()}" to null
         else -> null to null
     }
 

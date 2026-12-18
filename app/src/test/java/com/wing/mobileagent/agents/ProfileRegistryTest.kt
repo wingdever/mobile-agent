@@ -24,7 +24,7 @@ class ProfileRegistryTest {
         assertEquals(listOf("main", "manager", "note", "operator", "record", "workspace"), profiles.map { it.id })
         // The UI assistant ships hidden: out of the grid and out of routing.
         assertEquals(listOf("operator"), profiles.filter { it.hidden }.map { it.id })
-        assertEquals(listOf("ui.view", "ui.act"), profiles.first { it.id == "operator" }.tools)
+        assertEquals(listOf("ui_view", "ui_act"), profiles.first { it.id == "operator" }.tools)
     }
 
     @Test fun shippedPromptsMatchTheTextThatWasHardcoded() {
@@ -32,19 +32,19 @@ class ProfileRegistryTest {
         val note = registry.get("note")
         assertEquals(
             "你在帮用户记录灵感记忆。用户会告诉你想要记住的内容，把它整理成一条标题加简短描述。" +
-                "先用 note.list 查看已有笔记：同一主题已有笔记时用 note.update 更新它，否则用 note.create 新建。" +
-                "用户明确要求删除时用 note.delete，其余情况不要删除。" +
+                "先用 note_list 查看已有笔记：同一主题已有笔记时用 note_update 更新它，否则用 note_create 新建。" +
+                "用户明确要求删除时用 note_delete，其余情况不要删除。" +
                 "title 用 1 到 3 个小写英文单词，单词之间用 '-' 连接，例如 weekly-report-style。" +
                 "description 只写用户想记住的内容。写好后用一句话向用户确认。",
             note.systemPrompt(),
         )
-        assertEquals("ask", note.permissions["note.delete"])
-        assertEquals("allow", note.permissions["note.create"])
+        assertEquals("ask", note.permissions["note_delete"])
+        assertEquals("allow", note.permissions["note_create"])
         assertEquals(
-            "你在帮用户记录日常。用户说的话就是一条事件正文，用 record.add 新增；" +
+            "你在帮用户记录日常。用户说的话就是一条事件正文，用 record_add 新增；" +
                 "记录时刻由系统自动生成，不要编造或复述时间。" +
-                "用户要求修改或删除某条记录时，先用 record.list 找到目标 id，再用 record.update 修改正文或 record.delete 删除；" +
-                "其余情况不要删除。record.update 只改正文，记录时刻不变。写好后用一句话向用户确认。",
+                "用户要求修改或删除某条记录时，先用 record_list 找到目标 id，再用 record_update 修改正文或 record_delete 删除；" +
+                "其余情况不要删除。record_update 只改正文，记录时刻不变。写好后用一句话向用户确认。",
             registry.get("record").systemPrompt(),
         )
         // main is plain chat: no system prompt and no tools; files belong to workspace.
@@ -56,8 +56,8 @@ class ProfileRegistryTest {
         assertTrue(registry.get("workspace").usesFiles())
         assertFalse(registry.get("record").usesFiles())
         // The manager reads the app guide without asking.
-        assertEquals("allow", registry.get("manager").permissions["app.guide"])
-        assertTrue("app.guide" in registry.get("manager").tools)
+        assertEquals("allow", registry.get("manager").permissions["app_guide"])
+        assertTrue("app_guide" in registry.get("manager").tools)
     }
 
     @Test fun userFolderReplacesBuiltInAndAddsNewAgents() {
@@ -66,7 +66,7 @@ class ProfileRegistryTest {
         profile(user, "writer", mapOf(
             "config.json" to """{"name":"写作","provider":"deepseek","model":"deepseek-chat","effort":"high"}""",
             "prompt" to "  写短句。\n",
-            "tools.json" to """["fs.read","fs.write"]""",
+            "tools.json" to """["fs_read","fs_write"]""",
         ))
         val registry = ProfileRegistry(listOf(DirProfileStore(user), shipped))
 
@@ -78,7 +78,7 @@ class ProfileRegistryTest {
         val writer = registry.get("writer")
         assertEquals("写短句。", writer.instructions)
         assertEquals(ProfileModel("deepseek", "deepseek-chat", "high"), writer.model)
-        assertEquals(listOf("fs.read", "fs.write"), writer.tools)
+        assertEquals(listOf("fs_read", "fs_write"), writer.tools)
         assertEquals(listOf("main", "manager", "note", "operator", "record", "workspace", "writer"), registry.list().map { it.id })
     }
 
