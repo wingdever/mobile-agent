@@ -1492,6 +1492,7 @@
   function syncComposer() {
     var show = onChatPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
+    $("composer").classList.toggle("side", !onChatPage());
     syncSendButton();
     syncAgentChip();
     renderMentionList();
@@ -4624,7 +4625,7 @@
     bindToggle("deep-think-toggle", "deepThink");
     // 智能搜索未接入联网搜索工具：置灰禁用，点击提示。
     $("smart-search-toggle").classList.add("disabled");
-    $("smart-search-toggle").onclick = function () { placeholder("智能搜索暂未接入（无联网搜索工具）"); };
+    $("smart-search-toggle").onclick = function () { closeOverlay(); placeholder("智能搜索暂未接入（无联网搜索工具）"); };
     each(".suggestion-chip", function (node) {
       $("input-textarea").value = node.textContent;
       updateComposerFromInput();

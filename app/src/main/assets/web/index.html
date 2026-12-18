@@ -364,16 +364,6 @@
           <button id="speak-toggle" class="icon-btn hidden" aria-label="查看数据" title="查看数据"><svg class="icon"><use href="#i-folder"/></svg></button>
           <button id="chat-more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
         </header>
-        <div id="mode-bar">
-          <div class="mode-switches">
-            <button id="deep-think-toggle" class="feature-toggle" aria-pressed="false">
-              <svg class="icon"><use href="#i-bulb"/></svg><span>深度思考</span>
-            </button>
-            <button id="smart-search-toggle" class="feature-toggle" aria-pressed="false">
-              <svg class="icon"><use href="#i-globe"/></svg><span>智能搜索</span>
-            </button>
-          </div>
-        </div>
         <div id="message-list">
           <div id="welcome-state">
             <div id="welcome-avatar">A</div>
@@ -386,7 +376,8 @@
             </div>
           </div>
         </div>
-        <div id="skill-bar">
+        <!-- 工作站 / 项目 are not wired up yet: kept, hidden until they are. -->
+        <div id="skill-bar" class="hidden">
           <button id="workstation-btn" class="entry-btn">
             <svg class="icon"><use href="#i-desktop"/></svg><span>工作站</span>
           </button>
@@ -514,6 +505,7 @@
       <div id="input-bar" data-ui="">
         <div id="input-wrap" data-ui="">
           <textarea id="input-textarea" rows="1" placeholder="说点什么，@ 指定智能体"></textarea>
+          <button id="deep-think-toggle" class="icon-btn feature-toggle" aria-pressed="false" aria-label="深度思考" title="深度思考"><svg class="icon"><use href="#i-bulb"/></svg></button>
           <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
           <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
         </div>
@@ -525,6 +517,7 @@
 
   <div id="overlay" class="hidden" data-ui-layer="overlay">
     <div id="attachment-menu" class="hidden">
+      <button id="smart-search-toggle" class="feature-toggle" aria-pressed="false"><svg class="icon small"><use href="#i-globe"/></svg> 智能搜索（未接入）</button>
       <button class="attachment-item" data-kind="image" data-ui="attach" data-ui-key="image">上传图片</button>
       <button class="attachment-item" data-kind="file" data-ui="attach" data-ui-key="file">上传文件</button>
       <button class="attachment-item" data-kind="camera" data-ui="attach" data-ui-key="camera">拍照</button>

@@ -315,8 +315,6 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   padding: 10px 12px; cursor: pointer; min-height: 44px;
 }
 .session-menu-item.danger { color: var(--danger); }
-#mode-bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--line); }
-.mode-switches { display: flex; align-items: center; gap: 6px; }
 .feature-toggle {
   display: inline-flex; align-items: center; gap: 4px;
   border: 1px solid var(--line); border-radius: 16px;
@@ -548,13 +546,23 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
 }
 #composer.mode-normal #plus-btn { display: flex; right: 4px; }
-#composer.mode-normal #input-textarea { padding-right: 100px; }
+#composer.mode-normal #input-textarea { padding-right: 96px; }
+/* 深度思考：输入框内的灯泡，点亮即开启；只在对话页（侧页发出的消息总是新对话的默认值） */
+#composer #deep-think-toggle {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; right: 48px;
+  display: flex; border: 0; background: transparent; color: var(--muted); border-radius: 50%;
+}
+#composer #deep-think-toggle.active { color: var(--accent); }
+#composer.side #deep-think-toggle { display: none; }
+#composer.side.mode-normal #input-textarea { padding-right: 52px; }
 #composer.mode-content #send-btn { display: flex; right: 4px; }
 #composer.mode-content #plus-btn { display: none; }
 /* 运行中：发送键变停止键 */
 #composer.busy #send-btn { display: flex; right: 4px; }
 #composer.busy #plus-btn { display: none; }
-#composer.mode-content #input-textarea { padding-right: 52px; }
+#attachment-menu .feature-toggle { display: flex; align-items: center; gap: 8px; border-radius: 0; padding: 12px; font-size: inherit; border-bottom: 1px solid var(--line); }
+#composer.mode-content #input-textarea { padding-right: 96px; }
+#composer.side.mode-content #input-textarea { padding-right: 52px; }
 #send-btn {
   border: 0; border-radius: 50%; background: var(--accent); color: #fff;
   width: 36px; height: 36px; cursor: pointer; align-items: center; justify-content: center;
