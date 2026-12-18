@@ -13,7 +13,7 @@
     agentKind: "chat",
     // agent.list 结果：id → profile 名称；agentKind 里 main 记为 "chat"。
     agents: [],
-    agentNames: { note: "灵感记忆", record: "日常记录" },
+    agentNames: { note: "灵感记忆", record: "日常记录", workspace: "文件助手", operator: "界面助手" },
     noteEditId: null,
     recordEditId: null,
     renameTargetId: null,
@@ -1057,7 +1057,7 @@
   function conversationGroupOf(session) {
     var title = agentTitle(session.agentKind);
     if (title) return title;
-    return session.workspacePath ? "workspace-agent" : "对话";
+    return session.workspacePath ? agentTitle("workspace") : "对话";
   }
 
   function renderConversationList(containerId, items) {
@@ -1312,8 +1312,7 @@
   function openAgentPicker() {
     var list = $("agent-picker-list");
     list.textContent = "";
-    var options = [AUTO_AGENT].concat(state.agents);
-    options.forEach(function (agent) {
+    pickableAgents().forEach(function (agent) {
       var kind = agent.id === "main" ? "chat" : agent.id;
       var button = document.createElement("button");
       button.className = "theme-option" + (state.agentKind === kind ? " active" : "");
@@ -1344,14 +1343,16 @@
   }
 
   function syncAgentChip() {
-    var show = !state.sessionId && state.messages.length === 0 && state.agentKind !== "auto";
+    // A folder chat always goes to the file agent; its badge already says so.
+    var show = !state.sessionId && state.messages.length === 0 && state.agentKind !== "auto" &&
+      !state.pendingWorkspacePath;
     $("agent-chip").classList.toggle("hidden", !show);
     if (show) $("agent-chip-label").textContent = "交给 " + (agentTitle(state.agentKind) || "Mobile Agent");
   }
 
   function findAgent(token) {
     var t = token.toLowerCase();
-    var all = [AUTO_AGENT].concat(state.agents);
+    var all = pickableAgents();
     for (var i = 0; i < all.length; i++) {
       if (all[i].id.toLowerCase() === t || (all[i].name || "").toLowerCase() === t) return all[i];
     }
@@ -1360,7 +1361,7 @@
 
   // "@query" alone in an unsent new chat's input lists the matching agents.
   function currentMention() {
-    if (state.sessionId || state.busy || state.messages.length) return null;
+    if (state.sessionId || state.busy || state.messages.length || state.pendingWorkspacePath) return null;
     var m = /^@(\S*)$/.exec($("input-textarea").value);
     return m ? m[1].toLowerCase() : null;
   }
@@ -1368,7 +1369,7 @@
   function renderMentionList() {
     var box = $("mention-list");
     var q = currentMention();
-    var options = q == null ? [] : [AUTO_AGENT].concat(state.agents).filter(function (a) {
+    var options = q == null ? [] : pickableAgents().filter(function (a) {
       return !q || a.id.toLowerCase().indexOf(q) === 0 || (a.name || "").toLowerCase().indexOf(q) >= 0;
     });
     box.textContent = "";
@@ -2067,8 +2068,15 @@
 
   function newRecordSession() { newAgentSession("record"); }
 
-  var AGENT_ICONS = { auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings" };
+  var AGENT_ICONS = {
+    auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings",
+    workspace: "i-folder", operator: "i-desktop",
+  };
   var AUTO_AGENT = { id: "auto", name: "自动选择", description: "说什么都行，自动交给合适的智能体" };
+  // Hidden from agent.list (it never owns a conversation), but addressable:
+  // a message to it runs as a UI command instead of starting a chat.
+  var UI_AGENT = { id: "operator", name: "界面助手", description: "操作本应用界面：打开页面、回到某个会话、切换开关" };
+  function pickableAgents() { return [AUTO_AGENT].concat(state.agents, [UI_AGENT]); }
   var LONG_PRESS_EDIT_MS = 550;
 
   // Long-press without stealing the click: a fired long-press swallows the
@@ -2114,7 +2122,7 @@
       grid.appendChild(empty);
       return;
     }
-    [AUTO_AGENT].concat(state.agents).forEach(function (agent) {
+    pickableAgents().forEach(function (agent) {
       var card = document.createElement("button");
       card.className = "agent-card";
       card.dataset.ui = "agent-card";
@@ -2142,7 +2150,7 @@
       card.appendChild(desc);
       card.appendChild(tag);
       card.onclick = function () { newAgentSession(agent.id); };
-      if (agent.id !== "auto") bindLongPress(card, function () { openAgentEditor(agent.id); });
+      if (agent.id !== "auto" && agent.id !== "operator") bindLongPress(card, function () { openAgentEditor(agent.id); });
       grid.appendChild(card);
     });
     var hint = document.createElement("p");
@@ -2934,6 +2942,14 @@
       }
     }
     if (!text || /^@\S*$/.test(text) && currentMention() != null) return;
+    if (!state.sessionId && !state.messages.length && state.agentKind === "operator") {
+      // Not a conversation: run it on the screen, then leave a fresh composer.
+      $("input-textarea").value = "";
+      updateComposerFromInput();
+      setNewChatAgent("auto");
+      runUiCommand(text);
+      return;
+    }
     state.busy = true;
     state.stopped = false;
     $("send-btn").disabled = true;
@@ -2957,9 +2973,9 @@
     renderMentionList();
     syncNavActive();
 
-    if (!state.sessionId && state.agentKind === "auto" && state.pendingWorkspacePath) {
-      state.agentKind = "chat";
-      $("chat-title").textContent = "Mobile Agent";
+    if (!state.sessionId && state.pendingWorkspacePath && state.agentKind !== "workspace") {
+      state.agentKind = "workspace";
+      $("chat-title").textContent = agentTitle("workspace");
     }
     var params = { messages: [{ role: "user", content: text }] };
     if (state.sessionId) params.sessionId = state.sessionId;
@@ -3935,11 +3951,12 @@
       state.dataReturnToChat = false;
       state.sessionId = null;
       state.sessionTitle = "Mobile Agent";
-      state.agentKind = "chat";
+      state.agentKind = "workspace";
       state.returnToRouter = false;
       state.pendingWorkspacePath = path;
       state.messages = [];
-      $("chat-title").textContent = "Mobile Agent";
+      $("chat-title").textContent = agentTitle("workspace");
+      syncAgentChip();
       showWorkspaceBadge(name, false);
       renderMessages();
       toggleSidebar(false);

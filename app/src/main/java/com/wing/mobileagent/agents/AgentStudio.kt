@@ -38,7 +38,7 @@ class AgentStudio(
         /** Ids with a meaning of their own: the router pseudo-agent. */
         private val RESERVED = setOf("auto")
         private val APP_READS = setOf(
-            "app.settings.get", "app.agents.list", "app.agents.get", "app.sessions.list",
+            "app.guide", "app.settings.get", "app.agents.list", "app.agents.get", "app.sessions.list",
             "app.sessions.restore", "app.trash.list", "app.storage",
         )
         private const val NAME_MAX = 24
@@ -133,7 +133,7 @@ class AgentStudio(
             append("你帮用户设计一个手机端智能体（Agent Profile）。可用工具：\n")
             offerable.forEach { append("- ").append(it.name).append("：").append(it.description).append('\n') }
             append("输出一个 JSON 对象，不要其他文字：\n")
-            append("{\"name\":\"名称，8 字以内\",\"description\":\"一句话用途，30 字以内；写清用户什么时候该找它，路由会据此分配消息\",")
+            append("{\"name\":\"名称，8 字以内\",\"description\":\"用途，80 字以内，格式：一句话职责。用于：…；不用于：…（写清用户什么时候该找它、什么时候别找它，自动选择据此分配消息）\",")
             append("\"instructions\":\"系统提示词，第二人称，具体说明职责、做法和边界\",\"tools\":[\"只从可用工具里选，不需要就留空\"]}")
         }
         val answer = llm.askJson(providers.resolve(null, null), system, request.take(2000))

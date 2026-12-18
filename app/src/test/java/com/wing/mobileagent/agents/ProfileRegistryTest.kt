@@ -21,7 +21,7 @@ class ProfileRegistryTest {
 
     @Test fun shippedProfilesParseAndMainComesFirst() {
         val profiles = ProfileRegistry(listOf(shipped)).list()
-        assertEquals(listOf("main", "manager", "note", "operator", "record"), profiles.map { it.id })
+        assertEquals(listOf("main", "manager", "note", "operator", "record", "workspace"), profiles.map { it.id })
         // The UI assistant ships hidden: out of the grid and out of routing.
         assertEquals(listOf("operator"), profiles.filter { it.hidden }.map { it.id })
         assertEquals(listOf("ui.view", "ui.act"), profiles.first { it.id == "operator" }.tools)
@@ -47,12 +47,17 @@ class ProfileRegistryTest {
                 "其余情况不要删除。record.update 只改正文，记录时刻不变。写好后用一句话向用户确认。",
             registry.get("record").systemPrompt(),
         )
-        // main keeps the old behaviour: no system prompt, file tools only.
+        // main is plain chat: no system prompt and no tools; files belong to workspace.
         val main = registry.get("chat")
         assertEquals("main", main.id)
         assertEquals("", main.systemPrompt())
-        assertTrue(main.usesFiles())
+        assertTrue(main.tools.isEmpty())
+        assertFalse(main.usesFiles())
+        assertTrue(registry.get("workspace").usesFiles())
         assertFalse(registry.get("record").usesFiles())
+        // The manager reads the app guide without asking.
+        assertEquals("allow", registry.get("manager").permissions["app.guide"])
+        assertTrue("app.guide" in registry.get("manager").tools)
     }
 
     @Test fun userFolderReplacesBuiltInAndAddsNewAgents() {
@@ -74,7 +79,7 @@ class ProfileRegistryTest {
         assertEquals("写短句。", writer.instructions)
         assertEquals(ProfileModel("deepseek", "deepseek-chat", "high"), writer.model)
         assertEquals(listOf("fs.read", "fs.write"), writer.tools)
-        assertEquals(listOf("main", "manager", "note", "operator", "record", "writer"), registry.list().map { it.id })
+        assertEquals(listOf("main", "manager", "note", "operator", "record", "workspace", "writer"), registry.list().map { it.id })
     }
 
     @Test fun permissionsAcceptBothShapesAndFailClosed() {

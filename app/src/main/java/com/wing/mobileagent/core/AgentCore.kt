@@ -49,7 +49,7 @@ class AgentCore(
         // a new conversation from its first message; the session then belongs to
         // that agent like any other. The decision is kept in the routes table.
         // A bound device folder only works with file tools, so such chats skip the
-        // router and stay with main instead of risking an agent without fs.*.
+        // router: an explicit file agent keeps it, anything else goes to workspace.
         val folderBound = !params.string("workspacePath").isNullOrBlank()
         // uiCommands: the app's own composer, which can run a UI command instead.
         val uiCommands = params.string("uiCommands") == "true"
@@ -66,6 +66,9 @@ class AgentCore(
             }
         }
         agentId = route?.profile?.id ?: if (agentId == AUTO) ProfileRegistry.MAIN else agentId
+        if (folderBound && params.long("sessionId") == null &&
+            runCatching { profiles.get(agentId).usesFiles() }.getOrDefault(false).not()
+        ) agentId = WORKSPACE
         val sessionId = params.long("sessionId")
             ?: createSession(text, now, params.string("workspacePath"), agentId)
         val routeId = route?.let { r ->
@@ -186,9 +189,12 @@ class AgentCore(
 
     // Snapshot first, as agent does; sessions from before profiles resolve
     // their stored kind ("chat"/"note"/"record") against current profiles.
+    // A legacy folder chat (main used to own fs.*) resolves to the file agent.
     private fun profileOf(session: SessionEntity?): AgentProfile =
         session?.profileSnapshot?.let { AgentProfile.fromJson(it) }
-            ?: profiles.get(session?.agentKind)
+            ?: if (session?.workspaceId != null && ProfileRegistry.canonicalId(session.agentKind) == ProfileRegistry.MAIN) {
+                profiles.get(WORKSPACE)
+            } else profiles.get(session?.agentKind)
 
     private suspend fun runTurn(
         params: JsonObject,
@@ -525,6 +531,8 @@ class AgentCore(
         const val MAX_COMMAND_STEPS = 15
         /** The hidden profile that runs UI commands. */
         const val OPERATOR = "operator"
+        /** The file agent: owns fs.* and every folder-bound chat. */
+        const val WORKSPACE = "workspace"
         /** Pseudo agent id: let [AgentRouter] choose. */
         const val AUTO = "auto"
     }

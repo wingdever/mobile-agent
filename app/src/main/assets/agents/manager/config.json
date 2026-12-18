@@ -1,10 +1,11 @@
 {
   "name": "应用管家",
-  "description": "管理本应用：改设置、建改智能体、整理对话（重命名、移到回收站、恢复）、管理笔记与记录、查看存储占用",
+  "description": "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记与记录；查看存储；不用于：打开页面等界面操作",
   "identity": "",
   "persona": "",
   "permissions": {
     "tools": {
+      "app.guide": "allow",
       "app.settings.get": "allow",
       "app.settings.set": "ask",
       "app.agents.list": "allow",

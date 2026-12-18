@@ -1,4 +1,5 @@
 [
+  "app.guide",
   "app.settings.get",
   "app.settings.set",
   "app.agents.list",

@@ -74,6 +74,7 @@ class AgentRouter(
                 if (p.description.isNotBlank()) append(" — ").append(p.description)
                 append('\n')
             }
+            append("各智能体的用途里写了「用于」和「不用于」，按它们判断。\n")
             append("规则：只有当消息明显属于某个专门智能体的用途时才选它；一般问答、闲聊、不确定时选 ")
             append(ProfileRegistry.MAIN).append("。\n")
             if (candidates.any { it.id == AgentCore.OPERATOR }) {

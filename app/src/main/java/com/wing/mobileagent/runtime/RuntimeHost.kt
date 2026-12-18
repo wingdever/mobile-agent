@@ -74,6 +74,7 @@ class RuntimeHost(context: Context) {
     val appTools = AppTools(
         dao, trash, settings, profiles, { studioRef },
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
+        guide = { context.assets.open("docs/app-guide.md").use { it.readBytes().toString(Charsets.UTF_8) } },
     )
     val toolCatalog = ToolCatalog(tools, noteTools, recordTools, UiTools(permissions), appTools)
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)

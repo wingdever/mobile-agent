@@ -48,6 +48,8 @@ class AppTools(
     private val filesDir: File,
     private val databaseFile: File,
     private val permissions: PermissionGate,
+    /** The user guide (assets/docs/app-guide.md), for app.guide. */
+    private val guide: () -> String,
 ) {
     companion object {
         /** Agents that run or manage the app: not editable by an agent. */
@@ -71,6 +73,7 @@ class AppTools(
     private val json = JsonCodec.json
 
     fun specs(): List<JsonObject> = listOf(
+        spec("app.guide", "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它"),
         spec("app.settings.get", "读取本应用全部设置：当前值、含义与可选值"),
         spec("app.settings.set", "修改一项应用设置（需用户确认）",
             "group" to str("设置组，如 chat、uiAssistant"),
@@ -112,6 +115,7 @@ class AppTools(
             val (display, warning) = approvalText(call.name, args)
             if (!permissions.authorize(call.name, args.toString(), emit, display, warning)) return "permission denied"
             when (call.name) {
+                "app.guide" -> guideText()
                 "app.settings.get" -> settingsText()
                 "app.settings.set" -> setSetting(args)
                 "app.agents.list" -> agentsText()
@@ -217,6 +221,18 @@ class AppTools(
     }
 
     // ---- agents ----
+
+    // The static guide plus the live agent roster (internal ones included:
+    // users meet the UI assistant and the manager too).
+    private fun guideText(): String = buildString {
+        append(guide().trim())
+        append("\n\n## 当前全部智能体（id：名称 — 用途）\n")
+        profiles.list().forEach { p ->
+            append("- ").append(p.id).append("：").append(p.name)
+            if (p.description.isNotBlank()) append(" — ").append(p.description)
+            append('\n')
+        }
+    }.trimEnd()
 
     private fun agentsText(): String = buildString {
         append("id\tname\tdescription\ttools\tbuiltin\tcustomized\n")
