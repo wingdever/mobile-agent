@@ -1,16 +1,19 @@
 {
   "name": "memory_update",
-  "description": "改正一条已有的记忆",
+  "description": "Correct an existing memory",
+  "description_zh": "改正一条已有的记忆",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "记忆编号"
+        "description": "Memory number",
+        "description_zh": "记忆编号"
       },
       "text": {
         "type": "string",
-        "description": "改正后的内容"
+        "description": "The corrected text",
+        "description_zh": "改正后的内容"
       }
     },
     "required": [

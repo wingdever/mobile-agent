@@ -1,6 +1,7 @@
 package com.wing.mobileagent.agents
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.askJson
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.core.stringOrNull
@@ -74,22 +75,22 @@ class AgentStudio(
 
     fun save(params: JsonObject): JsonObject {
         val name = params.string("name")?.trim().orEmpty()
-        require(name.isNotEmpty()) { "名称不能为空" }
-        require(name.length <= NAME_MAX) { "名称最多 $NAME_MAX 个字" }
+        require(name.isNotEmpty()) { tr("名称不能为空", "Name cannot be empty") }
+        require(name.length <= NAME_MAX) { tr("名称最多 $NAME_MAX 个字", "Name can be at most $NAME_MAX characters") }
         val description = params.string("description")?.trim().orEmpty()
-        require(description.length <= DESCRIPTION_MAX) { "描述最多 $DESCRIPTION_MAX 个字" }
+        require(description.length <= DESCRIPTION_MAX) { tr("描述最多 $DESCRIPTION_MAX 个字", "Description can be at most $DESCRIPTION_MAX characters") }
         val instructions = params.string("instructions")?.trim().orEmpty()
-        require(instructions.length <= INSTRUCTIONS_MAX) { "指令过长" }
+        require(instructions.length <= INSTRUCTIONS_MAX) { tr("指令过长", "Instructions are too long") }
         val known = toolInfo().map { it.name }.toSet()
         val chosen = (params["tools"] as? JsonArray)?.mapNotNull { it.stringOrNull()?.trim() }.orEmpty().distinct()
         val unknown = chosen.filterNot { it in known }
-        require(unknown.isEmpty()) { "未知工具: ${unknown.joinToString()}" }
+        require(unknown.isEmpty()) { tr("未知工具: ${unknown.joinToString()}", "Unknown tools: ${unknown.joinToString()}") }
 
         val id = params.string("id")?.trim()?.takeIf { it.isNotEmpty() } ?: newId(name)
-        require(ID_PATTERN.matches(id)) { "id 只能用小写字母、数字、- 和 _: $id" }
-        require(id !in RESERVED) { "id 已保留: $id" }
+        require(ID_PATTERN.matches(id)) { tr("id 只能用小写字母、数字、- 和 _: $id", "id may only use lowercase letters, digits, - and _: $id") }
+        require(id !in RESERVED) { tr("id 已保留: $id", "id is reserved: $id") }
         // "chat" is the legacy alias of main: a profile saved under it could never be reached.
-        require(ProfileRegistry.canonicalId(id) == id) { "id 已保留: $id" }
+        require(ProfileRegistry.canonicalId(id) == id) { tr("id 已保留: $id", "id is reserved: $id") }
 
         // Start from what exists (user copy, else built-in) so unshown fields survive.
         val base = (File(File(userRoot, id), "config.json").takeIf { it.isFile }?.readText()
@@ -98,7 +99,8 @@ class AgentStudio(
             ?: JsonObject(emptyMap())
         val config = buildJsonObject {
             base.forEach { (key, value) ->
-                if (key !in setOf("name", "description", "instructions", "tools", "meta", "permissions")) put(key, value)
+                // The `_zh` texts of a built-in would hide the name and description written here.
+                if (key !in setOf("name", "name_zh", "description", "description_zh", "instructions", "tools", "meta", "permissions")) put(key, value)
             }
             put("name", name)
             put("description", description)
@@ -113,11 +115,11 @@ class AgentStudio(
     }
 
     fun delete(id: String): JsonObject {
-        require(ID_PATTERN.matches(id)) { "非法 id: $id" }
+        require(ID_PATTERN.matches(id)) { tr("非法 id: $id", "invalid id: $id") }
         val dir = File(userRoot, id)
         val builtin = builtins.read(id, "config.json") != null
-        require(dir.isDirectory) { if (builtin) "内置智能体不能删除" else "未知智能体: $id" }
-        require(dir.deleteRecursively()) { "删除失败" }
+        require(dir.isDirectory) { if (builtin) tr("内置智能体不能删除", "Built-in agents cannot be deleted") else tr("未知智能体: $id", "Unknown agent: $id") }
+        require(dir.deleteRecursively()) { tr("删除失败", "Delete failed") }
         return buildJsonObject {
             put("deleted", true)
             put("restoredBuiltin", builtin)
@@ -126,18 +128,22 @@ class AgentStudio(
 
     /** Draft a profile from one sentence; the user reviews it before saving. */
     suspend fun draft(request: String): JsonObject {
-        require(request.isNotBlank()) { "请描述想要的智能体" }
+        require(request.isNotBlank()) { tr("请描述想要的智能体", "Describe the agent you want") }
         // Drafts never propose the app-control groups; the user adds those by hand.
         val offerable = toolInfo().filterNot { it.name.startsWith("ui_") || it.name.startsWith("app_") }
         val system = buildString {
-            append("你帮用户设计一个手机端智能体（Agent Profile）。可用工具：\n")
-            offerable.forEach { append("- ").append(it.name).append("：").append(it.description).append('\n') }
-            append("输出一个 JSON 对象，不要其他文字：\n")
-            append("{\"name\":\"名称，8 字以内\",\"description\":\"用途，80 字以内，格式：一句话职责。用于：…；不用于：…（写清用户什么时候该找它、什么时候别找它，自动选择据此分配消息）\",")
-            append("\"instructions\":\"系统提示词，第二人称，具体说明职责、做法和边界\",\"tools\":[\"只从可用工具里选，不需要就留空\"]}")
+            append(tr("你帮用户设计一个手机端智能体（Agent Profile）。可用工具：\n", "You help the user design an agent (Agent Profile) for a phone app. Available tools:\n"))
+            offerable.forEach { append("- ").append(it.name).append(tr("：", ": ")).append(it.description).append('\n') }
+            append(tr("输出一个 JSON 对象，不要其他文字：\n", "Output one JSON object and nothing else:\n"))
+            append(tr(
+                "{\"name\":\"名称，8 字以内\",\"description\":\"用途，80 字以内，格式：一句话职责。用于：…；不用于：…（写清用户什么时候该找它、什么时候别找它，自动选择据此分配消息）\"," +
+                    "\"instructions\":\"系统提示词，第二人称，具体说明职责、做法和边界\",\"tools\":[\"只从可用工具里选，不需要就留空\"]}",
+                "{\"name\":\"name, at most 3 words\",\"description\":\"purpose, under 40 words, as: one sentence on its job. For: …; not for: … (say when the user should come to it and when not; automatic routing uses this)\"," +
+                    "\"instructions\":\"system prompt in the second person: its job, how to do it, and its limits\",\"tools\":[\"only from the available tools; leave empty if none are needed\"]}",
+            ))
         }
         val answer = llm.askJson(providers.resolve(null, null), system, request.take(2000))
-            ?: throw IllegalStateException("模型没有给出可用的草稿，请换个说法再试")
+            ?: throw IllegalStateException(tr("模型没有给出可用的草稿，请换个说法再试", "The model gave no usable draft; try describing it differently"))
         val names = offerable.map { it.name }.toSet()
         return buildJsonObject {
             put("name", answer.string("name").orEmpty().trim().take(NAME_MAX))
@@ -188,10 +194,10 @@ class AgentStudio(
         val temp = File(userRoot, ".$id.tmp")
         val old = File(userRoot, ".$id.old")
         temp.deleteRecursively(); old.deleteRecursively()
-        require(temp.mkdirs()) { "无法写入 ${temp.path}" }
+        require(temp.mkdirs()) { tr("无法写入 ${temp.path}", "Cannot write ${temp.path}") }
         files.forEach { (name, text) -> File(temp, name).writeText(text) }
-        if (target.exists()) require(target.renameTo(old)) { "无法替换 $id" }
-        require(temp.renameTo(target)) { "无法写入 $id" }
+        if (target.exists()) require(target.renameTo(old)) { tr("无法替换 $id", "Cannot replace $id") }
+        require(temp.renameTo(target)) { tr("无法写入 $id", "Cannot write $id") }
         old.deleteRecursively()
     }
 }

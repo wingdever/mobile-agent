@@ -1,6 +1,7 @@
 {
   "name": "app_agents_list",
-  "description": "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改",
+  "description": "List all agents: id, name, purpose, tools, and whether each is built in or changed by the user",
+  "description_zh": "列出全部智能体：id、名称、用途、工具，及是否内置/已被用户修改",
   "parameters": {
     "type": "object",
     "properties": {},

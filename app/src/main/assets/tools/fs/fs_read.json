@@ -1,12 +1,14 @@
 {
   "name": "fs_read",
-  "description": "读取文件文本",
+  "description": "Read a file's text",
+  "description_zh": "读取文件文本",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径"
+        "description": "Relative path",
+        "description_zh": "相对路径"
       }
     },
     "required": [

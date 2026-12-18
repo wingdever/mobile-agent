@@ -1,6 +1,7 @@
 package com.wing.mobileagent.model
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -118,7 +119,7 @@ class ProviderRegistry(
     fun resolveSearch(): SearchTarget {
         val provider = listWeb().firstOrNull { p ->
             !p.base_url.isNullOrBlank() && (p.kind() == "searxng" || !p.api_key.isNullOrBlank())
-        } ?: throw IllegalStateException("未配置搜索服务，请在 设置 › Provider 配置 › WEB 添加并填写 API Key")
+        } ?: throw IllegalStateException(tr("未配置搜索服务，请在 设置 › Provider 配置 › WEB 添加并填写 API Key", "No search service set up; add one with its API key under Settings › Providers › WEB"))
         return SearchTarget(provider.kind(), provider.base_url!!.trim().trimEnd('/'), provider.api_key?.trim().orEmpty())
     }
 
@@ -129,21 +130,21 @@ class ProviderRegistry(
             listLlm().firstOrNull { it.name == providerName }
         } else {
             listLlm().firstOrNull { p -> p.models.any { m -> m.enabled } }
-        } ?: throw IllegalStateException("未配置可用的 LLM provider，请先在设置中填写")
+        } ?: throw IllegalStateException(tr("未配置可用的 LLM provider，请先在设置中填写", "No usable LLM provider; set one up in Settings first"))
 
         val model = if (!modelName.isNullOrBlank()) {
             provider.models.firstOrNull { it.name == modelName }
         } else {
             provider.models.firstOrNull { it.enabled }
-        } ?: throw IllegalStateException("provider ${provider.name} 没有可用模型")
+        } ?: throw IllegalStateException(tr("provider ${provider.name} 没有可用模型", "provider ${provider.name} has no enabled model"))
 
         val baseUrl = provider.base_url?.trim()?.trimEnd('/')
         if (baseUrl.isNullOrEmpty()) {
-            throw IllegalStateException("provider ${provider.name} 缺少 base_url")
+            throw IllegalStateException(tr("provider ${provider.name} 缺少 base_url", "provider ${provider.name} has no base_url"))
         }
         val apiKey = provider.api_key?.trim().orEmpty()
         if (apiKey.isEmpty()) {
-            throw IllegalStateException("provider ${provider.name} 缺少 api_key")
+            throw IllegalStateException(tr("provider ${provider.name} 缺少 api_key", "provider ${provider.name} has no api_key"))
         }
         return ModelTarget(
             providerName = provider.name,
@@ -160,19 +161,19 @@ class ProviderRegistry(
             listAsr().firstOrNull { it.name == providerName }
         } else {
             listAsr().firstOrNull { !it.model.isNullOrBlank() }
-        } ?: throw IllegalStateException("未配置 ASR provider，请先在设置中添加 ASR Provider")
+        } ?: throw IllegalStateException(tr("未配置 ASR provider，请先在设置中添加 ASR Provider", "No ASR provider; add one in Settings first"))
 
         val model = provider.model?.trim()
         if (model.isNullOrEmpty()) {
-            throw IllegalStateException("ASR provider ${provider.name} 缺少 model")
+            throw IllegalStateException(tr("ASR provider ${provider.name} 缺少 model", "ASR provider ${provider.name} has no model"))
         }
         val baseUrl = provider.base_url?.trim()?.trimEnd('/')
         if (baseUrl.isNullOrEmpty()) {
-            throw IllegalStateException("ASR provider ${provider.name} 缺少 base_url")
+            throw IllegalStateException(tr("ASR provider ${provider.name} 缺少 base_url", "ASR provider ${provider.name} has no base_url"))
         }
         val apiKey = provider.api_key?.trim().orEmpty()
         if (apiKey.isEmpty()) {
-            throw IllegalStateException("ASR provider ${provider.name} 缺少 api_key")
+            throw IllegalStateException(tr("ASR provider ${provider.name} 缺少 api_key", "ASR provider ${provider.name} has no api_key"))
         }
         return AsrTarget(
             baseUrl = baseUrl,
@@ -187,19 +188,19 @@ class ProviderRegistry(
             listT9n().firstOrNull { it.name == providerName }
         } else {
             listT9n().firstOrNull { !it.model.isNullOrBlank() }
-        } ?: throw IllegalStateException("未配置 T9N provider，请先在设置中添加 T9N Provider")
+        } ?: throw IllegalStateException(tr("未配置 T9N provider，请先在设置中添加 T9N Provider", "No T9N provider; add one in Settings first"))
 
         val model = provider.model?.trim()
         if (model.isNullOrEmpty()) {
-            throw IllegalStateException("T9N provider ${provider.name} 缺少 model")
+            throw IllegalStateException(tr("T9N provider ${provider.name} 缺少 model", "T9N provider ${provider.name} has no model"))
         }
         val baseUrl = provider.base_url?.trim()?.trimEnd('/')
         if (baseUrl.isNullOrEmpty()) {
-            throw IllegalStateException("T9N provider ${provider.name} 缺少 base_url")
+            throw IllegalStateException(tr("T9N provider ${provider.name} 缺少 base_url", "T9N provider ${provider.name} has no base_url"))
         }
         val apiKey = provider.api_key?.trim().orEmpty()
         if (apiKey.isEmpty()) {
-            throw IllegalStateException("T9N provider ${provider.name} 缺少 api_key")
+            throw IllegalStateException(tr("T9N provider ${provider.name} 缺少 api_key", "T9N provider ${provider.name} has no api_key"))
         }
         return T9nTarget(baseUrl = baseUrl, apiKey = apiKey, model = model)
     }

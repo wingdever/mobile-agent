@@ -1,12 +1,14 @@
 {
   "name": "record_add",
-  "description": "新增一条日常记录，记录时刻由系统自动生成",
+  "description": "Add a journal entry; its time is set automatically",
+  "description_zh": "新增一条日常记录，记录时刻由系统自动生成",
   "parameters": {
     "type": "object",
     "properties": {
       "event": {
         "type": "string",
-        "description": "要记下的事件正文"
+        "description": "What happened",
+        "description_zh": "要记下的事件正文"
       }
     },
     "required": [

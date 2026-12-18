@@ -1,6 +1,8 @@
 {
-  "name": "应用管家",
-  "description": "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记与记录；查看存储；不用于：打开页面等界面操作",
+  "name": "App Manager",
+  "name_zh": "应用管家",
+  "description": "Manages this app and answers questions about it. For: how the app works, what it can do, where a setting is; changing settings; creating or changing agents; tidying chats, ideas and journal entries; checking storage; not for: opening pages and other screen actions",
+  "description_zh": "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记与记录；查看存储；不用于：打开页面等界面操作",
   "identity": "",
   "persona": "",
   "permissions": {

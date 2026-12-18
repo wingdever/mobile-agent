@@ -1,16 +1,19 @@
 {
   "name": "note_create",
-  "description": "新增一条灵感记忆，返回新笔记 id",
+  "description": "Add an idea; returns the new note's id",
+  "description_zh": "新增一条灵感记忆，返回新笔记 id",
   "parameters": {
     "type": "object",
     "properties": {
       "title": {
         "type": "string",
-        "description": "简短标题"
+        "description": "Short title",
+        "description_zh": "简短标题"
       },
       "description": {
         "type": "string",
-        "description": "要记住的内容的简短描述"
+        "description": "Short description of what to remember",
+        "description_zh": "要记住的内容的简短描述"
       }
     },
     "required": [

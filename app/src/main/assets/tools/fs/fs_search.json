@@ -1,36 +1,44 @@
 {
   "name": "fs_search",
-  "description": "递归搜索文件与目录，按名称/类型/大小/修改时间筛选；结果过多会截断",
+  "description": "Search files and folders recursively, by name, kind, size or modified time; long results are cut",
+  "description_zh": "递归搜索文件与目录，按名称/类型/大小/修改时间筛选；结果过多会截断",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "起始相对路径，空表示根目录"
+        "description": "Relative start path; empty means the root",
+        "description_zh": "起始相对路径，空表示根目录"
       },
       "name": {
         "type": "string",
-        "description": "名称包含的关键字，可选"
+        "description": "Keyword in the name, optional",
+        "description_zh": "名称包含的关键字，可选"
       },
       "kind": {
         "type": "string",
-        "description": "file 或 dir，可选，缺省全部"
+        "description": "file or dir, optional; both by default",
+        "description_zh": "file 或 dir，可选，缺省全部"
       },
       "minSize": {
         "type": "number",
-        "description": "最小字节数，可选"
+        "description": "Minimum size in bytes, optional",
+        "description_zh": "最小字节数，可选"
       },
       "maxSize": {
         "type": "number",
-        "description": "最大字节数，可选"
+        "description": "Maximum size in bytes, optional",
+        "description_zh": "最大字节数，可选"
       },
       "modifiedAfter": {
         "type": "number",
-        "description": "修改时间下界（毫秒时间戳），可选"
+        "description": "Modified at or after (ms timestamp), optional",
+        "description_zh": "修改时间下界（毫秒时间戳），可选"
       },
       "modifiedBefore": {
         "type": "number",
-        "description": "修改时间上界（毫秒时间戳），可选"
+        "description": "Modified at or before (ms timestamp), optional",
+        "description_zh": "修改时间上界（毫秒时间戳），可选"
       }
     },
     "required": []

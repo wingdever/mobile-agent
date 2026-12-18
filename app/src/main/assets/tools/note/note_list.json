@@ -1,6 +1,7 @@
 {
   "name": "note_list",
-  "description": "列出全部灵感记忆，返回 id、标题、描述与修改时间",
+  "description": "List all ideas with id, title, description and modified time",
+  "description_zh": "列出全部灵感记忆，返回 id、标题、描述与修改时间",
   "parameters": {
     "type": "object",
     "properties": {},

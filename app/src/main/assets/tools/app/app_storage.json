@@ -1,6 +1,7 @@
 {
   "name": "app_storage",
-  "description": "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小",
+  "description": "This app's storage use and item counts: chats, ideas, journal entries, voice notes, agents, and the size of the database and each folder",
+  "description_zh": "本应用的存储占用与数据条数：对话、笔记、记录、语音、智能体、数据库与各目录大小",
   "parameters": {
     "type": "object",
     "properties": {},

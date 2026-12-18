@@ -1,16 +1,17 @@
 package com.wing.mobileagent.data
 
+import com.wing.mobileagent.config.tr
 import java.io.File
 
 class VoiceStore(private val dao: AgentDao, private val voicesDir: File) {
 
     private fun resolve(relative: String): File {
         val clean = relative.trim().trimStart('/').replace('\\', '/')
-        require(clean.isNotBlank()) { "音频路径不能为空" }
+        require(clean.isNotBlank()) { tr("音频路径不能为空", "Audio path cannot be empty") }
         val root = voicesDir.canonicalFile
         val target = File(root, clean).canonicalFile
         if (target.path != root.path && !target.path.startsWith(root.path + File.separator)) {
-            throw SecurityException("路径越界: $relative")
+            throw SecurityException(tr("路径越界: $relative", "Path outside the allowed folder: $relative"))
         }
         return target
     }

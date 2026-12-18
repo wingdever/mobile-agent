@@ -1,6 +1,7 @@
 package com.wing.mobileagent.tools
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.long
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.data.NoteStore
@@ -22,22 +23,22 @@ class NoteTools(
             .getOrNull() as? JsonObject ?: return "invalid arguments"
         val id = args.long("id")
         val display = if (call.name == "note_delete") {
-            id?.let { store.get(it)?.title }?.let { "将永久删除灵感记忆：$it" } ?: "将永久删除灵感记忆"
+            id?.let { store.get(it)?.title }?.let { tr("将永久删除灵感记忆：$it", "Will permanently delete the idea: $it") } ?: tr("将永久删除灵感记忆", "Will permanently delete an idea")
         } else null
-        val warning = if (call.name == "note_delete") "此操作不可恢复。" else null
+        val warning = if (call.name == "note_delete") tr("此操作不可恢复。", "This cannot be undone.") else null
         if (!permissions.authorize(call.name, args.toString(), emit, display, warning)) return "permission denied"
         return runCatching {
             when (call.name) {
                 "note_list" -> {
                     val notes = store.list()
-                    if (notes.isEmpty()) "暂无灵感记忆" else buildString {
+                    if (notes.isEmpty()) tr("暂无灵感记忆", "No ideas yet") else buildString {
                         append("id\ttitle\tdescription\tupdatedAt\n")
                         notes.forEach { append("${it.id}\t${it.title}\t${it.description}\t${it.updatedAt}\n") }
                     }.trimEnd()
                 }
                 "note_read" -> {
-                    val noteId = id ?: throw IllegalArgumentException("id 不能为空")
-                    val note = store.get(noteId) ?: throw IllegalArgumentException("笔记不存在: $noteId")
+                    val noteId = id ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+                    val note = store.get(noteId) ?: throw IllegalArgumentException(tr("笔记不存在: $noteId", "No such note: $noteId"))
                     buildJsonObject {
                         put("id", note.id)
                         put("title", note.title)
@@ -48,25 +49,25 @@ class NoteTools(
                 }
                 "note_create" -> {
                     val title = args.string("title")?.takeIf { it.isNotBlank() }
-                        ?: throw IllegalArgumentException("title 不能为空")
+                        ?: throw IllegalArgumentException(tr("title 不能为空", "title is required"))
                     val description = args.string("description")?.takeIf { it.isNotBlank() }
-                        ?: throw IllegalArgumentException("description 不能为空")
+                        ?: throw IllegalArgumentException(tr("description 不能为空", "description is required"))
                     "ok, note id=${store.create(title, description)}"
                 }
                 "note_update" -> {
-                    val noteId = id ?: throw IllegalArgumentException("id 不能为空")
+                    val noteId = id ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
                     val title = args.string("title")?.takeIf { it.isNotBlank() }
-                        ?: throw IllegalArgumentException("title 不能为空")
+                        ?: throw IllegalArgumentException(tr("title 不能为空", "title is required"))
                     val description = args.string("description")?.takeIf { it.isNotBlank() }
-                        ?: throw IllegalArgumentException("description 不能为空")
+                        ?: throw IllegalArgumentException(tr("description 不能为空", "description is required"))
                     if (!store.update(noteId, title, description)) {
-                        throw IllegalArgumentException("笔记不存在: $noteId")
+                        throw IllegalArgumentException(tr("笔记不存在: $noteId", "No such note: $noteId"))
                     }
                     "ok"
                 }
                 "note_delete" -> {
-                    val noteId = id ?: throw IllegalArgumentException("id 不能为空")
-                    if (!store.delete(noteId)) throw IllegalArgumentException("笔记不存在: $noteId")
+                    val noteId = id ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+                    if (!store.delete(noteId)) throw IllegalArgumentException(tr("笔记不存在: $noteId", "No such note: $noteId"))
                     "ok"
                 }
                 else -> "unknown tool: ${call.name}"

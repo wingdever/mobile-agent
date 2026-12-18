@@ -1,12 +1,14 @@
 {
   "name": "app_sessions_restore",
-  "description": "把回收站里的对话恢复",
+  "description": "Restore chats from the trash",
+  "description_zh": "把回收站里的对话恢复",
   "parameters": {
     "type": "object",
     "properties": {
       "ids": {
         "type": "array",
-        "description": "对话 id 列表，取自 app_trash_list",
+        "description": "Chat ids, from app_trash_list",
+        "description_zh": "对话 id 列表，取自 app_trash_list",
         "items": {
           "type": "number"
         }

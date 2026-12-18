@@ -2,6 +2,7 @@ package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.AgentProfile
 import com.wing.mobileagent.agents.ProfileRegistry
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.AgentDao
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.data.RouteEntity
@@ -95,7 +96,7 @@ class AgentCore(
             id
         }
         val session = dao.getSession(sessionId)
-        require(session?.deletedAt == null) { "该对话已在回收站中，请先在 设置 › 回收站 恢复" }
+        require(session?.deletedAt == null) { tr("该对话已在回收站中，请先在 设置 › 回收站 恢复", "This chat is in the trash; restore it first under Settings › Trash") }
         val profile = profileOf(session)
         return withContext(ProfilePermissions(profile.permissions) + CurrentSession(sessionId)) {
             turns.run(params, sessionId, session, profile, text, now, emit, routeId)
@@ -145,7 +146,7 @@ class AgentCore(
      * no session is created. Each action is reported as a `ui-step` event.
      */
     suspend fun command(text: String, emit: (RpcEvent) -> Unit): JsonObject {
-        require(text.isNotBlank()) { "指令不能为空" }
+        require(text.isNotBlank()) { tr("指令不能为空", "The command cannot be empty") }
         val profile = profiles.get(OPERATOR)
         return withContext(ProfilePermissions(profile.permissions)) {
             turns.command(profile, text, emit)
@@ -155,10 +156,10 @@ class AgentCore(
     private fun openingText(params: JsonObject): String {
         val incoming = (params["messages"] as? JsonArray)
             ?.mapNotNull { it as? JsonObject }
-            ?: throw IllegalArgumentException("messages 不能为空")
+            ?: throw IllegalArgumentException(tr("messages 不能为空", "messages cannot be empty"))
         val opening = incoming.lastOrNull()
             ?.takeIf { it.string("role") == "user" }
-            ?: throw IllegalArgumentException("最后一条消息必须是 user")
+            ?: throw IllegalArgumentException(tr("最后一条消息必须是 user", "the last message must be from the user"))
         return opening.string("content").orEmpty()
     }
 
@@ -185,9 +186,9 @@ class AgentCore(
             candidates.firstOrNull { it.name == providerName }
         } else {
             candidates.firstOrNull { p -> p.models.any { m -> m.name == modelName } }
-        } ?: throw IllegalArgumentException("未知 provider 或模型: $modelName")
+        } ?: throw IllegalArgumentException(tr("未知 provider 或模型: $modelName", "Unknown provider or model: $modelName"))
         val model = providerConfig.models.firstOrNull { it.name == modelName }
-            ?: throw IllegalArgumentException("未知模型: $modelName")
+            ?: throw IllegalArgumentException(tr("未知模型: $modelName", "Unknown model: $modelName"))
         return buildJsonObject {
             put("model", model.name)
             put("contextWindow", model.context_window)

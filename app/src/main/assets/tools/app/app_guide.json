@@ -1,6 +1,7 @@
 {
   "name": "app_guide",
-  "description": "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它",
+  "description": "This app's guide: its pages and features, how to use them, where each setting is, plus all current agents and their purposes. Read it first when the user asks how the app works or what it can do",
+  "description_zh": "本应用的使用指南：有哪些页面与功能、怎么用、设置在哪，附当前全部智能体及其用途。用户问本应用怎么用、有什么功能时先读它",
   "parameters": {
     "type": "object",
     "properties": {},

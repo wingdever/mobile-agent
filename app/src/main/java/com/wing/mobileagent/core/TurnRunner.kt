@@ -1,6 +1,7 @@
 package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.AgentProfile
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.model.AssistantReply
 import com.wing.mobileagent.model.LlmClient
@@ -44,12 +45,12 @@ class TurnRunner(
 
         // 会话绑定的目录已从设备目录移除：保留历史，提示重新绑定，不调用模型。
         if (binding != null && !binding.valid) {
-            return reply("该会话绑定的设备目录已移除。请在设备目录中重新选择目录后再继续。")
+            return reply(tr("该会话绑定的设备目录已移除。请在设备目录中重新选择目录后再继续。", "The device folder this chat is bound to was removed. Choose the folder again under Device folders, then continue."))
         }
         // 设备目录访问需要「所有文件访问权限」。未授予时 File API 只能看到目录名、看不到文件，
         // 工具会返回被裁剪的结果。与 UI 的「用到才提示」一致：这里直接拦截并引导授权，不调用模型。
         if (binding != null && !deviceStorage.isAuthorized()) {
-            return reply("访问设备目录文件需要「所有文件访问权限」。请到「云盘 → 设备目录」页面，按引导点「去开启」授予该权限后再使用。")
+            return reply(tr("访问设备目录文件需要「所有文件访问权限」。请到「云盘 → 设备目录」页面，按引导点「去开启」授予该权限后再使用。", "Device folders need the \"All files access\" permission. Go to Cloud › Device folders and tap \"Turn on\" to grant it, then try again."))
         }
 
         val turnId = store.startTurn(sessionId, now)
@@ -187,7 +188,7 @@ class TurnRunner(
         }
         return buildJsonObject {
             put("role", "assistant")
-            put("content", reply.text.ifBlank { if (steps >= MAX_COMMAND_STEPS) "步骤过多，已停止" else "已完成" })
+            put("content", reply.text.ifBlank { if (steps >= MAX_COMMAND_STEPS) tr("步骤过多，已停止", "Too many steps; stopped") else tr("已完成", "Done") })
             put("steps", steps)
         }
     }

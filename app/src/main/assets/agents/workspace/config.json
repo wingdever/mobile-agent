@@ -1,6 +1,8 @@
 {
-  "name": "文件助手",
-  "description": "读写和整理文件。用于：查看、搜索、新建、编辑、移动、删除文件，管理绑定的设备目录或应用内存储；不用于：与文件无关的问答",
+  "name": "Files",
+  "name_zh": "文件助手",
+  "description": "Reads, writes and organizes files. For: viewing, searching, creating, editing, moving and deleting files in a bound device folder or the app's own storage; not for: questions unrelated to files",
+  "description_zh": "读写和整理文件。用于：查看、搜索、新建、编辑、移动、删除文件，管理绑定的设备目录或应用内存储；不用于：与文件无关的问答",
   "identity": "",
   "persona": ""
 }

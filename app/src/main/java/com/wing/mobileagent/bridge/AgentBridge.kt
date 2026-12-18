@@ -20,6 +20,7 @@ import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.DeviceLinkSettings
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
 import com.wing.mobileagent.devicelink.AndroidPhoneDevice
@@ -131,7 +132,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun pickStorageDir(callbackId: String) {
         val activity = context as? com.wing.mobileagent.MainActivity
         if (activity == null) {
-            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法打开目录选择器") }))
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法打开目录选择器", "Cannot open the folder picker")) }))
             return
         }
         activity.pickStorageDir { uri ->
@@ -190,7 +191,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun startRecording(callbackId: String) {
         val activity = context as? com.wing.mobileagent.MainActivity
         if (activity == null) {
-            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法启动录音") }))
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法启动录音", "Cannot start recording")) }))
             return
         }
         activity.requestRecordPermission { granted ->
@@ -207,7 +208,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
             }
             result.fold(
                 onSuccess = { emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", true) }) })) },
-                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "启动录音失败") })) },
+                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: tr("启动录音失败", "Recording failed to start")) })) },
             )
         }
     }
@@ -216,7 +217,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun stopRecording(callbackId: String) {
         val result = host.audioRecorder.stop()
         if (result == null || pendingAudioPath == null) {
-            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "未在录音") }))
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("未在录音", "Not recording")) }))
             return
         }
         emit(callbackId, RpcEvent("result", buildJsonObject {
@@ -247,11 +248,11 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun playAudio(audioPath: String, callbackId: String) {
         val result = runCatching {
             val file = host.voiceStore.resolveAudio(audioPath)
-            require(file.exists()) { "音频文件不存在" }
+            require(file.exists()) { tr("音频文件不存在", "Audio file not found") }
             host.audioPlayer.play(file) { emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", true) }) })) }
         }
         result.onFailure {
-            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "播放失败") }))
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: tr("播放失败", "Playback failed")) }))
         }
     }
 
@@ -283,7 +284,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun exportVoice(idsJson: String, callbackId: String) {
         val activity = context as? com.wing.mobileagent.MainActivity
         if (activity == null) {
-            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "无法导出") }))
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法导出", "Cannot export")) }))
             return
         }
         host.scope.launch {
@@ -311,12 +312,12 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
                                     put("result", buildJsonObject { put("ok", true); put("name", export.name) })
                                 }))
                             } else {
-                                emit(callbackId, RpcEvent("error", buildJsonObject { put("error", "写入导出文件失败") }))
+                                emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("写入导出文件失败", "Writing the export failed")) }))
                             }
                         }
                     }
                 },
-                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "生成导出文件失败") })) },
+                onFailure = { emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: tr("生成导出文件失败", "Creating the export failed")) })) },
             )
         }
     }

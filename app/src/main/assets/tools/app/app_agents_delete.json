@@ -1,12 +1,14 @@
 {
   "name": "app_agents_delete",
-  "description": "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
+  "description": "Delete an agent the user created, or reset a changed built-in agent to its default (needs the user's approval)",
+  "description_zh": "删除用户创建的智能体，或把被修改过的内置智能体恢复默认（需用户确认）",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "智能体 id"
+        "description": "Agent id",
+        "description_zh": "智能体 id"
       }
     },
     "required": [

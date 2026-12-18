@@ -2,6 +2,7 @@ package com.wing.mobileagent.rpc
 
 import com.wing.mobileagent.agents.AgentStudio
 import com.wing.mobileagent.config.AppSettings
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.SessionTrash
 import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.config.AppConfig
@@ -141,24 +142,24 @@ class RpcRouter(
                 })
             }
             AppConfig.CMD_TRASH_RESTORE -> buildJsonObject {
-                put("restored", trash.restore(listOf(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))))
+                put("restored", trash.restore(listOf(params.long("sessionId") ?: throw IllegalArgumentException(tr("sessionId 不能为空", "sessionId is required")))))
             }
             AppConfig.CMD_TRASH_PURGE -> buildJsonObject {
-                put("deleted", trash.purge(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空")))
+                put("deleted", trash.purge(params.long("sessionId") ?: throw IllegalArgumentException(tr("sessionId 不能为空", "sessionId is required"))))
             }
             AppConfig.CMD_ROUTE_RECENT -> core.recentRoutes(params.long("limit")?.toInt() ?: 30)
             AppConfig.CMD_ROUTE_LIST -> core.listRoutes(
-                params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空")
+                params.long("sessionId") ?: throw IllegalArgumentException(tr("sessionId 不能为空", "sessionId is required"))
             )
             AppConfig.CMD_SESSION_LIST -> core.listSessions(params.string("workspacePath"))
             AppConfig.CMD_SESSION_DELETE ->
-                core.deleteSession(params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"))
+                core.deleteSession(params.long("sessionId") ?: throw IllegalArgumentException(tr("sessionId 不能为空", "sessionId is required")))
             AppConfig.CMD_SESSION_RENAME -> core.renameSession(
-                params.long("sessionId") ?: throw IllegalArgumentException("sessionId 不能为空"),
+                params.long("sessionId") ?: throw IllegalArgumentException(tr("sessionId 不能为空", "sessionId is required")),
                 params.string("title").orEmpty(),
             )
             AppConfig.CMD_MESSAGE_LIST ->
-                core.listMessages(params.long("step_id") ?: throw IllegalArgumentException("step_id 不能为空"))
+                core.listMessages(params.long("step_id") ?: throw IllegalArgumentException(tr("step_id 不能为空", "step_id is required")))
             AppConfig.CMD_MODELS_CAPABILITIES ->
                 core.modelCapabilities(params.string("provider"), params.string("model")!!)
             AppConfig.CMD_FS_READ -> fsRead(params, emit)
@@ -166,7 +167,7 @@ class RpcRouter(
             AppConfig.CMD_APP_STORAGE -> appStorage(params)
             AppConfig.CMD_CONFIG_GET -> settings.get()
             AppConfig.CMD_CONFIG_SET -> settings.set(
-                params["payload"] as? JsonObject ?: throw IllegalArgumentException("payload 须为对象")
+                params["payload"] as? JsonObject ?: throw IllegalArgumentException(tr("payload 须为对象", "payload must be an object"))
             )
             AppConfig.CMD_CONFIG_PROVIDERS_GET -> {
                 val type = params.string("type") ?: "llm"
@@ -177,7 +178,7 @@ class RpcRouter(
                         "asr" -> json.encodeToJsonElement(providers.listAsr())
                         "t9n" -> json.encodeToJsonElement(providers.listT9n())
                         "web" -> json.encodeToJsonElement(providers.listWeb())
-                        else -> throw IllegalArgumentException("未知 provider 类型: $type")
+                        else -> throw IllegalArgumentException(tr("未知 provider 类型: $type", "Unknown provider type: $type"))
                     }
                     put("providers", list)
                 }
@@ -188,27 +189,27 @@ class RpcRouter(
                 when (type) {
                     "llm" -> providers.saveLlm(
                         runCatching { json.decodeFromJsonElement<List<ProviderConfig>>(payload) }
-                            .getOrElse { throw IllegalArgumentException("payload 必须是 provider 数组") },
+                            .getOrElse { throw IllegalArgumentException(tr("payload 必须是 provider 数组", "payload must be an array of providers")) },
                     )
                     "asr" -> providers.saveAsr(
                         runCatching { json.decodeFromJsonElement<List<AsrProviderConfig>>(payload) }
-                            .getOrElse { throw IllegalArgumentException("payload 必须是 ASR provider 数组") },
+                            .getOrElse { throw IllegalArgumentException(tr("payload 必须是 ASR provider 数组", "payload must be an array of ASR providers")) },
                     )
                     "t9n" -> providers.saveT9n(
                         runCatching { json.decodeFromJsonElement<List<T9nProviderConfig>>(payload) }
-                            .getOrElse { throw IllegalArgumentException("payload 必须是 T9N provider 数组") },
+                            .getOrElse { throw IllegalArgumentException(tr("payload 必须是 T9N provider 数组", "payload must be an array of T9N providers")) },
                     )
                     "web" -> providers.saveWeb(
                         runCatching { json.decodeFromJsonElement<List<WebProviderConfig>>(payload) }
-                            .getOrElse { throw IllegalArgumentException("payload 必须是 WEB provider 数组") },
+                            .getOrElse { throw IllegalArgumentException(tr("payload 必须是 WEB provider 数组", "payload must be an array of WEB providers")) },
                     )
-                    else -> throw IllegalArgumentException("未知 provider 类型: $type")
+                    else -> throw IllegalArgumentException(tr("未知 provider 类型: $type", "Unknown provider type: $type"))
                 }
                 ok()
             }
             AppConfig.CMD_CONFIG_PROVIDERS_PRESETS -> {
-                val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
-                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
+                val type = params.string("type") ?: throw IllegalArgumentException(tr("type 不能为空", "type is required"))
+                require(type in setOf("llm", "asr", "t9n", "web")) { tr("未知 provider 类型: $type", "Unknown provider type: $type") }
                 val list = ProviderPresets.forType(type).map { preset ->
                     buildJsonObject {
                         put("type", preset.type)
@@ -247,12 +248,12 @@ class RpcRouter(
             AppConfig.CMD_VOICE_TRANSCRIBE -> voiceTranscribe(params)
             AppConfig.CMD_VOICE_UPDATE -> voiceUpdate(params)
             AppConfig.CMD_VOICE_DELETE -> voiceDelete(params)
-            else -> throw IllegalArgumentException("未知命令: ${request.fn}")
+            else -> throw IllegalArgumentException(tr("未知命令: ${request.fn}", "Unknown command: ${request.fn}"))
         }
     }
 
     private fun memoryId(params: JsonObject): Long =
-        params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
 
     private fun memoryItem(item: MemoryItem) = buildJsonObject {
         put("id", item.id)
@@ -266,51 +267,51 @@ class RpcRouter(
     }
 
     private fun validate(fn: String, params: JsonObject) {
-        val allowed = ALLOWED_PARAMS[fn] ?: throw IllegalArgumentException("未知命令: $fn")
+        val allowed = ALLOWED_PARAMS[fn] ?: throw IllegalArgumentException(tr("未知命令: $fn", "Unknown command: $fn"))
         val unknown = params.keys - allowed
-        require(unknown.isEmpty()) { "未知参数: ${unknown.joinToString()}" }
+        require(unknown.isEmpty()) { tr("未知参数: ${unknown.joinToString()}", "Unknown parameters: ${unknown.joinToString()}") }
         when (fn) {
-            "chat.send" -> require(params["messages"] is JsonArray) { "messages 必须是数组" }
-            "message.list" -> require(params["step_id"] != null) { "step_id 不能为空" }
-            "session.delete", "session.rename" -> require(params["sessionId"] != null) { "sessionId 不能为空" }
-            "session.rename" -> require(params["title"] != null) { "title 不能为空" }
-            "models.capabilities" -> require(params["model"] != null) { "model 不能为空" }
-            "fs.read" -> require(params["path"] != null) { "path 不能为空" }
+            "chat.send" -> require(params["messages"] is JsonArray) { tr("messages 必须是数组", "messages must be an array") }
+            "message.list" -> require(params["step_id"] != null) { tr("step_id 不能为空", "step_id is required") }
+            "session.delete", "session.rename" -> require(params["sessionId"] != null) { tr("sessionId 不能为空", "sessionId is required") }
+            "session.rename" -> require(params["title"] != null) { tr("title 不能为空", "title is required") }
+            "models.capabilities" -> require(params["model"] != null) { tr("model 不能为空", "model is required") }
+            "fs.read" -> require(params["path"] != null) { tr("path 不能为空", "path is required") }
             "storage.access" -> {
-                require(params["op"] != null) { "op 不能为空" }
+                require(params["op"] != null) { tr("op 不能为空", "op is required") }
                 val op = params.string("op").orEmpty()
                 when (op) {
                     "managed.activate", "managed.remove" ->
-                        require(params["id"] != null) { "id 不能为空" }
-                    "managed.add" -> require(params["path"] != null) { "path 不能为空" }
+                        require(params["id"] != null) { tr("id 不能为空", "id is required") }
+                    "managed.add" -> require(params["path"] != null) { tr("path 不能为空", "path is required") }
                 }
             }
-            "app.storage" -> require(params["op"] != null) { "op 不能为空" }
+            "app.storage" -> require(params["op"] != null) { tr("op 不能为空", "op is required") }
             "config.providers.upsert" -> {
                 val type = params.string("type") ?: "llm"
-                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
-                require(params["payload"] is JsonArray) { "payload 必须是数组" }
+                require(type in setOf("llm", "asr", "t9n", "web")) { tr("未知 provider 类型: $type", "Unknown provider type: $type") }
+                require(params["payload"] is JsonArray) { tr("payload 必须是数组", "payload must be an array") }
             }
             "config.providers.presets" -> {
-                val type = params.string("type") ?: throw IllegalArgumentException("type 不能为空")
-                require(type in setOf("llm", "asr", "t9n", "web")) { "未知 provider 类型: $type" }
+                val type = params.string("type") ?: throw IllegalArgumentException(tr("type 不能为空", "type is required"))
+                require(type in setOf("llm", "asr", "t9n", "web")) { tr("未知 provider 类型: $type", "Unknown provider type: $type") }
             }
-            "control.confirm" -> require(params["confirmationId"] != null) { "confirmationId 不能为空" }
-            "note.get", "note.delete", "note.update" -> require(params["id"] != null) { "id 不能为空" }
+            "control.confirm" -> require(params["confirmationId"] != null) { tr("confirmationId 不能为空", "confirmationId is required") }
+            "note.get", "note.delete", "note.update" -> require(params["id"] != null) { tr("id 不能为空", "id is required") }
             "note.create", "note.update" ->
-                require(params.string("description")?.isNotBlank() == true) { "description 不能为空" }
+                require(params.string("description")?.isNotBlank() == true) { tr("description 不能为空", "description is required") }
             "record.get", "record.update", "record.delete" ->
-                require(params["id"] != null) { "id 不能为空" }
+                require(params["id"] != null) { tr("id 不能为空", "id is required") }
             "record.add", "record.update" ->
-                require(params.string("event")?.isNotBlank() == true) { "event 不能为空" }
+                require(params.string("event")?.isNotBlank() == true) { tr("event 不能为空", "event is required") }
             "voice.create" -> {
-                require(params.string("audioPath") != null) { "audioPath 不能为空" }
-                require(params.string("audioMime") != null) { "audioMime 不能为空" }
-                require(params["durationMs"] != null) { "durationMs 不能为空" }
+                require(params.string("audioPath") != null) { tr("audioPath 不能为空", "audioPath is required") }
+                require(params.string("audioMime") != null) { tr("audioMime 不能为空", "audioMime is required") }
+                require(params["durationMs"] != null) { tr("durationMs 不能为空", "durationMs is required") }
             }
             "voice.get", "voice.transcribe", "voice.delete", "voice.update" ->
-                require(params["id"] != null) { "id 不能为空" }
-            "voice.update" -> require(params["correctedText"] != null) { "correctedText 不能为空" }
+                require(params["id"] != null) { tr("id 不能为空", "id is required") }
+            "voice.update" -> require(params["correctedText"] != null) { tr("correctedText 不能为空", "correctedText is required") }
         }
     }
 
@@ -347,7 +348,7 @@ class RpcRouter(
         val scope = params.string("scope").orEmpty().ifEmpty { "dedicated" }
         val path = params.string("path").orEmpty()
         val id = params.string("id").orEmpty()
-        require(scope == "dedicated" || scope == "managed") { "未知 scope: $scope" }
+        require(scope == "dedicated" || scope == "managed") { tr("未知 scope: $scope", "Unknown scope: $scope") }
         return when (op) {
             "status" -> when (scope) {
                 "managed" -> buildJsonObject {
@@ -390,7 +391,7 @@ class RpcRouter(
             }
             "import" -> {
                 val name = path.substringAfterLast('/').substringAfterLast('\\')
-                require(name.isNotBlank()) { "文件名不能为空" }
+                require(name.isNotBlank()) { tr("文件名不能为空", "File name cannot be empty") }
                 val bytes = when (scope) {
                     "managed" -> deviceStorage.readBytes(path)
                     else -> externalStorage.readBytes(path)
@@ -420,7 +421,7 @@ class RpcRouter(
             "managed.activate" -> { deviceStorage.activate(id); ok() }
             "managed.remove" -> { deviceStorage.remove(id); ok() }
             "dedicated.reset" -> { externalStorage.revoke(); ok() }
-            else -> throw IllegalArgumentException("未知 op: $op")
+            else -> throw IllegalArgumentException(tr("未知 op: $op", "Unknown op: $op"))
         }
     }
 
@@ -432,7 +433,7 @@ class RpcRouter(
             val clean = relative.trim().trimStart('/').replace('\\', '/')
             val target = if (clean.isEmpty()) root else File(root, clean).canonicalFile
             if (target.path != root.path && !target.path.startsWith(root.path + File.separator)) {
-                throw SecurityException("路径越界: $relative")
+                throw SecurityException(tr("路径越界: $relative", "Path outside the allowed folder: $relative"))
             }
             return target
         }
@@ -452,13 +453,13 @@ class RpcRouter(
             }
             "read" -> buildJsonObject {
                 val target = resolve()
-                if (!target.isFile) throw IllegalArgumentException("不是文件: $relative")
+                if (!target.isFile) throw IllegalArgumentException(tr("不是文件: $relative", "Not a file: $relative"))
                 val size = target.length()
                 val text = target.readText()
                 put("content", if (text.length > MAX_READ) text.substring(0, MAX_READ) else text)
                 put("truncated", size > MAX_READ)
             }
-            else -> throw IllegalArgumentException("未知 op: $op")
+            else -> throw IllegalArgumentException(tr("未知 op: $op", "Unknown op: $op"))
         }
     }
 
@@ -476,8 +477,8 @@ class RpcRouter(
     }
 
     private suspend fun noteGet(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
-        val note = noteStore.get(id) ?: throw IllegalArgumentException("笔记不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+        val note = noteStore.get(id) ?: throw IllegalArgumentException(tr("笔记不存在: $id", "No such note: $id"))
         return buildJsonObject {
             put("note", buildJsonObject {
                 put("id", note.id)
@@ -490,23 +491,23 @@ class RpcRouter(
     }
 
     private suspend fun noteDelete(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
-        if (!noteStore.delete(id)) throw IllegalArgumentException("笔记不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+        if (!noteStore.delete(id)) throw IllegalArgumentException(tr("笔记不存在: $id", "No such note: $id"))
         return ok()
     }
 
     private suspend fun noteCreate(params: JsonObject): JsonObject {
-        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
+        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: tr("未命名记忆", "Untitled idea")
         val description = params.string("description")!!.trim()
         val id = noteStore.create(title, description)
         return buildJsonObject { put("id", id) }
     }
 
     private suspend fun noteUpdate(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
-        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: "未命名记忆"
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+        val title = params.string("title")?.takeIf { it.isNotBlank() } ?: tr("未命名记忆", "Untitled idea")
         val description = params.string("description")!!.trim()
-        if (!noteStore.update(id, title, description)) throw IllegalArgumentException("笔记不存在: $id")
+        if (!noteStore.update(id, title, description)) throw IllegalArgumentException(tr("笔记不存在: $id", "No such note: $id"))
         return ok()
     }
 
@@ -523,29 +524,29 @@ class RpcRouter(
     }
 
     private suspend fun recordGet(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
-        val record = recordStore.get(id) ?: throw IllegalArgumentException("记录不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+        val record = recordStore.get(id) ?: throw IllegalArgumentException(tr("记录不存在: $id", "No such journal entry: $id"))
         return buildJsonObject { put("record", recordJson(record)) }
     }
 
     private suspend fun recordDelete(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
-        if (!recordStore.delete(id)) throw IllegalArgumentException("记录不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
+        if (!recordStore.delete(id)) throw IllegalArgumentException(tr("记录不存在: $id", "No such journal entry: $id"))
         return ok()
     }
 
     private suspend fun recordAdd(params: JsonObject): JsonObject {
         val event = params.string("event")?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("event 不能为空")
+            ?: throw IllegalArgumentException(tr("event 不能为空", "event is required"))
         val id = recordStore.add(event.trim())
         return buildJsonObject { put("id", id) }
     }
 
     private suspend fun recordUpdate(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 不能为空")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 不能为空", "id is required"))
         val event = params.string("event")?.takeIf { it.isNotBlank() }
-            ?: throw IllegalArgumentException("event 不能为空")
-        if (!recordStore.update(id, event.trim())) throw IllegalArgumentException("记录不存在: $id")
+            ?: throw IllegalArgumentException(tr("event 不能为空", "event is required"))
+        if (!recordStore.update(id, event.trim())) throw IllegalArgumentException(tr("记录不存在: $id", "No such journal entry: $id"))
         return ok()
     }
 
@@ -566,7 +567,7 @@ class RpcRouter(
     private suspend fun voiceCreate(params: JsonObject): JsonObject {
         val audioPath = params.string("audioPath")!!
         val audioMime = params.string("audioMime")!!
-        val durationMs = params.long("durationMs") ?: throw IllegalArgumentException("durationMs 非法")
+        val durationMs = params.long("durationMs") ?: throw IllegalArgumentException(tr("durationMs 非法", "invalid durationMs"))
         val id = voiceStore.create(audioPath, audioMime, durationMs)
         return voiceRecordJson(voiceStore.get(id)!!)
     }
@@ -577,8 +578,8 @@ class RpcRouter(
     }
 
     private suspend fun voiceGet(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
-        val record = voiceStore.get(id) ?: throw IllegalArgumentException("录音不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 非法", "invalid id"))
+        val record = voiceStore.get(id) ?: throw IllegalArgumentException(tr("录音不存在: $id", "No such recording: $id"))
         return buildJsonObject { put("record", voiceRecordJson(record)) }
     }
 
@@ -589,13 +590,13 @@ class RpcRouter(
      */
     private suspend fun asrOnce(params: JsonObject): JsonObject {
         val path = params.string("audioPath")?.trim().orEmpty()
-        require(path.isNotEmpty()) { "audioPath 不能为空" }
+        require(path.isNotEmpty()) { tr("audioPath 不能为空", "audioPath is required") }
         val audio = voiceStore.resolveAudio(path)
         // Compare resolved files: "/x.m4a" or "a/../x.m4a" must not reach a saved recording.
         require(voiceStore.list().none { runCatching { voiceStore.resolveAudio(it.audioPath) }.getOrNull() == audio }) {
-            "该录音已保存，不能用于一次性转写"
+            tr("该录音已保存，不能用于一次性转写", "This recording is saved; it cannot be used for a one-off transcription")
         }
-        require(audio.isFile) { "音频文件不存在: $path" }
+        require(audio.isFile) { tr("音频文件不存在: $path", "Audio file not found: $path") }
         try {
             return buildJsonObject { put("text", asrClient.transcribe(providers.resolveAsr(null), audio).trim()) }
         } finally {
@@ -604,12 +605,12 @@ class RpcRouter(
     }
 
     private suspend fun voiceTranscribe(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
-        val record = voiceStore.get(id) ?: throw IllegalArgumentException("录音不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 非法", "invalid id"))
+        val record = voiceStore.get(id) ?: throw IllegalArgumentException(tr("录音不存在: $id", "No such recording: $id"))
         val text = runCatching {
             val target = providers.resolveAsr(null)
             val audio = voiceStore.resolveAudio(record.audioPath)
-            require(audio.exists()) { "音频文件不存在: ${record.audioPath}" }
+            require(audio.exists()) { tr("音频文件不存在: ${record.audioPath}", "Audio file not found: ${record.audioPath}") }
             asrClient.transcribe(target, audio)
         }.getOrElse { e ->
             voiceStore.markError(id, e.message ?: e::class.java.simpleName)
@@ -620,15 +621,15 @@ class RpcRouter(
     }
 
     private suspend fun voiceUpdate(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 非法", "invalid id"))
         val correctedText = params.string("correctedText")!!
-        if (!voiceStore.updateCorrected(id, correctedText)) throw IllegalArgumentException("录音不存在: $id")
+        if (!voiceStore.updateCorrected(id, correctedText)) throw IllegalArgumentException(tr("录音不存在: $id", "No such recording: $id"))
         return voiceRecordJson(voiceStore.get(id)!!)
     }
 
     private suspend fun voiceDelete(params: JsonObject): JsonObject {
-        val id = params.long("id") ?: throw IllegalArgumentException("id 非法")
-        if (!voiceStore.delete(id)) throw IllegalArgumentException("录音不存在: $id")
+        val id = params.long("id") ?: throw IllegalArgumentException(tr("id 非法", "invalid id"))
+        if (!voiceStore.delete(id)) throw IllegalArgumentException(tr("录音不存在: $id", "No such recording: $id"))
         return ok()
     }
 

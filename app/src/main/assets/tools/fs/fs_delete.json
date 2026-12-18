@@ -1,12 +1,14 @@
 {
   "name": "fs_delete",
-  "description": "删除文件或空目录，永久不可恢复；非空目录须先清空",
+  "description": "Delete a file or an empty folder, permanently; empty a folder first",
+  "description_zh": "删除文件或空目录，永久不可恢复；非空目录须先清空",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径"
+        "description": "Relative path",
+        "description_zh": "相对路径"
       }
     },
     "required": [

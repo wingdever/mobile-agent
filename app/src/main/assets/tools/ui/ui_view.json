@@ -1,12 +1,14 @@
 {
   "name": "ui_view",
-  "description": "查看本应用当前界面：页面、可见层、具名部件，以及每个部件允许的动作。长文本会被截短并标 cut；传 node_id 则只返回该节点的完整文本（保留换行）。",
+  "description": "View this app's current screen: the page, visible layers, named widgets and the actions each allows. Long text is shortened and marked cut; pass node_id to get only that node's full text (line breaks kept).",
+  "description_zh": "查看本应用当前界面：页面、可见层、具名部件，以及每个部件允许的动作。长文本会被截短并标 cut；传 node_id 则只返回该节点的完整文本（保留换行）。",
   "parameters": {
     "type": "object",
     "properties": {
       "node_id": {
         "type": "string",
-        "description": "可选：要读全文的节点 id，从最近一次界面里原样复制"
+        "description": "Optional: id of the node to read in full, copied as is from the latest screen",
+        "description_zh": "可选：要读全文的节点 id，从最近一次界面里原样复制"
       }
     }
   },

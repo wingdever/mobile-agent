@@ -1,6 +1,7 @@
 package com.wing.mobileagent.model
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
@@ -41,13 +42,13 @@ class AsrClient {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 val detail = response.body?.string().orEmpty().take(500)
-                throw IllegalStateException("语音转写失败 ${response.code}: $detail")
+                throw IllegalStateException(tr("语音转写失败 ${response.code}: $detail", "Transcription failed ${response.code}: $detail"))
             }
             val text = response.body?.string().orEmpty()
             val element = runCatching { json.parseToJsonElement(text) }.getOrNull() as? JsonObject
             val transcript = (element?.get("text") as? JsonPrimitive)?.content?.trim()
             if (transcript.isNullOrEmpty()) {
-                throw IllegalStateException("语音转写响应为空或缺少 text: ${text.take(200)}")
+                throw IllegalStateException(tr("语音转写响应为空或缺少 text: ${text.take(200)}", "Transcription response is empty or has no text: ${text.take(200)}"))
             }
             transcript
         }

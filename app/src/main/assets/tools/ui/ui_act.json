@@ -1,24 +1,29 @@
 {
   "name": "ui_act",
-  "description": "在本应用界面上执行一个动作，等界面稳定后返回新界面。只接受节点列出的动作；全局动作（back、nav:<tab>）的 node_id 用 \"screen\"。",
+  "description": "Perform one action on this app's screen, then return the new screen once it settles. Only actions a node lists are accepted; for global actions (back, nav:<tab>) use node_id \"screen\".",
+  "description_zh": "在本应用界面上执行一个动作，等界面稳定后返回新界面。只接受节点列出的动作；全局动作（back、nav:<tab>）的 node_id 用 \"screen\"。",
   "parameters": {
     "type": "object",
     "properties": {
       "node_id": {
         "type": "string",
-        "description": "最近一次界面里方括号中的节点 id，原样复制；全局动作用 \"screen\""
+        "description": "Node id in square brackets from the latest screen, copied as is; \"screen\" for global actions",
+        "description_zh": "最近一次界面里方括号中的节点 id，原样复制；全局动作用 \"screen\""
       },
       "action": {
         "type": "string",
-        "description": "节点列出的动作之一，如 click、setText、toggle、scroll、longPress，或全局的 back、nav:agents"
+        "description": "One of the node's listed actions, e.g. click, setText, toggle, scroll, longPress, or the global back, nav:agents",
+        "description_zh": "节点列出的动作之一，如 click、setText、toggle、scroll、longPress，或全局的 back、nav:agents"
       },
       "value": {
         "type": "string",
-        "description": "setText 的文本、select 的选项值、scroll 的 up/down"
+        "description": "Text for setText, the option value for select, up/down for scroll",
+        "description_zh": "setText 的文本、select 的选项值、scroll 的 up/down"
       },
       "wait_ms": {
         "type": "number",
-        "description": "等待界面稳定的毫秒数，缺省 2000"
+        "description": "Milliseconds to wait for the screen to settle, 2000 by default",
+        "description_zh": "等待界面稳定的毫秒数，缺省 2000"
       }
     },
     "required": [

@@ -1,12 +1,14 @@
 {
   "name": "record_read",
-  "description": "按 id 读取一条日常记录的完整内容",
+  "description": "Read one journal entry in full by id",
+  "description_zh": "按 id 读取一条日常记录的完整内容",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "记录 id"
+        "description": "Entry id",
+        "description_zh": "记录 id"
       }
     },
     "required": [

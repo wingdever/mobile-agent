@@ -1,5 +1,6 @@
 package com.wing.mobileagent.agents
 
+import com.wing.mobileagent.config.Lang
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -28,8 +29,10 @@ class ProfileRegistryTest {
     }
 
     @Test fun shippedPromptsMatchTheTextThatWasHardcoded() {
+        // The Chinese text, unchanged since it was hardcoded; English is checked in BackendI18nTest.
+        Lang.code = Lang.ZH
         val registry = ProfileRegistry(listOf(shipped))
-        val note = registry.get("note")
+        val note = try { registry.get("note") } finally { Lang.code = Lang.EN }
         assertEquals(
             "你在帮用户记录灵感记忆。用户会告诉你想要记住的内容，把它整理成一条标题加简短描述。" +
                 "先用 note_list 查看已有笔记：同一主题已有笔记时用 note_update 更新它，否则用 note_create 新建。" +
@@ -45,7 +48,7 @@ class ProfileRegistryTest {
                 "记录时刻由系统自动生成，不要编造或复述时间。" +
                 "用户要求修改或删除某条记录时，先用 record_list 找到目标 id，再用 record_update 修改正文或 record_delete 删除；" +
                 "其余情况不要删除。record_update 只改正文，记录时刻不变。写好后用一句话向用户确认。",
-            registry.get("record").systemPrompt(),
+            try { Lang.code = Lang.ZH; registry.get("record").systemPrompt() } finally { Lang.code = Lang.EN },
         )
         // main is plain chat: no system prompt and no tools; files belong to workspace.
         val main = registry.get("chat")

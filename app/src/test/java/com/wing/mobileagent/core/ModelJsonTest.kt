@@ -1,6 +1,7 @@
 package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.AgentProfile
+import com.wing.mobileagent.config.Lang
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -22,21 +23,30 @@ class ModelJsonTest {
 
     @Test fun routerPromptListsEveryCandidateAndTheFallback() {
         val prompt = AgentRouter.systemPrompt(listOf(
-            AgentProfile(id = "main", name = "对话", description = "通用对话"),
-            AgentProfile(id = "record", name = "日常记录", description = "把日常事件记成带时间的条目"),
+            AgentProfile(id = "main", name = "Chat", description = "General chat"),
+            AgentProfile(id = "record", name = "Journal", description = "Logs everyday events"),
         ))
-        assertTrue(prompt.contains("- main：对话 — 通用对话"))
-        assertTrue(prompt.contains("- record：日常记录 — 把日常事件记成带时间的条目"))
-        assertTrue(prompt.contains("不确定时选 main"))
+        assertTrue(prompt.contains("- main: Chat — General chat"))
+        assertTrue(prompt.contains("- record: Journal — Logs everyday events"))
+        assertTrue(prompt.contains("when unsure, choose main"))
         assertTrue(!prompt.contains("operator"))
+        // The Chinese UI gets the Chinese prompt.
+        Lang.code = Lang.ZH
+        try {
+            val zh = AgentRouter.systemPrompt(listOf(AgentProfile(id = "main", name = "对话", description = "通用对话")))
+            assertTrue(zh.contains("- main：对话 — 通用对话"))
+            assertTrue(zh.contains("不确定时选 main"))
+        } finally {
+            Lang.code = Lang.EN
+        }
     }
 
     @Test fun routerPromptExplainsTheOperatorWhenOffered() {
         val prompt = AgentRouter.systemPrompt(listOf(
-            AgentProfile(id = "main", name = "对话", description = "通用对话"),
-            AgentProfile(id = "operator", name = "界面助手", description = "操作本应用界面"),
+            AgentProfile(id = "main", name = "Chat", description = "General chat"),
+            AgentProfile(id = "operator", name = "UI Assistant", description = "Operates the screen"),
         ))
-        assertTrue(prompt.contains("- operator：界面助手 — 操作本应用界面"))
-        assertTrue(prompt.contains("操作本应用界面（打开"))
+        assertTrue(prompt.contains("- operator: UI Assistant — Operates the screen"))
+        assertTrue(prompt.contains("operate this app's screen (open"))
     }
 }

@@ -1,6 +1,7 @@
 package com.wing.mobileagent.model
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
@@ -65,11 +66,11 @@ class SearchClient {
                     .addQueryParameter("q", query).addQueryParameter("format", "json").build())
                 .apply { if (target.apiKey.isNotEmpty()) header("Authorization", "Bearer ${target.apiKey}") }
                 .build()
-            else -> throw IllegalStateException("不支持的搜索接口：${target.kind}（可选 bocha、tavily、brave、searxng）")
+            else -> throw IllegalStateException(tr("不支持的搜索接口：${target.kind}（可选 bocha、tavily、brave、searxng）", "Unsupported search API: ${target.kind} (choose bocha, tavily, brave or searxng)"))
         }
         val body = client.newCall(request).await().use { response ->
             val text = withContext(Dispatchers.IO) { response.body?.string().orEmpty() }
-            check(response.isSuccessful) { "搜索请求失败 ${response.code}: ${text.take(300)}" }
+            check(response.isSuccessful) { tr("搜索请求失败 ${response.code}: ${text.take(300)}", "Search request failed ${response.code}: ${text.take(300)}") }
             text
         }
         val root = json.parseToJsonElement(body) as? JsonObject ?: return SearchResult(hits = emptyList())

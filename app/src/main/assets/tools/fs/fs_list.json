@@ -1,12 +1,14 @@
 {
   "name": "fs_list",
-  "description": "列出目录",
+  "description": "List a folder",
+  "description_zh": "列出目录",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径，空表示根目录"
+        "description": "Relative path; empty means the root",
+        "description_zh": "相对路径，空表示根目录"
       }
     },
     "required": [

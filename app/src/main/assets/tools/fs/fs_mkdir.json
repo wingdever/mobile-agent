@@ -1,12 +1,14 @@
 {
   "name": "fs_mkdir",
-  "description": "新建目录",
+  "description": "Create a folder",
+  "description_zh": "新建目录",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径"
+        "description": "Relative path",
+        "description_zh": "相对路径"
       }
     },
     "required": [

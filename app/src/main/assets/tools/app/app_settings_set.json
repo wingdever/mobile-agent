@@ -1,20 +1,24 @@
 {
   "name": "app_settings_set",
-  "description": "修改一项应用设置（需用户确认）",
+  "description": "Change one app setting (needs the user's approval)",
+  "description_zh": "修改一项应用设置（需用户确认）",
   "parameters": {
     "type": "object",
     "properties": {
       "group": {
         "type": "string",
-        "description": "设置组，如 chat、uiAssistant"
+        "description": "Settings group, e.g. chat, uiAssistant",
+        "description_zh": "设置组，如 chat、uiAssistant"
       },
       "key": {
         "type": "string",
-        "description": "设置项，如 newAgent"
+        "description": "Setting, e.g. newAgent",
+        "description_zh": "设置项，如 newAgent"
       },
       "value": {
         "type": "string",
-        "description": "新值：true/false、数字、可选值之一；null 恢复默认"
+        "description": "New value: true/false, a number, or one of the allowed values; null resets it",
+        "description_zh": "新值：true/false、数字、可选值之一；null 恢复默认"
       }
     },
     "required": [

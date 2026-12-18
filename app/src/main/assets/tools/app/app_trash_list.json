@@ -1,6 +1,7 @@
 {
   "name": "app_trash_list",
-  "description": "列出回收站里的对话及其自动清除时间",
+  "description": "List the chats in the trash and when each will be deleted",
+  "description_zh": "列出回收站里的对话及其自动清除时间",
   "parameters": {
     "type": "object",
     "properties": {},

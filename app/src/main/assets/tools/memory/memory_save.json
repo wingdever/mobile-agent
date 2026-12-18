@@ -1,12 +1,14 @@
 {
   "name": "memory_save",
-  "description": "记下一条关于用户、值得跨对话长期记住的简短事实或偏好",
+  "description": "Save a short fact or preference about the user that is worth keeping across chats",
+  "description_zh": "记下一条关于用户、值得跨对话长期记住的简短事实或偏好",
   "parameters": {
     "type": "object",
     "properties": {
       "text": {
         "type": "string",
-        "description": "一句话事实，第三人称，如「用户喜欢简短的回答」"
+        "description": "One-sentence fact in the third person, e.g. \"The user likes short answers\"",
+        "description_zh": "一句话事实，第三人称，如「用户喜欢简短的回答」"
       }
     },
     "required": [

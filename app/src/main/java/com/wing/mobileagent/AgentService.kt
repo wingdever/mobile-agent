@@ -9,6 +9,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.server.HttpAdapter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +73,7 @@ class AgentService : Service() {
             .setSmallIcon(R.drawable.ic_launcher)
             .setContentTitle(getString(R.string.service_notification_title))
             .setContentText(getString(R.string.service_notification_text))
-            .setStyle(NotificationCompat.BigTextStyle().bigText("运行时令牌: $token"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(tr("运行时令牌: $token", "Runtime token: $token")))
             .setOngoing(true)
             .build()
     }

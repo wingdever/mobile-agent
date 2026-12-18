@@ -1,6 +1,7 @@
 package com.wing.mobileagent.model
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -187,9 +188,9 @@ class LlmClient {
                 if (withUsage && response.code in 400..422 && detail.contains("stream_options")) {
                     throw StreamOptionsRejected()
                 }
-                throw IllegalStateException("模型请求失败 ${response.code}: $detail")
+                throw IllegalStateException(tr("模型请求失败 ${response.code}: $detail", "Model request failed ${response.code}: $detail"))
             }
-            val source = response.body?.source() ?: throw IllegalStateException("模型响应为空")
+            val source = response.body?.source() ?: throw IllegalStateException(tr("模型响应为空", "Empty model response"))
             while (true) {
                 val line = source.readUtf8Line() ?: break
                 if (!line.startsWith("data:")) continue

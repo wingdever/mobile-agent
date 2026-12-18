@@ -1,12 +1,14 @@
 {
   "name": "record_delete",
-  "description": "按 id 永久删除一条日常记录，不可恢复",
+  "description": "Permanently delete a journal entry by id; cannot be undone",
+  "description_zh": "按 id 永久删除一条日常记录，不可恢复",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "记录 id"
+        "description": "Entry id",
+        "description_zh": "记录 id"
       }
     },
     "required": [

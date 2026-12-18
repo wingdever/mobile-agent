@@ -71,24 +71,32 @@ class AppSettings internal constructor(private val store: Store) {
     fun set(payload: JsonObject): JsonObject {
         val writes = linkedMapOf<String, String?>()
         payload.forEach { (group, value) ->
-            val keys = SPECS[group] ?: throw IllegalArgumentException("未知设置组: $group")
-            val values = value as? JsonObject ?: throw IllegalArgumentException("设置组须为对象: $group")
+            val keys = SPECS[group] ?: throw IllegalArgumentException(tr("未知设置组: $group", "Unknown settings group: $group"))
+            val values = value as? JsonObject ?: throw IllegalArgumentException(tr("设置组须为对象: $group", "Settings group must be an object: $group"))
             values.forEach { (key, raw) ->
-                val spec = keys[key] ?: throw IllegalArgumentException("未知设置: $group.$key")
+                val spec = keys[key] ?: throw IllegalArgumentException(tr("未知设置: $group.$key", "Unknown setting: $group.$key"))
                 writes["$group.$key"] = when {
                     raw is JsonNull -> null // back to the default
                     raw is JsonPrimitive && spec.accepts(raw) -> raw.toString()
-                    else -> throw IllegalArgumentException("设置值非法: $group.$key = $raw")
+                    else -> throw IllegalArgumentException(tr("设置值非法: $group.$key = $raw", "Invalid setting value: $group.$key = $raw"))
                 }
             }
         }
         store.put(writes)
+        syncLanguage()
         return get()
+    }
+
+    init { syncLanguage() }
+
+    /** Backend text follows the UI language ([Lang], [tr]). */
+    private fun syncLanguage() {
+        Lang.code = ((get()["ui"] as? JsonObject)?.get("language") as? JsonPrimitive)?.content ?: Lang.EN
     }
 
     /** One boolean setting, e.g. flag("memory", "enabled"). */
     fun flag(group: String, key: String): Boolean {
-        val spec = SPECS[group]?.get(key) ?: throw IllegalArgumentException("未知设置: $group.$key")
+        val spec = SPECS[group]?.get(key) ?: throw IllegalArgumentException(tr("未知设置: $group.$key", "Unknown setting: $group.$key"))
         return (read("$group.$key", spec) as? JsonPrimitive)?.booleanOrNull ?: false
     }
 

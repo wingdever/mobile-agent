@@ -1,6 +1,8 @@
 {
-  "name": "灵感记忆",
-  "description": "记下并整理想长期保存的内容。用于：「记一下」某个想法、灵感、知识点、清单，之后要查看或整理的笔记；不用于：带时间的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）",
+  "name": "Ideas",
+  "name_zh": "灵感记忆",
+  "description": "Saves and organizes things to keep for the long term. For: \"note this\" — an idea, insight, fact or list to look at or tidy later; not for: dated everyday events (that's Journal); the user's own name, preferences and the like (every agent remembers those automatically)",
+  "description_zh": "记下并整理想长期保存的内容。用于：「记一下」某个想法、灵感、知识点、清单，之后要查看或整理的笔记；不用于：带时间的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）",
   "identity": "",
   "persona": "",
   "permissions": {

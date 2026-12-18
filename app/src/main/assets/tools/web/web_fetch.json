@@ -1,12 +1,14 @@
 {
   "name": "web_fetch",
-  "description": "读取一个 HTTP(S) 网址的内容，解码为文本返回。",
+  "description": "Fetch the content of a specific HTTP(S) URL and return it decoded to text.",
+  "description_zh": "读取一个 HTTP(S) 网址的内容，解码为文本返回。",
   "parameters": {
     "type": "object",
     "properties": {
       "url": {
         "type": "string",
-        "description": "要读取的 HTTP(S) 网址"
+        "description": "The HTTP(S) URL to fetch",
+        "description_zh": "要读取的 HTTP(S) 网址"
       }
     },
     "required": [

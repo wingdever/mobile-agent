@@ -1,12 +1,14 @@
 {
   "name": "memory_forget",
-  "description": "删除一条记忆（用户要求忘记或它已过时）",
+  "description": "Delete a memory (the user asked to forget it, or it is outdated)",
+  "description_zh": "删除一条记忆（用户要求忘记或它已过时）",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "记忆编号"
+        "description": "Memory number",
+        "description_zh": "记忆编号"
       }
     },
     "required": [

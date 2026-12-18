@@ -1,6 +1,7 @@
 {
   "name": "record_list",
-  "description": "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序",
+  "description": "List all journal entries (id, time, text), newest first",
+  "description_zh": "列出全部日常记录（id、记录时刻、事件正文），按记录时刻倒序",
   "parameters": {
     "type": "object",
     "properties": {},

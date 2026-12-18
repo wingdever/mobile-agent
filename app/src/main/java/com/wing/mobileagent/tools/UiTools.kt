@@ -1,6 +1,7 @@
 package com.wing.mobileagent.tools
 
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.long
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.devicelink.H5UiBridge
@@ -21,7 +22,7 @@ class UiTools(private val permissions: PermissionGate) {
     suspend fun execute(call: ToolCall, emit: (RpcEvent) -> Unit): String {
         val args = runCatching { json.parseToJsonElement(call.arguments.ifBlank { "{}" }) }
             .getOrNull() as? JsonObject ?: return "invalid arguments"
-        if (!H5UiBridge.isReady()) return "界面未就绪"
+        if (!H5UiBridge.isReady()) return tr("界面未就绪", "The screen is not ready")
         if (!permissions.authorize(call.name, args.toString(), emit)) return "permission denied"
         return runCatching {
             when (call.name) {
@@ -33,14 +34,14 @@ class UiTools(private val permissions: PermissionGate) {
                 "ui_act" -> {
                     val nodeId = args.string("node_id")?.trim().orEmpty()
                     val action = args.string("action")?.trim().orEmpty()
-                    require(nodeId.isNotEmpty()) { "node_id 不能为空" }
-                    require(action.isNotEmpty()) { "action 不能为空" }
+                    require(nodeId.isNotEmpty()) { tr("node_id 不能为空", "node_id is required") }
+                    require(action.isNotEmpty()) { tr("action 不能为空", "action is required") }
                     val result = H5UiBridge.actAndSettle(
                         nodeId, action, args.string("value"),
                         args.long("wait_ms") ?: H5UiBridge.WAIT_DEFAULT_MS,
                     )
                     val done = "DONE: $action on $nodeId" +
-                        if (result.settled) "" else " — 界面仍在变化，稍后可再 ui_view"
+                        if (result.settled) "" else tr(" — 界面仍在变化，稍后可再 ui_view", " — the screen was still changing; call ui_view again later")
                     UiTreeText.render(result.tree, listOf(done))
                 }
                 else -> "unknown tool: ${call.name}"

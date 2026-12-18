@@ -2,6 +2,7 @@ package com.wing.mobileagent.workspace
 
 import android.content.Context
 import android.net.Uri
+import com.wing.mobileagent.config.tr
 import java.io.File
 
 data class WorkspaceEntry(val name: String, val isDir: Boolean, val size: Long)
@@ -21,7 +22,7 @@ class Workspace(private val context: Context, private val root: File) {
         if (clean.isEmpty()) return File(canonicalRoot)
         val target = File(canonicalRoot, clean).canonicalFile
         if (target.path != canonicalRoot && !target.path.startsWith(canonicalRoot + File.separator)) {
-            throw SecurityException("路径越界: $relative")
+            throw SecurityException(tr("路径越界: $relative", "Path outside the allowed folder: $relative"))
         }
         return target
     }
@@ -41,13 +42,13 @@ class Workspace(private val context: Context, private val root: File) {
 
     fun delete(relative: String) {
         val target = resolve(relative)
-        if (target.path == canonicalRoot) throw SecurityException("不能删除 workspace 根目录")
+        if (target.path == canonicalRoot) throw SecurityException(tr("不能删除 workspace 根目录", "Cannot delete the workspace root"))
         target.deleteRecursively()
     }
 
     fun import(name: String, bytes: ByteArray) {
         val safeName = name.substringAfterLast('/').substringAfterLast('\\')
-        if (safeName.isBlank()) throw IllegalArgumentException("文件名不能为空")
+        if (safeName.isBlank()) throw IllegalArgumentException(tr("文件名不能为空", "File name cannot be empty"))
         val target = resolve(safeName)
         target.parentFile?.mkdirs()
         target.writeBytes(bytes)
@@ -57,13 +58,13 @@ class Workspace(private val context: Context, private val root: File) {
 
     fun importFromUri(uri: Uri, name: String) {
         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("无法读取所选文件")
+            ?: throw IllegalStateException(tr("无法读取所选文件", "Cannot read the chosen file"))
         import(name, bytes)
     }
 
     fun exportToUri(uri: Uri, relative: String) {
         val bytes = export(relative)
         context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-            ?: throw IllegalStateException("无法写入目标位置")
+            ?: throw IllegalStateException(tr("无法写入目标位置", "Cannot write to the target"))
     }
 }

@@ -1,16 +1,19 @@
 {
   "name": "app_sessions_rename",
-  "description": "重命名一个对话（需用户确认）",
+  "description": "Rename a chat (needs the user's approval)",
+  "description_zh": "重命名一个对话（需用户确认）",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "number",
-        "description": "对话 id"
+        "description": "Chat id",
+        "description_zh": "对话 id"
       },
       "title": {
         "type": "string",
-        "description": "新标题"
+        "description": "New title",
+        "description_zh": "新标题"
       }
     },
     "required": [

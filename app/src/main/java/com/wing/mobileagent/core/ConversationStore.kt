@@ -1,6 +1,7 @@
 package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.ProfileRegistry
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.AgentDao
 import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.MessageEntity
@@ -32,7 +33,7 @@ class ConversationStore(
 
     // 未知 agent id 直接拒绝，不回落到 main。目录绑定只对带 fs 工具的 profile 生效。
     suspend fun createSession(text: String, now: Long, workspacePath: String?, agentId: String?): Long {
-        val title = text.take(40).ifEmpty { "新会话" }
+        val title = text.take(40).ifEmpty { tr("新会话", "New chat") }
         val profile = profiles.get(agentId)
         var workspaceId: Long? = null
         if (profile.usesFiles() && !workspacePath.isNullOrBlank()) {
@@ -172,7 +173,7 @@ class ConversationStore(
     }
 
     suspend fun renameSession(sessionId: Long, title: String): JsonObject {
-        val name = title.trim().ifEmpty { "未命名会话" }
+        val name = title.trim().ifEmpty { tr("未命名会话", "Untitled chat") }
         dao.getSession(sessionId)?.copy(title = name)?.let { dao.updateSession(it) }
         return buildJsonObject { put("ok", true) }
     }
@@ -215,7 +216,7 @@ class ConversationStore(
 
     companion object {
         /** The result a tool call gets when the turn is stopped before it runs. */
-        const val STOPPED_TOOL_RESULT = "（用户已停止，未执行）"
+        val STOPPED_TOOL_RESULT get() = tr("（用户已停止，未执行）", "(stopped by the user; not run)")
 
         /** One model call's thinking time and token usage, as the UI reads it. */
         fun stats(thinkMs: Long?, input: Int?, output: Int?, reasoning: Int?, cached: Int?) = buildJsonObject {

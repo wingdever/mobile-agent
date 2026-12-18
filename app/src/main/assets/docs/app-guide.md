@@ -1,52 +1,52 @@
-# Mobile Agent 使用指南
+# Mobile Agent guide
 
-本应用是手机上的多智能体助手：不同的智能体各管一件事，你只要在输入框说话，应用会把消息交给合适的智能体。
+This app is a multi-agent assistant on your phone: each agent looks after one kind of task. You just talk in the input box, and the app hands your message to a fitting agent.
 
-## 主页与输入框
-- 打开应用就是一个新对话的输入框。第一条消息默认先经过「自动选择」（路由），由它挑选合适的智能体，并为它新建一个对话。
-- 输入「@」可直接指定智能体（如「@灵感记忆 周会改到周三」）；输入框上方会出现「交给 某智能体」的标签，点 × 改回自动选择。也可以点顶部标题选择。
-- 让应用做界面上的事（如「打开云盘」「回到昨天的翻译对话」）也可以直接说，会交给界面助手执行，不会新建对话。
-- 长按输入框可录音输入；「+」可添加图片、文件等。
-- 输入框里的灯泡是「深度思考」（点亮即开启，让模型多想一会儿）。
-- 「+」菜单里的「智能搜索」：开启后本对话的智能体可以联网搜索、读网页，回答末尾会列出参考来源；输入框上方显示「智能搜索」标签，点 × 关闭。需要先在 设置 › Provider 配置 › WEB 添加联网服务（博查、Tavily、Brave，或自建 SearXNG）并填写 API Key。
-- 一个对话开始后智能体就固定了；想换智能体请开新对话。
+## Home and the input box
+- Opening the app gives you the input box of a new chat. By default the first message goes through "Auto" (routing), which picks a fitting agent and starts a chat with it.
+- Type "@" to pick an agent yourself (e.g. "@Ideas weekly meeting moves to Wednesday"); a "To <agent>" tag appears above the input box, and its × goes back to Auto. You can also tap the title at the top to choose.
+- You can also just ask for things on the screen (e.g. "open Cloud", "go back to yesterday's translation chat"); the UI Assistant does them without starting a chat.
+- Long-press the input box to speak; "+" adds pictures, files and more.
+- The light bulb in the input box is "Deep thinking" (lit means on: the model thinks longer).
+- "Web search" in the "+" menu: when on, this chat's agent can search the web and read pages, and answers end with their sources; a "Web search" tag shows above the input box, and its × turns it off. First add a search service (Bocha, Tavily, Brave, or your own SearXNG) with its API key under Settings › Providers › WEB.
+- Once a chat starts, its agent is fixed; start a new chat to use another agent.
 
-## 记忆（跨对话）
-- 你在任何对话里透露的称呼、职业、偏好等，或说「记住…」，智能体会记下来；之后所有新对话的所有智能体都知道。想让它忘掉，直接说「忘掉…」。
-- 在 设置 › 记忆 查看、修改、删除、手动添加或全部清除；也可以关闭记忆（已记住的内容保留）。
-- 与「灵感记忆」的区别：记忆是关于你本人的少量事实，自动带进每次对话；灵感记忆是你想保存、之后再翻看的笔记。
+## Memory (across chats)
+- When you mention your name, job, preferences and so on in any chat, or say "remember…", the agent notes it, and every agent in every new chat knows it from then on. To make it forget, just say "forget…".
+- Under Settings › Memory you can view, change, delete, add by hand or clear everything; you can also turn memory off (what it already knows is kept).
+- Not the same as "Ideas": memory is a few facts about you, brought into every chat automatically; Ideas are notes you want to keep and look at later.
 
-## 侧栏（左上角 ☰ 或从左边缘右滑）
-- 新对话：回到全新的输入框。
-- 智能体：浏览全部智能体；点卡片用它开新对话，长按卡片编辑；「创建智能体」可用一句话让 AI 起草；「路由记录」查看自动选择的历史决定。
-- 创作：灵感记忆、日常记录、语音转写等创作入口（部分尚未开放）。
-- 云盘：应用内存储、专用目录、设备目录（手机上的文件夹，需「所有文件访问权限」）、SSH、ADB。
-- 灵感记忆、日常记录、语音转写的快捷入口。
-- 历史对话按智能体分组；长按可重命名、删除。
-- 底部头像进入「我的」，齿轮进入「设置」。
+## Sidebar (☰ at the top left, or swipe right from the left edge)
+- New chat: back to a fresh input box.
+- Agents: browse all agents; tap a card to start a chat with it, long-press to edit it; "Create agent" lets AI draft one from a sentence; "Routing history" shows Auto's past choices.
+- Create: entries such as Ideas, Journal and Voice notes (some not open yet).
+- Cloud: App storage, Dedicated folder, Device folders (folders on the phone; needs "All files access"), SSH, ADB.
+- Shortcuts to Ideas, Journal and Voice notes.
+- Past chats, grouped by agent; long-press to rename or delete.
+- The avatar at the bottom opens "Me"; the gear opens "Settings".
 
-## 我的
-我的智能体、灵感记忆、日常记录、我的声音（语音转写记录）、界面助手（用文字或语音让助手操作界面）等。
+## Me
+My agents, Ideas, Journal, My voice (voice notes), the UI Assistant (have it operate the screen by text or voice), and more.
 
-## 设置
-- 形象、声音、语言、字号、背景（主题）。
-- Provider 配置：填写模型服务商与 API Key（LLM、语音识别 ASR、翻译 T9N、联网服务 WEB）。
-- 对外服务：把本机运行时开放给电脑等其他设备调用。
-- 回收站：删除的对话保留 30 天，可恢复。
-- 记忆：跨对话记住的关于你的信息，可开关、修改、删除。
-- 新对话：第一条消息交给「自动选择」还是直接交给「对话」。
-- 界面助手：是否显示悬浮按钮（默认隐藏）、轻点它的行为、停靠位置。
-- 开发路线图。
+## Settings
+- Avatar, Voice, Language, Text size, Appearance (theme).
+- Providers: model vendors and API keys (LLM, speech recognition ASR, translation T9N, search WEB).
+- Serving: open this phone's runtime to other devices such as a computer.
+- Trash: deleted chats are kept for 30 days and can be restored.
+- Memory: what the app remembers about you across chats; turn it on or off, change or delete items.
+- New chat: whether the first message goes to "Auto" or straight to "Chat".
+- UI Assistant: show the floating button (hidden by default), what tapping it does, which side it sits on.
+- Roadmap.
 
-## 文件与设备目录
-- 在「云盘 › 设备目录」添加手机上的文件夹后，可以为它开一个对话，由文件助手管理其中的文件。
-- 文件助手也能管理应用内存储。一般对话（「对话」智能体）不操作文件。
+## Files and device folders
+- After adding a phone folder under Cloud › Device folders, you can open a chat for it, and the Files agent manages the files in it.
+- The Files agent can also manage App storage. The general "Chat" agent does not work with files.
 
-## 智能体
-内置智能体有：对话（一般问答）、文件助手、灵感记忆、日常记录、应用管家（就是我：管理和解答本应用）、界面助手（操作界面）。用户也可以自己创建。每个智能体的「用途」写明了它用于什么、不用于什么，自动选择据此分配消息，所以创建智能体时把用途写清楚很重要。新建或修改的智能体只对新对话生效。
+## Agents
+The built-in agents are: Chat (general questions), Files, Ideas, Journal, App Manager (that's me: managing this app and answering questions about it) and UI Assistant (operating the screen). Users can create their own too. Each agent's purpose says what it is for and not for, and Auto routes messages by it, so a clear purpose matters when you create an agent. New or changed agents apply to new chats only.
 
-## 常见问题
-- 回复「调用失败」或一直没反应：检查 设置 › Provider 配置 里的服务商与 API Key。
-- 自动选择分错了：用「@智能体」直接指定，或在 设置 › 新对话 改为直接用「对话」；也可以把相关智能体的用途写得更清楚。
-- 找不到删掉的对话：设置 › 回收站。
-- 设备目录里看不到文件：按提示开启「所有文件访问权限」。
+## FAQ
+- A reply says the call failed, or nothing happens: check the vendor and API key under Settings › Providers.
+- Auto picked the wrong agent: pick one with "@agent", or set Settings › New chat to go straight to "Chat"; you can also make the agents' purposes clearer.
+- Can't find a deleted chat: Settings › Trash.
+- No files show in a device folder: turn on "All files access" as prompted.

@@ -2,7 +2,9 @@ package com.wing.mobileagent.tools
 
 import android.content.res.AssetManager
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.Lang
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -17,15 +19,25 @@ import java.io.File
  * agent's registry.json fields that apply here: [mode] is read, write or
  * both; a tool with [requires] exists only when every listed grant is held
  * (fs.folder: the session is bound to a device folder).
+ *
+ * Descriptions are English; a `description_zh` beside any of them (the tool's
+ * or a parameter's) is used instead when the app is in Chinese ([Lang]).
+ * [description] and [parameters] are in the current language, without the
+ * `_zh` keys.
  */
-data class ToolDefinition(
+class ToolDefinition(
     val name: String,
-    val description: String,
-    val parameters: JsonObject,
+    private val descriptionEn: String,
+    private val descriptionZh: String?,
+    private val schema: JsonObject,
     val mode: String,
     val group: String,
     val requires: List<String> = emptyList(),
 ) {
+    val description: String get() = if (Lang.english) descriptionEn else descriptionZh ?: descriptionEn
+
+    val parameters: JsonObject get() = localize(schema) as JsonObject
+
     /** The OpenAI-style function spec sent to the model. */
     fun spec(): JsonObject = buildJsonObject {
         put("type", "function")
@@ -37,13 +49,30 @@ data class ToolDefinition(
     }
 
     companion object {
+        private const val ZH = "description_zh"
+
+        private fun localize(e: JsonElement): JsonElement = when (e) {
+            is JsonObject -> JsonObject(buildMap {
+                e.forEach { (k, v) ->
+                    when {
+                        k == ZH -> {}
+                        k == "description" && !Lang.english && e[ZH] != null -> put(k, e[ZH]!!)
+                        else -> put(k, localize(v))
+                    }
+                }
+            })
+            is JsonArray -> JsonArray(e.map { localize(it) })
+            else -> e
+        }
+
         fun parse(text: String): ToolDefinition {
             val o = JsonCodec.json.parseToJsonElement(text).jsonObject
             fun str(key: String) = o[key]?.jsonPrimitive?.content ?: throw IllegalArgumentException("missing $key")
             return ToolDefinition(
                 name = str("name"),
-                description = str("description"),
-                parameters = o["parameters"]?.jsonObject ?: throw IllegalArgumentException("missing parameters"),
+                descriptionEn = str("description"),
+                descriptionZh = o[ZH]?.jsonPrimitive?.content,
+                schema = o["parameters"]?.jsonObject ?: throw IllegalArgumentException("missing parameters"),
                 mode = str("mode"),
                 group = str("group"),
                 requires = (o["requires"] as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty(),

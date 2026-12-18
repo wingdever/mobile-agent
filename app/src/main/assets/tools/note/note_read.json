@@ -1,12 +1,14 @@
 {
   "name": "note_read",
-  "description": "按 id 读取一条灵感记忆的完整内容",
+  "description": "Read one idea in full by id",
+  "description_zh": "按 id 读取一条灵感记忆的完整内容",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "笔记 id"
+        "description": "Note id",
+        "description_zh": "笔记 id"
       }
     },
     "required": [

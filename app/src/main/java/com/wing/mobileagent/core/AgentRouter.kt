@@ -2,6 +2,7 @@ package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.AgentProfile
 import com.wing.mobileagent.agents.ProfileRegistry
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ProviderRegistry
 import kotlinx.coroutines.CancellationException
@@ -48,8 +49,8 @@ class AgentRouter(
         fun result(profile: AgentProfile, reason: String, routed: Boolean) =
             Route(profile, reason, routed, input, ids, model, System.currentTimeMillis() - started)
 
-        if (text.isBlank()) return result(main, "消息为空", false)
-        if (candidates.size <= 1) return result(main, "只有一个可选智能体", false)
+        if (text.isBlank()) return result(main, tr("消息为空", "empty message"), false)
+        if (candidates.size <= 1) return result(main, tr("只有一个可选智能体", "only one agent to choose from"), false)
         val answer = try {
             val target = providers.resolve(null, null)
             model = "${target.providerName}/${target.model}"
@@ -57,12 +58,12 @@ class AgentRouter(
         } catch (e: CancellationException) {
             throw e // a stop is not a routing failure: never fall back to main for it
         } catch (e: Exception) {
-            return result(main, "路由失败：${e.message ?: e::class.java.simpleName}".take(80), false)
+            return result(main, tr("路由失败：${e.message ?: e::class.java.simpleName}", "routing failed: ${e.message ?: e::class.java.simpleName}").take(80), false)
         }
         val id = answer?.string("agent")?.trim()
-            ?: return result(main, "模型未给出有效选择", false)
+            ?: return result(main, tr("模型未给出有效选择", "the model gave no valid choice"), false)
         val chosen = candidates.firstOrNull { it.id == id }
-            ?: return result(main, "未知智能体：${id.take(32)}", false)
+            ?: return result(main, tr("未知智能体：${id.take(32)}", "unknown agent: ${id.take(32)}"), false)
         return result(chosen, answer.string("reason").orEmpty().trim().take(40), true)
     }
 
@@ -70,21 +71,30 @@ class AgentRouter(
         private const val MAX_INPUT = 2000
 
         fun systemPrompt(candidates: List<AgentProfile>): String = buildString {
-            append("你是消息路由器：为用户的这条消息选择最合适的一个智能体来处理。\n")
-            append("可选智能体（id：名称 — 用途）：\n")
+            val main = ProfileRegistry.MAIN
+            val operator = AgentCore.OPERATOR
+            append(tr("你是消息路由器：为用户的这条消息选择最合适的一个智能体来处理。\n", "You are a message router: pick the one agent best suited to handle the user's message.\n"))
+            append(tr("可选智能体（id：名称 — 用途）：\n", "Agents to choose from (id: name — purpose):\n"))
             candidates.forEach { p ->
-                append("- ").append(p.id).append("：").append(p.name)
+                append("- ").append(p.id).append(tr("：", ": ")).append(p.name)
                 if (p.description.isNotBlank()) append(" — ").append(p.description)
                 append('\n')
             }
-            append("各智能体的用途里写了「用于」和「不用于」，按它们判断。\n")
-            append("规则：只有当消息明显属于某个专门智能体的用途时才选它；一般问答、闲聊、不确定时选 ")
-            append(ProfileRegistry.MAIN).append("。\n")
-            if (candidates.any { it.id == AgentCore.OPERATOR }) {
-                append("消息是要求操作本应用界面（打开、进入、回到某个页面或会话，切换界面开关）时选 ")
-                append(AgentCore.OPERATOR).append("；要改数据或设置内容的不算。\n")
+            append(tr("各智能体的用途里写了「用于」和「不用于」，按它们判断。\n", "Each purpose says what the agent is for and not for; decide by those.\n"))
+            append(tr(
+                "规则：只有当消息明显属于某个专门智能体的用途时才选它；一般问答、闲聊、不确定时选 $main。\n",
+                "Rule: choose a specialized agent only when the message clearly fits its purpose; for general questions, small talk, or when unsure, choose $main.\n",
+            ))
+            if (candidates.any { it.id == operator }) {
+                append(tr(
+                    "消息是要求操作本应用界面（打开、进入、回到某个页面或会话，切换界面开关）时选 $operator；要改数据或设置内容的不算。\n",
+                    "When the message asks to operate this app's screen (open, go to or back to a page or chat, flip a screen switch), choose $operator; changing data or settings does not count.\n",
+                ))
             }
-            append("只输出一个 JSON 对象，不要其他文字：{\"agent\":\"<id>\",\"reason\":\"<10 字以内的理由>\"}")
+            append(tr(
+                "只输出一个 JSON 对象，不要其他文字：{\"agent\":\"<id>\",\"reason\":\"<10 字以内的理由>\"}",
+                "Output only one JSON object and nothing else: {\"agent\":\"<id>\",\"reason\":\"<reason, under 8 words>\"}",
+            ))
         }
     }
 }

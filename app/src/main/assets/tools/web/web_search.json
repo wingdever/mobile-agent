@@ -1,6 +1,7 @@
 {
   "name": "web_search",
-  "description": "联网搜索最新信息。返回可选的摘要答案和来源链接列表。",
+  "description": "Search the web for current information. Returns an optional summary answer and a list of source URLs.",
+  "description_zh": "联网搜索最新信息。返回可选的摘要答案和来源链接列表。",
   "parameters": {
     "type": "object",
     "properties": {
@@ -9,7 +10,8 @@
         "items": {
           "type": "string"
         },
-        "description": "1–4 个搜索词，结果合并"
+        "description": "1–4 search queries; their results are merged.",
+        "description_zh": "1–4 个搜索词，结果合并"
       }
     },
     "required": [

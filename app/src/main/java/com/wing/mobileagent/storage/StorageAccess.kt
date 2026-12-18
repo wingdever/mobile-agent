@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import com.wing.mobileagent.config.tr
 
 data class StorageEntry(val name: String, val isDir: Boolean, val size: Long)
 
@@ -72,9 +73,9 @@ class StorageAccess(private val context: Context) {
 
     fun readBytes(relative: String): ByteArray {
         val file = resolve(relative)?.takeIf { it.isFile }
-            ?: throw IllegalStateException("文件不存在: $relative")
+            ?: throw IllegalStateException(tr("文件不存在: $relative", "File not found: $relative"))
         return context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() }
-            ?: throw IllegalStateException("无法读取文件: $relative")
+            ?: throw IllegalStateException(tr("无法读取文件: $relative", "Cannot read file: $relative"))
     }
 
     fun readText(relative: String): String {

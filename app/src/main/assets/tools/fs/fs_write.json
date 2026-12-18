@@ -1,16 +1,19 @@
 {
   "name": "fs_write",
-  "description": "写入文本文件",
+  "description": "Write a text file",
+  "description_zh": "写入文本文件",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径"
+        "description": "Relative path",
+        "description_zh": "相对路径"
       },
       "text": {
         "type": "string",
-        "description": "写入内容"
+        "description": "Text to write",
+        "description_zh": "写入内容"
       }
     },
     "required": [

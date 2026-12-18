@@ -193,7 +193,7 @@
       }
       if (result && typeof result.content === "string") {
         assistant.content = cleanText(result.content);
-        if (state.activeWorkspacePath && result.content.indexOf("绑定的设备目录已移除") >= 0) {
+        if (state.activeWorkspacePath && /绑定的设备目录已移除|device folder this chat is bound to was removed/.test(result.content)) {
           App.showWorkspaceBadge(App.workspaceNameForPath(state.activeWorkspacePath), true);
         }
       }

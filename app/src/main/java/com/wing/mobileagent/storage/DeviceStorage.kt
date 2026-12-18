@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.io.File
@@ -48,7 +49,7 @@ class DeviceStorage(private val context: Context) {
 
     fun add(path: String): ManagedEntry {
         val dir = File(path).canonicalFile
-        require(dir.exists() && dir.isDirectory) { "目录不存在: $path" }
+        require(dir.exists() && dir.isDirectory) { tr("目录不存在: $path", "Folder not found: $path") }
         val current = entries().toMutableList()
         current.firstOrNull { it.path == dir.path }?.let { return it }
         val entry = ManagedEntry(UUID.randomUUID().toString(), dir.path, dir.name)
@@ -58,7 +59,7 @@ class DeviceStorage(private val context: Context) {
     }
 
     fun activate(id: String) {
-        require(entries().any { it.id == id }) { "目录不存在: $id" }
+        require(entries().any { it.id == id }) { tr("目录不存在: $id", "Folder not found: $id") }
         prefs.edit().putString(KEY_ACTIVE_ID, id).apply()
     }
 
@@ -103,7 +104,7 @@ class DeviceStorage(private val context: Context) {
 
     fun readBytes(relative: String): ByteArray {
         val file = resolve(relative)?.takeIf { it.isFile }
-            ?: throw IllegalStateException("文件不存在: $relative")
+            ?: throw IllegalStateException(tr("文件不存在: $relative", "File not found: $relative"))
         return file.inputStream().use { it.readBytes() }
     }
 

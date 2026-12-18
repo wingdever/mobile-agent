@@ -1,20 +1,24 @@
 {
   "name": "note_update",
-  "description": "按 id 更新一条灵感记忆",
+  "description": "Update an idea by id",
+  "description_zh": "按 id 更新一条灵感记忆",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "笔记 id"
+        "description": "Note id",
+        "description_zh": "笔记 id"
       },
       "title": {
         "type": "string",
-        "description": "简短标题"
+        "description": "Short title",
+        "description_zh": "简短标题"
       },
       "description": {
         "type": "string",
-        "description": "要记住的内容的简短描述"
+        "description": "Short description of what to remember",
+        "description_zh": "要记住的内容的简短描述"
       }
     },
     "required": [

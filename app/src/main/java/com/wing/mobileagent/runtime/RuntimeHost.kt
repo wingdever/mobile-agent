@@ -9,6 +9,7 @@ import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.audio.AudioPlayer
 import com.wing.mobileagent.audio.AudioRecorder
 import com.wing.mobileagent.config.AppPaths
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.core.AgentRouter
 import com.wing.mobileagent.data.AppDatabase
@@ -91,7 +92,10 @@ class RuntimeHost(context: Context) {
     val appTools = AppTools(
         dao, trash, settings, profiles, { studioRef },
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
-        guide = { context.assets.open("docs/app-guide.md").use { it.readBytes().toString(Charsets.UTF_8) } },
+        guide = {
+            val file = tr("docs/app-guide.zh.md", "docs/app-guide.md")
+            context.assets.open(file).use { it.readBytes().toString(Charsets.UTF_8) }
+        },
     )
     val memory = MemoryStore(paths.memoryFile)
     /** What a desktop agent may use of the phone over device-link; each capability off until turned on. */
@@ -170,7 +174,7 @@ class RuntimeHost(context: Context) {
      * itself still returns normally, with `stopped: true`.
      */
     private fun stop(callId: String?): JsonObject {
-        require(!callId.isNullOrBlank()) { "callId 不能为空" }
+        require(!callId.isNullOrBlank()) { tr("callId 不能为空", "callId is required") }
         val job = running[callId]
         if (job != null) {
             stopRequested.add(callId)

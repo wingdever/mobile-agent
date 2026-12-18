@@ -2,6 +2,8 @@ package com.wing.mobileagent.agents
 
 import android.content.res.AssetManager
 import com.wing.mobileagent.config.JsonCodec
+import com.wing.mobileagent.config.Lang
+import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.obj
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.core.stringOrNull
@@ -114,19 +116,23 @@ class ProfileRegistry(private val stores: List<ProfileStore>) {
     /** Unknown or malformed ids fail closed instead of falling back to main. */
     fun get(id: String?): AgentProfile {
         val key = canonicalId(id)
-        require(ID_PATTERN.matches(key)) { "非法 agent id: $key" }
+        require(ID_PATTERN.matches(key)) { tr("非法 agent id: $key", "invalid agent id: $key") }
         val store = stores.firstOrNull { it.read(key, "config.json") != null }
-            ?: throw IllegalArgumentException("未知 agent: $key")
+            ?: throw IllegalArgumentException(tr("未知 agent: $key", "unknown agent: $key"))
         return parse(key) { name -> store.read(key, name) }
     }
 
     private fun parse(id: String, read: (String) -> String?): AgentProfile {
         val config = read("config.json")
             ?.let { runCatching { JsonCodec.json.parseToJsonElement(it) as? JsonObject }.getOrNull() }
-            ?: throw IllegalArgumentException("agent $id 的 config.json 无法解析")
+            ?: throw IllegalArgumentException(tr("agent $id 的 config.json 无法解析", "agent $id: config.json cannot be parsed"))
         val meta = config.obj("meta")
 
+        // A built-in profile is English, with `name_zh`, `description_zh` and
+        // instructions.zh.md for the Chinese UI ([Lang]).
+        val zh = !Lang.english
         val instructions = config.string("instructions")
+            ?: (if (zh) read("instructions.zh.md") else null)
             ?: read("instructions.md")
             ?: read("prompt")
             ?: ""
@@ -140,8 +146,9 @@ class ProfileRegistry(private val stores: List<ProfileStore>) {
 
         return AgentProfile(
             id = id,
-            name = meta?.string("name") ?: config.string("name") ?: id,
-            description = meta?.string("description") ?: config.string("description").orEmpty(),
+            name = meta?.string("name") ?: (if (zh) config.string("name_zh") else null) ?: config.string("name") ?: id,
+            description = meta?.string("description") ?: (if (zh) config.string("description_zh") else null)
+                ?: config.string("description").orEmpty(),
             identity = config.string("identity").orEmpty(),
             persona = config.string("persona").orEmpty(),
             instructions = instructions.trim(),

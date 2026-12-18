@@ -1,6 +1,7 @@
 {
   "name": "app_settings_get",
-  "description": "读取本应用全部设置：当前值、含义与可选值",
+  "description": "Read all of this app's settings: current values, meanings and allowed values",
+  "description_zh": "读取本应用全部设置：当前值、含义与可选值",
   "parameters": {
     "type": "object",
     "properties": {},

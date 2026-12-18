@@ -1,12 +1,14 @@
 {
   "name": "app_agents_get",
-  "description": "读取一个智能体的完整配置（含指令）",
+  "description": "Read one agent's full setup, instructions included",
+  "description_zh": "读取一个智能体的完整配置（含指令）",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "智能体 id"
+        "description": "Agent id",
+        "description_zh": "智能体 id"
       }
     },
     "required": [

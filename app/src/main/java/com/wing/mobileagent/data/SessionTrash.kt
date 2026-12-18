@@ -1,5 +1,7 @@
 package com.wing.mobileagent.data
 
+import com.wing.mobileagent.config.tr
+
 /**
  * The 回收站 for conversations. Moving to the trash only marks the session
  * (sessions.deletedAt), so it can be restored with everything attached; it is
@@ -23,7 +25,7 @@ class SessionTrash(private val dao: AgentDao) {
     /** Delete one trashed conversation for good (user action only). */
     suspend fun purge(id: Long): Boolean {
         val session = dao.getSession(id) ?: return false
-        require(session.deletedAt != null) { "该对话不在回收站中" }
+        require(session.deletedAt != null) { tr("该对话不在回收站中", "This chat is not in the trash") }
         dao.deleteSession(id)
         return true
     }

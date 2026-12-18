@@ -1,16 +1,19 @@
 {
   "name": "record_update",
-  "description": "按 id 修改一条日常记录的事件正文，记录时刻不变",
+  "description": "Change a journal entry's text by id; its time stays",
+  "description_zh": "按 id 修改一条日常记录的事件正文，记录时刻不变",
   "parameters": {
     "type": "object",
     "properties": {
       "id": {
         "type": "string",
-        "description": "记录 id"
+        "description": "Entry id",
+        "description_zh": "记录 id"
       },
       "event": {
         "type": "string",
-        "description": "修改后的事件正文"
+        "description": "The new text",
+        "description_zh": "修改后的事件正文"
       }
     },
     "required": [

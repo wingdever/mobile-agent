@@ -1,24 +1,29 @@
 {
   "name": "app_sessions_list",
-  "description": "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
+  "description": "List chats (not those in the trash): id, title, agent, last update. Filter by a title keyword, by agent, or by days since the last update",
+  "description_zh": "列出对话（不含回收站）：id、标题、智能体、最近更新时间。可按标题关键词、智能体、多少天未更新筛选",
   "parameters": {
     "type": "object",
     "properties": {
       "query": {
         "type": "string",
-        "description": "标题包含的关键词"
+        "description": "Keyword in the title",
+        "description_zh": "标题包含的关键词"
       },
       "agent": {
         "type": "string",
-        "description": "智能体 id，如 translator；main 为通用对话"
+        "description": "Agent id, e.g. translator; main is the general chat",
+        "description_zh": "智能体 id，如 translator；main 为通用对话"
       },
       "older_than_days": {
         "type": "number",
-        "description": "只列出超过这么多天未更新的对话"
+        "description": "Only chats not updated for more than this many days",
+        "description_zh": "只列出超过这么多天未更新的对话"
       },
       "limit": {
         "type": "number",
-        "description": "最多返回条数，缺省 50"
+        "description": "Most results to return, 50 by default",
+        "description_zh": "最多返回条数，缺省 50"
       }
     },
     "required": []

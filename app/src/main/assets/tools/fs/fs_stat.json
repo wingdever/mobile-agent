@@ -1,12 +1,14 @@
 {
   "name": "fs_stat",
-  "description": "查看文件/目录元信息",
+  "description": "Show a file's or folder's details",
+  "description_zh": "查看文件/目录元信息",
   "parameters": {
     "type": "object",
     "properties": {
       "path": {
         "type": "string",
-        "description": "相对路径"
+        "description": "Relative path",
+        "description_zh": "相对路径"
       }
     },
     "required": [
