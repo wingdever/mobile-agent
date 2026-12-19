@@ -3,7 +3,7 @@ package com.wing.mobileagent.data
 import com.wing.mobileagent.config.tr
 import java.io.File
 
-class VoiceStore(private val dao: AgentDao, private val voicesDir: File) {
+class VoiceStore(private val dao: VoiceDao, private val voicesDir: File) {
 
     private fun resolve(relative: String): File {
         val clean = relative.trim().trimStart('/').replace('\\', '/')

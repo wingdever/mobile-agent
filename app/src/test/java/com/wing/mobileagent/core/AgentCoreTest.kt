@@ -3,17 +3,7 @@ package com.wing.mobileagent.core
 import com.wing.mobileagent.agents.DirProfileStore
 import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.config.JsonCodec
-import com.wing.mobileagent.data.AgentDao
-import com.wing.mobileagent.data.CallEntity
-import com.wing.mobileagent.data.MessageEntity
-import com.wing.mobileagent.data.NoteEntity
-import com.wing.mobileagent.data.RecordEntity
-import com.wing.mobileagent.data.RouteEntity
-import com.wing.mobileagent.data.SessionEntity
-import com.wing.mobileagent.data.StepEntity
-import com.wing.mobileagent.data.TurnEntity
-import com.wing.mobileagent.data.VoiceRecordEntity
-import com.wing.mobileagent.data.WorkspaceEntity
+import com.wing.mobileagent.data.FakeChatDao
 import com.wing.mobileagent.memory.MemoryStore
 import com.wing.mobileagent.model.LlmClient
 import com.wing.mobileagent.model.ModelConfig
@@ -68,7 +58,7 @@ class AgentCoreTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val model = FakeModel()
-    private val dao = MemoryDao()
+    private val dao = FakeChatDao()
     private var memoryOn = false
 
     @After fun close() = model.close()
@@ -113,7 +103,8 @@ class AgentCoreTest {
             listOf("step-start", "token", "token", "stats", "step-done", "turn-end"),
             events.map { it.type },
         )
-        assertEquals("done", events.last().payload.str("status"))
+        assertEquals("succeeded", events.last().payload.str("status"))
+        assertEquals("no-tool-calls", events.last().payload.str("reason"))
         // main has no instructions: no system prompt, just the user's text, and no tools.
         val request = model.requests.single()
         assertEquals(listOf("user"), request.roles())
@@ -139,7 +130,7 @@ class AgentCoreTest {
 
         assertEquals("记住了", first.str("content"))
         assertEquals(
-            listOf("system", "step-start", "tool_calls", "tool_start", "tool_end", "step-done", "step-start", "token", "step-done", "turn-end"),
+            listOf("system-prompt", "step-start", "tool_calls", "tool_call", "tool_result", "step-done", "step-start", "token", "step-done", "turn-end"),
             events.map { it.type },
         )
         assertTrue(memory.list().any { it.text == "用户叫小王" })
@@ -189,7 +180,7 @@ class AgentCoreTest {
         turn.cancel()
         // chat() turns the cancellation into a stopped result instead of throwing.
         val result = runCatching { turn.await() }
-        assertTrue("stop completes the turn: $result", events.any { it.type == "turn-end" && it.payload.str("status") == "stopped" })
+        assertTrue("stop completes the turn: $result", events.any { it.type == "turn-end" && it.payload.str("reason") == "interrupted" })
         assertEquals(listOf("user", "assistant"), dao.messages.map { it.role })
         assertEquals("半句", dao.messages.last().content)
         assertEquals(listOf("stopped"), dao.turns.map { it.status })
@@ -256,70 +247,5 @@ class AgentCoreTest {
         }
 
         fun close() = server.close()
-    }
-
-    /** The tables a turn touches, in memory, with Room's ordering. */
-    private class MemoryDao : AgentDao {
-        val sessions = mutableListOf<SessionEntity>()
-        val turns = mutableListOf<TurnEntity>()
-        val steps = mutableListOf<StepEntity>()
-        val messages = mutableListOf<MessageEntity>()
-        val calls = mutableListOf<CallEntity>()
-        val routes = mutableListOf<RouteEntity>()
-        private var nextId = 1L
-        private fun id() = nextId++
-
-        override suspend fun insertSession(session: SessionEntity) = id().also { sessions.add(session.copy(id = it)) }
-        override suspend fun listSessions() = sessions.filter { it.deletedAt == null }.sortedByDescending { it.updatedAt }
-        override suspend fun getSession(id: Long) = sessions.firstOrNull { it.id == id }
-        override suspend fun updateSession(session: SessionEntity) { sessions.replaceAll { if (it.id == session.id) session else it } }
-        override suspend fun insertTurn(turn: TurnEntity) = id().also { turns.add(turn.copy(id = it)) }
-        override suspend fun finishTurn(id: Long, status: String, endedAt: Long) { turns.replaceAll { if (it.id == id) it.copy(status = status, endedAt = endedAt) else it } }
-        override suspend fun insertStep(step: StepEntity) = id().also { steps.add(step.copy(id = it)) }
-        override suspend fun finishStep(id: Long, status: String, endedAt: Long) { steps.replaceAll { if (it.id == id) it.copy(status = status, endedAt = endedAt) else it } }
-        override suspend fun finishSteps(turnId: Long, status: String, endedAt: Long) { steps.replaceAll { if (it.turnId == turnId) it.copy(status = status, endedAt = endedAt) else it } }
-        override suspend fun listStepIdsByTurn(turnId: Long) = steps.filter { it.turnId == turnId }.sortedBy { it.seq }.map { it.id }
-        override suspend fun listStepIdsBySession(sessionId: Long): List<Long> {
-            val mine = turns.filter { it.sessionId == sessionId }.map { it.id }.toSet()
-            return steps.filter { it.turnId in mine }.map { it.id }.sorted()
-        }
-        override suspend fun insertMessage(message: MessageEntity) = id().also { messages.add(message.copy(id = it)) }
-        override suspend fun listMessagesByStep(stepId: Long) = messages.filter { it.stepId == stepId }.sortedBy { it.id }
-        override suspend fun getSystemPrompt(sessionId: Long): String? {
-            val mine = listStepIdsBySession(sessionId).toSet()
-            return messages.filter { it.stepId in mine && it.role == "system" }.minByOrNull { it.id }?.content
-        }
-        override suspend fun insertCall(call: CallEntity) = id().also { calls.add(call.copy(id = it)) }
-        override suspend fun listCallsByReply(replyId: Long) = calls.filter { it.replyId == replyId }.sortedBy { it.seq }
-        override suspend fun insertRoute(route: RouteEntity) = id().also { routes.add(route.copy(id = it)) }
-        override suspend fun setRouteStep(id: Long, stepId: Long) { routes.replaceAll { if (it.id == id) it.copy(stepId = stepId) else it } }
-        override suspend fun getWorkspace(id: Long): WorkspaceEntity? = null
-        override suspend fun getWorkspaceByPath(path: String): WorkspaceEntity? = null
-
-        override suspend fun listSessionsByWorkspace(workspaceId: Long): List<SessionEntity> = TODO()
-        override suspend fun listNotes(): List<NoteEntity> = TODO()
-        override suspend fun getNote(id: Long): NoteEntity? = TODO()
-        override suspend fun insertNote(note: NoteEntity): Long = TODO()
-        override suspend fun updateNote(id: Long, title: String, description: String, updatedAt: Long) = TODO()
-        override suspend fun deleteNote(id: Long) = TODO()
-        override suspend fun listRecords(): List<RecordEntity> = TODO()
-        override suspend fun getRecord(id: Long): RecordEntity? = TODO()
-        override suspend fun insertRecord(record: RecordEntity): Long = TODO()
-        override suspend fun updateRecord(id: Long, event: String) = TODO()
-        override suspend fun deleteRecord(id: Long) = TODO()
-        override suspend fun listVoiceRecords(): List<VoiceRecordEntity> = TODO()
-        override suspend fun getVoiceRecord(id: Long): VoiceRecordEntity? = TODO()
-        override suspend fun insertVoiceRecord(record: VoiceRecordEntity): Long = TODO()
-        override suspend fun updateVoiceCorrected(id: Long, correctedText: String, updatedAt: Long) = TODO()
-        override suspend fun markVoiceTranscribed(id: Long, rawText: String, updatedAt: Long) = TODO()
-        override suspend fun markVoiceError(id: Long, error: String, updatedAt: Long) = TODO()
-        override suspend fun deleteVoiceRecord(id: Long) = TODO()
-        override suspend fun insertWorkspace(workspace: WorkspaceEntity): Long = TODO()
-        override suspend fun deleteSession(id: Long) = TODO()
-        override suspend fun listTrashedSessions(): List<SessionEntity> = TODO()
-        override suspend fun setSessionsDeleted(ids: List<Long>, deletedAt: Long?): Int = TODO()
-        override suspend fun purgeTrash(before: Long): Int = TODO()
-        override suspend fun listRoutes(sessionId: Long): List<RouteEntity> = TODO()
-        override suspend fun listRecentRoutes(limit: Int): List<RouteEntity> = TODO()
     }
 }

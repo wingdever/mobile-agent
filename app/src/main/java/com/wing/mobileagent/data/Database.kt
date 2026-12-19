@@ -186,8 +186,9 @@ data class CallEntity(
     val arguments: String,
 )
 
+/** Chats: sessions (and their trash), workspaces, turns, steps, messages, calls, routes. */
 @Dao
-interface AgentDao {
+interface ChatDao {
     @Insert
     suspend fun insertSession(session: SessionEntity): Long
 
@@ -199,60 +200,6 @@ interface AgentDao {
 
     @Query("SELECT * FROM sessions WHERE id = :id")
     suspend fun getSession(id: Long): SessionEntity?
-
-    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
-    suspend fun listNotes(): List<NoteEntity>
-
-    @Query("SELECT * FROM notes WHERE id = :id")
-    suspend fun getNote(id: Long): NoteEntity?
-
-    @Insert
-    suspend fun insertNote(note: NoteEntity): Long
-
-    @Query("UPDATE notes SET title = :title, description = :description, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateNote(id: Long, title: String, description: String, updatedAt: Long)
-
-    @Query("DELETE FROM notes WHERE id = :id")
-    suspend fun deleteNote(id: Long)
-
-    @Query("SELECT * FROM records ORDER BY time DESC")
-    suspend fun listRecords(): List<RecordEntity>
-
-    @Query("SELECT * FROM records WHERE id = :id")
-    suspend fun getRecord(id: Long): RecordEntity?
-
-    @Insert
-    suspend fun insertRecord(record: RecordEntity): Long
-
-    @Query("UPDATE records SET event = :event WHERE id = :id")
-    suspend fun updateRecord(id: Long, event: String)
-
-    @Query("DELETE FROM records WHERE id = :id")
-    suspend fun deleteRecord(id: Long)
-
-    @Query("SELECT * FROM voice_records ORDER BY createdAt DESC")
-    suspend fun listVoiceRecords(): List<VoiceRecordEntity>
-
-    @Query("SELECT * FROM voice_records WHERE id = :id")
-    suspend fun getVoiceRecord(id: Long): VoiceRecordEntity?
-
-    @Insert
-    suspend fun insertVoiceRecord(record: VoiceRecordEntity): Long
-
-    @Query("UPDATE voice_records SET correctedText = :correctedText, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateVoiceCorrected(id: Long, correctedText: String, updatedAt: Long)
-
-    @Query(
-        "UPDATE voice_records SET rawText = :rawText, correctedText = :rawText, " +
-            "status = 'done', error = NULL, updatedAt = :updatedAt WHERE id = :id",
-    )
-    suspend fun markVoiceTranscribed(id: Long, rawText: String, updatedAt: Long)
-
-    @Query("UPDATE voice_records SET status = 'error', error = :error, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun markVoiceError(id: Long, error: String, updatedAt: Long)
-
-    @Query("DELETE FROM voice_records WHERE id = :id")
-    suspend fun deleteVoiceRecord(id: Long)
 
     @Insert
     suspend fun insertWorkspace(workspace: WorkspaceEntity): Long
@@ -293,6 +240,12 @@ interface AgentDao {
 
     @Query("SELECT id FROM steps WHERE turnId = :turnId ORDER BY seq ASC")
     suspend fun listStepIdsByTurn(turnId: Long): List<Long>
+
+    @Query("SELECT * FROM turns WHERE sessionId = :sessionId ORDER BY id ASC")
+    suspend fun listTurns(sessionId: Long): List<TurnEntity>
+
+    @Query("SELECT * FROM steps WHERE turnId = :turnId ORDER BY seq ASC")
+    suspend fun listSteps(turnId: Long): List<StepEntity>
 
     @Query(
         "SELECT s.id FROM steps s JOIN turns t ON s.turnId = t.id " +
@@ -335,13 +288,82 @@ interface AgentDao {
     suspend fun listRecentRoutes(limit: Int): List<RouteEntity>
 }
 
+/** Ideas (the notes table). */
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
+    suspend fun listNotes(): List<NoteEntity>
+
+    @Query("SELECT * FROM notes WHERE id = :id")
+    suspend fun getNote(id: Long): NoteEntity?
+
+    @Insert
+    suspend fun insertNote(note: NoteEntity): Long
+
+    @Query("UPDATE notes SET title = :title, description = :description, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateNote(id: Long, title: String, description: String, updatedAt: Long)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun deleteNote(id: Long)
+}
+
+/** Journal entries (the records table). */
+@Dao
+interface RecordDao {
+    @Query("SELECT * FROM records ORDER BY time DESC")
+    suspend fun listRecords(): List<RecordEntity>
+
+    @Query("SELECT * FROM records WHERE id = :id")
+    suspend fun getRecord(id: Long): RecordEntity?
+
+    @Insert
+    suspend fun insertRecord(record: RecordEntity): Long
+
+    @Query("UPDATE records SET event = :event WHERE id = :id")
+    suspend fun updateRecord(id: Long, event: String)
+
+    @Query("DELETE FROM records WHERE id = :id")
+    suspend fun deleteRecord(id: Long)
+}
+
+/** Voice notes (the voice_records table). */
+@Dao
+interface VoiceDao {
+    @Query("SELECT * FROM voice_records ORDER BY createdAt DESC")
+    suspend fun listVoiceRecords(): List<VoiceRecordEntity>
+
+    @Query("SELECT * FROM voice_records WHERE id = :id")
+    suspend fun getVoiceRecord(id: Long): VoiceRecordEntity?
+
+    @Insert
+    suspend fun insertVoiceRecord(record: VoiceRecordEntity): Long
+
+    @Query("UPDATE voice_records SET correctedText = :correctedText, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateVoiceCorrected(id: Long, correctedText: String, updatedAt: Long)
+
+    @Query(
+        "UPDATE voice_records SET rawText = :rawText, correctedText = :rawText, " +
+            "status = 'done', error = NULL, updatedAt = :updatedAt WHERE id = :id",
+    )
+    suspend fun markVoiceTranscribed(id: Long, rawText: String, updatedAt: Long)
+
+    @Query("UPDATE voice_records SET status = 'error', error = :error, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun markVoiceError(id: Long, error: String, updatedAt: Long)
+
+    @Query("DELETE FROM voice_records WHERE id = :id")
+    suspend fun deleteVoiceRecord(id: Long)
+}
+
 @Database(
     entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class],
     version = 12,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun dao(): AgentDao
+    abstract fun chatDao(): ChatDao
+    abstract fun noteDao(): NoteDao
+    abstract fun recordDao(): RecordDao
+    abstract fun voiceDao(): VoiceDao
 
     companion object {
         @Volatile

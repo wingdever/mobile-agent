@@ -25,8 +25,8 @@ import kotlinx.serialization.json.put
 
 /**
  * device-link independent command surface. Does NOT go through RpcRouter's
- * ALLOWED_PARAMS (ui-core RPC); it reuses domain objects from RuntimeHost.
- * Envelope follows agent-specs docs/v2/device-link.
+ * RpcRegistry (ui-core RPC); it reuses domain objects from RuntimeHost.
+ * Envelope follows agent-specs docs/v1/device-link.
  */
 class DeviceCommandRouter(
     private val providers: ProviderRegistry,

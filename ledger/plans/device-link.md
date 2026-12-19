@@ -19,12 +19,12 @@ mobile-agent 端实现设备互联。本规划只管手机侧代码落地与验�
 
 - 协议与命令：`DeviceProtocol` 帧编解码；`DeviceCommandRouter` 独立命令面（`device.info`、`device.config.providers.get/upsert/sync`），复用 `ProviderRegistry`。
 - 链路：`DeviceLinkTcpServer` 在 loopback 监听，收帧→路由→回帧；MainActivity 启动时拉起。
-- 文件：`device.fs.*`（list/read/write/remove + readChunk/writeChunk）带 `root` 参数，四根与 mobile-agent 文件组织对齐：`app`（filesDir）、`dedicated`（SAF 绑定目录树，DocumentFile/ContentResolver）、`managed`（设备目录集合的当前项）、`db`（`databases/` 只读导出 `agent.db`）。`device.storage.status`/`activate` 查询状态与切换 managed 当前项。二进制走 base64 分片，单片 ≤48KiB 受 64KiB 帧上限约束（见 `agent-specs/docs/v2/device-link/files.md`）。
+- 文件：`device.fs.*`（list/read/write/remove + readChunk/writeChunk）带 `root` 参数，四根与 mobile-agent 文件组织对齐：`app`（filesDir）、`dedicated`（SAF 绑定目录树，DocumentFile/ContentResolver）、`managed`（设备目录集合的当前项）、`db`（`databases/` 只读导出 `agent.db`）。`device.storage.status`/`activate` 查询状态与切换 managed 当前项。二进制走 base64 分片，单片 ≤48KiB 受 64KiB 帧上限约束（见 `agent-specs/docs/v1/device-link/files.md`）。
 - UI：`device.ui.tree`/`act` 读本 App 的 H5 DOM 树并做语义操作（经 `H5UiBridge` + `device-ui.js`，无需无障碍权限）。
 
 ## 约束
 
-- 命令面独立于 ui-core RPC，不进 `RpcRouter` 的允许命令集。
+- 命令面独立于 ui-core RPC，不进 `RpcRegistry` 登记的命令集。
 - 文件边界按 `root` 分四根，各根拒绝解析到本根之外；`dedicated` 未绑定时报错，`managed` 未设当前项时报错；`db` 根仅读，写命令返回错误。
 - 协议帧与事件形状按 agent-specs v2 device-link 对齐。
 

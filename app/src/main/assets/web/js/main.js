@@ -19,7 +19,8 @@
     $("router-history-btn").onclick = App.openRouterPage;
     $("agent-chip-clear").onclick = function () { App.setNewChatAgent("auto"); };
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
-    $("footer-scan-btn").onclick = function () { placeholder(App.t("扫一扫未开放")); };
+    // Scan pairs this phone with a computer's agent (remote.js).
+    $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
     $("notification-btn").onclick = function () { placeholder(App.t("通知未开放")); };
     $("notes-menu-item").onclick = App.openNotesPage;
     $("records-menu-item").onclick = App.openRecordsPage;
@@ -240,8 +241,15 @@
       document.body.classList.remove("booting");
       return;
     }
+    App.loadRuntime();
+    App.bindRemote();
     App.restoreUI();
-    App.loadAgents();
+    // Agents and their picker depend on what the runtime offers.
+    App.loadCatalog().then(function () {
+      if (App.isRemote() && !App.catalog) App.catalog = {};
+      App.loadAgents();
+      if (App.isRemote()) App.loadRemoteWorkspaces();
+    });
     App.loadAppSettings();
     call("session.list")
       .catch(function () { setStatus(App.t("等待服务…"), false); });

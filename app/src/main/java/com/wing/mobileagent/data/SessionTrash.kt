@@ -8,7 +8,7 @@ import com.wing.mobileagent.config.tr
  * removed for good after [TRASH_DAYS] or when the user empties it. Agents
  * (the app manager) can trash and restore but never delete for good.
  */
-class SessionTrash(private val dao: AgentDao) {
+class SessionTrash(private val dao: ChatDao) {
     companion object {
         const val TRASH_DAYS = 30
         private const val DAY_MS = 24L * 60 * 60 * 1000

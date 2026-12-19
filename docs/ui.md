@@ -92,6 +92,8 @@
 | **dir-session-new*** | 在指定设备目录下新建会话，自动绑定该目录 workspace |
 | **ssh-terminal?** | SSH 对话（agentKind 为 ssh）顶栏下的实时终端（`terminal.js`，首次用时加载 vendor/xterm）：上部 `ssh-term` 为 xterm.js，点击即可键入；下部 `ssh-keys` 为 Esc/Tab/Ctrl-C/Ctrl-D/方向键。shell 在 Kotlin `SshClient` 中常驻，输出经 `window.__sshShellOutput` 推送，重新进入时回放最近输出；`speak-toggle` 在 SSH 对话显示 `</>` 图标，切换终端显隐 |
 | **chat-workspace** | 聊天页顶栏的工作目录回显；目录失效时标记 |
+| **remote-chip?** | 运行端为电脑时显示在聊天页标题下：电脑名 · 工作区名；新对话可点开选择电脑上的工作区，已有会话时只读 |
+| **runtime-banner?** | 聊天页顶栏下的连接提示：电脑连不上（「重试」）或主机身份已改变（警示色，「重新配对」） |
 | **device-browser** | 当前设备目录浏览区 |
 | **device-path-bar** | 路径栏：上级按钮与路径回显 |
 | **device-up-btn** | 返回上级目录 |
@@ -224,7 +226,7 @@
 | **settings-title** | 设置页顶栏标题「设置」 |
 | **back-btn** | 返回按钮；设置项子页、通话页与智能体创建页顶栏左角使用，回到来源页 |
 | **settings-group*** | 设置分组 |
-| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（文件：打开文件页，带 `data-ui="nav"` 即全局动作 `nav:files`；SSH：`ssh.js` 渲染为紧凑几行——用户 @ 主机 : 端口；密钥/密码切换（密码框只在密码方式显示）；公钥一行带复制/导入/新建（导入展开粘贴私钥框）；主机密钥指纹带「忘记」；「保存并测试」「终端与对话」。全部走 JS bridge（`sshConfig`/`saveSsh`/`sshImportKey`/`sshGenerateKey`/`sshTest`/`sshForgetHostKey`），控件带 `data-ui-protected`；ADB：device-link 服务状态与手机能力开关；对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
+| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（文件：打开文件页，带 `data-ui="nav"` 即全局动作 `nav:files`；电脑：`remote.js` 渲染——本机名称与指纹，已配对电脑（地址、主机指纹、在线状态、设为当前 / 重命名 / 忘记），「扫码添加」与「手动输入地址」，配对的各步（连接中、核对指纹、等待电脑允许、成功、失败）在同一子页内切换；SSH：`ssh.js` 渲染为紧凑几行——用户 @ 主机 : 端口；密钥/密码切换（密码框只在密码方式显示）；公钥一行带复制/导入/新建（导入展开粘贴私钥框）；主机密钥指纹带「忘记」；「保存并测试」「终端与对话」。全部走 JS bridge（`sshConfig`/`saveSsh`/`sshImportKey`/`sshGenerateKey`/`sshTest`/`sshForgetHostKey`），控件带 `data-ui-protected`；ADB：device-link 服务状态与手机能力开关；对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
 | **toast** | 全局弹出提示：任意页面的操作结果与错误（`App.setStatus` / `App.placeholder`）浮在输入框上方，约 2 秒后淡出，错误为红底、停留更久；不在 UI 层内，界面助手看不到 |
 | **settings-item-page?** | 设置项子页，渲染被点击设置项的内容；顶栏左角是返回按钮，右角是三个点按钮 |
 | **settings-item-title** | 设置项子页顶栏标题，取所点击设置项的名称 |
@@ -245,10 +247,12 @@
 | **nav-label** | 标签文字 |
 | **account-avatar** | 侧栏底边栏左侧的账号头像，点击进入「我的」标签页 |
 | **account-name** | 侧栏底边栏左侧的账号昵称，点击进入「我的」标签页 |
+| **runtime-switch** | 侧栏最上方的运行端切换：图标与名称显示当前是本机还是哪台电脑（电脑时强调色描边），点击打开 `runtime-sheet` |
+| **runtime-sheet?** | 底部上拉面板：本机与已配对电脑（各自在线 / 离线），选中即切换；最后一项「＋ 添加电脑」进入 设置 › 连接 › 电脑。也用于选择电脑上的工作区 |
 | **sidebar-search** | 侧栏顶部搜索框：`sidebar-search-input` 按标题筛选下方会话（忽略大小写），无匹配时显示 `sidebar-search-empty` |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
-| **footer-scan-btn** | 侧栏底边栏的扫码按钮 |
+| **footer-scan-btn** | 侧栏底边栏的扫码按钮：扫电脑上 agent 显示的配对二维码，与电脑配对 |
 | **notification-btn** | 侧栏底边栏的通知按钮 |
 | **overlay?** | 弹层容器，覆盖当前页面 |
 | **attachment-menu?** | 附件菜单：上传图片、上传文件、拍照、语音输入、视频输入 |
@@ -299,6 +303,7 @@
 ```text
 app-shell
 ├─ sidebar
+│  ├─ runtime-switch
 │  ├─ sidebar-search
 │  │  └─ sidebar-search-input
 │  ├─ sidebar-sections
@@ -473,6 +478,7 @@ app-shell
 │  │  │  │  ├─ chat-title
 │  │  │  │  │  └─ session-menu?
 │  │  │  │  │     └─ session-menu-item*
+│  │  │  │  ├─ remote-chip?
 │  │  │  │  ├─ speak-toggle
 │  │  │  │  └─ more-btn
 │  │  │  ├─ mode-bar?
@@ -554,6 +560,7 @@ app-shell
 │     ├─ file-read-btn
 │     ├─ file-content
 │     └─ file-import-input
+├─ runtime-sheet?
 ├─ project-sheet?
 │  ├─ project-sheet-panel
 │  │  ├─ sheet-header
@@ -590,7 +597,7 @@ app-shell
 
 ## 4. 事件回调
 
-所有后端调用统一为 `call(fn, params, onEvent)`，请求形状 `{fn, params, callId}`，事件类型 `token`（含 `delta`）、`reasoning`（含 `delta`）、`system`（含 `content`）、`step-start`（含 `seq`，step 开始）、`step-done`（含 `seq`，step 结束）、`turn-end`（含 `status`，回合结束）、`tool_calls`（含 `calls` 数组，本步全部工具调用，前端先全部渲染为 wait）、`tool_start`（含 `id`，标记该工具 on）、`tool_end`（含 `id`/`content`，标记该工具 over 并带结果）、`approval-request`（含 `id`/`name`/`arguments`，写删类另带 `display`/`warning`）、`result`（含 `result`）、`error`（含 `error`）。传输由 `Transport` 承担：本地用 `BridgeTransport` 经 `window.Agent.call` 直连运行时；对外 HTTP 模式用 `HttpTransport`，请求 `POST /api/call` 并携带 Bearer token，流式响应为 SSE，每帧 `data: {...}\n\n`，以 `[DONE]` 结束。两种传输向调用方交付同形事件。
+所有后端调用统一为 `call(fn, params, onEvent)`，请求形状 `{fn, params, callId}`，事件类型 `token`（含 `delta`）、`reasoning`（含 `delta`）、`system-prompt`（含 `content`）、`step-start`（含 `seq`，step 开始）、`step-done`（含 `seq`，step 结束）、`turn-end`（含 `status`/`reason`，回合结束）、`tool_calls`（含 `calls` 数组，本步全部工具调用，前端先全部渲染为 wait）、`tool_call`（含 `id`/`name`/`arguments`，标记该工具 on；之前没有 `tool_calls` 预告时就地新增）、`tool_result`（含 `id`/`name`/`content`，标记该工具 over 并带结果）、`approval-request`（含 `id`/`name`/`arguments`，写删类另带 `display`/`warning`）、`result`（含 `result`）、`error`（含 `error`）。传输由 `Transport` 承担：本地用 `BridgeTransport` 经 `window.Agent.call` 直连运行时；对外 HTTP 模式用 `HttpTransport`，请求 `POST /api/call` 并携带 Bearer token，流式响应为 SSE，每帧 `data: {...}\n\n`，以 `[DONE]` 结束。两种传输向调用方交付同形事件。
 
 **导航**
 
@@ -611,14 +618,14 @@ app-shell
 
 **会话列表与侧边栏**
 
-- **conversation-list** 与 **sidebar-sections**：初始化时以 `session.list` 拉取会话，按 agent 分成四组：workspace-agent（绑定设备目录的 `chat` 会话）、对话（未绑定目录的 `chat`）、灵感记忆（`note`）、日常记录（`record`）。组间按各组内最新会话的 `updatedAt` 从近到远排序，组内也按 `updatedAt` 倒序，因此最近有对话的组排在最前、用户最先看到最近对话；每组以 `conversation-group-title` 标注，空组不渲染，全部为空时显示空态。两处列表使用同一分组逻辑。
-- **conversation-item**：读取 `data-id`，以 `message.list` 拉取历史消息，保留 user/assistant/system/tool 四类角色；system 渲染为 `system-block`，assistant 的 `tool_calls` 渲染为 `tool-call-block`，tool 消息按 `tool_call_id` 把结果归到对应调用并渲染为 `tool-result-block`，然后渲染到聊天页，隐藏对话标签页、显示 `chat-page`、关闭侧边栏。长按 500ms 或右键在触点附近弹出 `session-action-sheet`，绑定该项的 `sessionId` 与标题，操作项与顶栏会话菜单共用处理；长按后短时间内抑制随后的 click 避免误打开会话。
+- **conversation-list** 与 **sidebar-sections**：初始化时以 `session.list` 拉取会话，按 agent 分成四组：workspace-agent（绑定设备目录的 `chat` 会话）、对话（未绑定目录的 `chat`）、灵感记忆（`note`）、日常记录（`record`）。会话行（agent 形状）经 `App.listSessions` 转成界面字段（`sessionId`/`title`/`agentKind`/`workspacePath`/`updatedAt`，后者由 UTC 时间戳解析）。组间按各组内最新会话的 `updatedAt` 从近到远排序，组内也按 `updatedAt` 倒序，因此最近有对话的组排在最前、用户最先看到最近对话；每组以 `conversation-group-title` 标注，空组不渲染，全部为空时显示空态。两处列表使用同一分组逻辑。
+- **conversation-item**：读取 `data-id`，以 `session.trajectory` 一次取回整个会话（turns → steps → messages + calls），保留 user/assistant/system 三类消息；system 渲染为 `system-block`，每步的调用按 `reply_id` 归到对应 assistant 消息并渲染为 `tool-call-block`，调用的 `result` 渲染为 `tool-result-block`，然后渲染到聊天页，隐藏对话标签页、显示 `chat-page`、关闭侧边栏。长按 500ms 或右键在触点附近弹出 `session-action-sheet`，绑定该项的 `sessionId` 与标题，操作项与顶栏会话菜单共用处理；长按后短时间内抑制随后的 click 避免误打开会话。
 - **conversation-wrap** 左滑：手指横向左移时 `conversation-item-inner` 跟随平移，位移限制在 -64px 到 0；越过 -32px 阈值后吸附露出删除动作层，否则回弹；展开状态下短按只收起、不打开会话；点击其它区域收起所有展开项。横向滑动会取消 500ms 长按计时，竖向滚动由浏览器正常处理，长按操作表仍可用。
 - **conversation-reveal-btn**：左滑露出的 SVG 删除图标，以 `confirm-modal` 二次确认后调 `session.delete` 并刷新列表。
-- **rename-modal**：顶栏菜单或长按操作表的「重命名」入口触发，输入框预填当前标题；保存时调 `session.rename`，刷新两个会话列表，若改的是当前会话则同步聊天页标题；标题为空不保存。重命名不改变 `updatedAt`，列表排序保持不变。
+- **rename-modal**：顶栏菜单或长按操作表的「重命名」入口触发，输入框预填当前标题；保存时调 `session.update {payload: {id, name}}`，刷新两个会话列表，若改的是当前会话则同步聊天页标题；标题为空不保存。重命名不改变 `updatedAt`，列表排序保持不变。
 - **conversation-more-btn**：展开 `more-menu`，提供置顶、重命名、删除；删除后刷新会话列表。
 - **search-btn**：按输入关键词过滤 `session.list` 返回的会话标题。
-- **scan-btn**、**footer-scan-btn**、**notification-btn**、除 `record-agent` 外的 **agent-card** 及未绑定专用行为的 **profile-menu-item**（除 `notes-menu-item`、`records-menu-item` 与 `my-voice-menu-item`）与 **create-entry**（除 `note-create-entry` 与 `record-create-entry`）：结构占位入口，点击显示「功能未开放」提示，不发起后端调用。
+- **scan-btn**、**notification-btn**、除 `record-agent` 外的 **agent-card** 及未绑定专用行为的 **profile-menu-item**（除 `notes-menu-item`、`records-menu-item` 与 `my-voice-menu-item`）与 **create-entry**（除 `note-create-entry` 与 `record-create-entry`）：结构占位入口，点击显示「功能未开放」提示，不发起后端调用。
 
 **灵感记忆**
 
@@ -629,7 +636,7 @@ app-shell
 - **notes-item** 左滑：手指横向左移时 `notes-item-inner` 跟随平移，位移限制在 -64px 到 0；越过 -32px 阈值后吸附展开删除动作层，否则回弹；点击其它区域收起所有展开的条目，同一时刻只有一个条目展开。竖向滑动由浏览器正常滚动列表。
 - **notes-delete**：左滑露出的 SVG 删除图标，以 `confirm-modal` 二次确认（标题「删除灵感记忆」，正文含笔记标题与不可恢复警示）；确认后调 `note.delete` 并刷新列表，取消不变更。
 - **note-save-btn**：内容为空时提示；否则按编辑页是否已有 id 调 `note.create` 或 `note.update`，保存后返回灵感记忆页并刷新列表。标题输入框以 placeholder 建议 1–3 个小写英文单词用 `-` 连接，不强制校验；note-agent 的提示词遵守同一规则。
-- **note-editor-back-btn** 与 **notes-back-btn**：笔记编辑页返回灵感记忆页，灵感记忆页返回来源标签页；历史中的灵感记忆会话重开时按 `session.list` 返回的 `agentKind` 恢复为 note 会话。
+- **note-editor-back-btn** 与 **notes-back-btn**：笔记编辑页返回灵感记忆页，灵感记忆页返回来源标签页；历史中的灵感记忆会话重开时按会话行的 `profile_id` 恢复为 note 会话。
 - 笔记正文以 `textContent` 渲染为纯文本，不解析 HTML。
 
 **日常记录**
@@ -641,7 +648,7 @@ app-shell
 - **records-item** 左滑：手势与笔记条目一致，竖向滚动优先，位移限制在 -64px 到 0，越过 -32px 吸附展开删除动作层，点别处收起，同一时刻只有一个条目展开。
 - **records-delete**：左滑露出的 SVG 删除图标，以 `confirm-modal` 二次确认（标题「删除日常记录」，正文含事件摘要与不可恢复警示）；确认后调 `record.delete` 并刷新列表，取消不变更。
 - **record-save-btn**：事件为空时提示；否则按编辑页是否已有 id 调 `record.add` 或 `record.update`，保存后返回日常记录页并刷新列表。
-- **record-editor-back-btn** 与 **records-back-btn**：记录编辑页返回日常记录页，日常记录页返回来源标签页；历史中的日常记录会话重开时按 `session.list` 返回的 `agentKind` 恢复为 record 会话。
+- **record-editor-back-btn** 与 **records-back-btn**：记录编辑页返回日常记录页，日常记录页返回来源标签页；历史中的日常记录会话重开时按会话行的 `profile_id` 恢复为 record 会话。
 
 **对话**
 
@@ -654,7 +661,7 @@ app-shell
 - **workstation-btn**：展开 `workstation-menu`，在移动端与云端之间切换，当前项高亮；点击菜单外区域收起。
 - **project-btn**：上拉 `project-sheet` 显示项目列表；`create-project-btn` 为创建新项目入口（当前为提示占位），`project-sheet-close` 或遮罩点击收起。
 - **input-textarea**：Enter 换行，不触发发送；发送仅通过 `send-btn`；长按录音见「语音转写」小节。
-- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息，再以 `chat.send` 发起流式调用。请求参数为 `messages`（当前历史，不含刚插入的空助手消息）、可选 `sessionId`、可选 `model`、新会话绑定目录时带 `workspacePath`、灵感记忆会话新建时带 `agent="note"`，日常记录会话新建时带 `agent="record"`。收到 `system` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_start` 把对应工具标为 on；收到 `tool_end` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `text` 覆盖助手消息、保存 `sessionId`、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
+- **send-btn**：内容态右下角出现，点击发送当前输入；忙碌或输入为空时不动作；否则先渲染用户消息与空的助手消息；新会话且智能体已定（非自动选择）时先 `session.create {payload: {name, profile_id, workspace_path?}}` 取得 `id`，再以 `chat.send` 发起流式调用（自动选择的新会话直接发送，`id` 随 `routed` 事件到达）。请求参数用 agent 的名字：`messages`（本轮输入）、`sessionId`、可选 `model`、`effort`，自动选择的新会话带 `agentId`（指定智能体的新会话已由 `session.create` 定下）；`search`、`uiCommands` 是本端扩展，只在 `control.catalog` 列出时发送。收到 `system-prompt` 在消息流前面插入系统提示块（默认折叠）；收到 `reasoning` 时写入 `reasoning-block` 并支持展开（流式期间展开状态保持）；收到 `tool_calls` 把本步全部工具调用追加为 wait 态；收到 `tool_call` 把对应工具标为 on；收到 `tool_result` 把对应工具标为 over 并填入结果；收到 `token` 把 `delta` 追加到助手消息并重绘；收到 `result` 用 `content` 覆盖助手消息、刷新会话列表；收到 `error` 把助手消息改为失败提示。无论成功失败都在结束时解除忙碌状态。
 - **stop-btn**：生成中可见，点击中止当前流并保留已收到的内容。
 - **assistant-actions**：操作行自左向右为 `copy-btn` 复制正文、`speak-btn` 语音播放、`like-btn`/`dislike-btn` 反馈、`share-btn` 分享、`token-btn` 查看本轮 token 额度消耗（当前为提示占位，待后端返回 usage）；`regenerate-btn` 靠最右，以同一输入重新发起 `chat.send`。操作行仅在轮次完成后渲染，生成中该位置为空。
 - **mermaid 块工具栏**：每个图表块带三个图标按钮——切换源码/图像、复制源码、放大查看；SVG 块额外带「重播动画」按钮以重置 SMIL 时间线。放大后打开 `mermaid-viewer`，其顶栏提供返回、复制源码、源码/图表切换、旋转。消息发送完成（忙碌结束）后重新渲染一次，确保图表块在流式结束后正确生成。`mermaid-rotate-btn` 每点一次把内容 +90°（0/90/180/270 循环），用于长宽比很大的图在窄屏上查看；打开查看页时旋转角重置为 0。
@@ -679,12 +686,16 @@ app-shell
 - **voice-retry-btn**：调 `voice.transcribe` 重新转写并回显。
 - **voice-detail-export-btn / voice-export-all-btn**：调 `exportVoice`，参数为当前 id 的数组或空数组（全部）；`VoiceExporter` 把每条录音的音频、`raw.txt`、`corrected.txt`、`meta.json` 打成 zip，经 `CreateDocument` 让用户另存；取消不产生文件，完成提示已导出。
 - **voice-detail-delete-btn**：以 `confirm-modal` 二次确认后调 `voice.delete`，音频文件一并删除，返回并刷新列表。
+- **runtime-switch** / **runtime-sheet**：当前运行端存在 Kotlin 侧（`filesDir/remote/hosts.json`），启动时经 `remoteState()` 读入 `App.runtime`。切换调 `remoteUse`，随后重新读取 `control.catalog`、智能体、会话列表与电脑的 `workspace.list`，并新建空会话。运行端为电脑时，`core.js` 把会话类命令（`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.list/get`、`workspace.list`、`control.catalog/describe`）经 `remoteCall` 发往电脑，其余（设置、文件、笔记、记录、语音等）仍在本机。只在一端有的功能按 catalog 显隐：无 `route.list` 时不显示「自动选择」与「界面助手」，设置页的应用管家输入框隐藏，智能体卡片不可长按编辑；本机专属智能体（note、record 等）在电脑上不可新建会话。会话列表按电脑的工作区分组；打开历史时只显示 `source` 为 `user` 的用户消息（电脑注入的提醒不显示），没有 `reply_id` 的工具调用归到该步最后一条回复。停止经 `remoteCancel` 关闭连接；工具确认在 catalog 有 `interactions.approve` 时用它作答。
+- **remote-chip**：新对话时点开 `runtime-sheet` 列出电脑的工作区，选择按电脑记在 `localStorage`；新会话以 `session.create {workspace_id, name, profile_id}` 建立。
+- **runtime-banner**：电脑调用返回 `offline` 或 `host_changed` 时出现；任一电脑调用成功后收起。「重试」调 `remotePing`，「重新配对」进入 设置 › 连接 › 电脑。
+- **footer-scan-btn** 与「扫码添加」：调 `remoteScan` 打开相机扫码（zxing），二维码为 `{v, url, host, code}`，随即 `remotePair(url, host, code)`；主机指纹不符报「身份已改变」，配对码过期报相应提示。「手动输入地址」先 `remoteProbe` 读出主机指纹供核对，确认后 `remotePair(url, 指纹, "")` 并等待电脑上允许（120 秒）。「忘记」调 `remoteForget`：电脑在线时同时撤销本机授权。
 - **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers/` 下的 `llm.json` 等配置、`permissions.json`、`workspaces/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。设置 › ADB 项打开时由 `cloud.js` 的 `renderAdbSettings` 生成 `cloud-adb-status`、`cloud-adb-toggle` 与 `phone-access-list`，并调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。手机为被动 responder，不主动连接桌面。
 - **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
 - **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
 - **device-unlock**：未授予「所有文件访问权限」时进入设备目录页即常驻显示（非整页遮罩，目录列表仍可见）；`device-unlock-btn` 调 `window.Agent.openManageStorageSettings` 跳系统设置页，返回后重新检测授权，已授权则隐藏引导条。会话下拉未授权时不显示「新建会话」，只提示需先授权。
-- **dir-entry-chat**：下拉该设备目录归属的会话表（`session.list` 按 `workspacePath` 过滤）；点会话打开历史，`dir-session-new` 新建会话并在首次 `chat.send` 传 `workspacePath` 自动绑定 workspace。`chat-workspace` 回显目录名，绑定目录被移除时标记失效并提示重新绑定。
+- **dir-entry-chat**：下拉该设备目录归属的会话表（`session.list` 按 `workspacePath` 过滤）；点会话打开历史，`dir-session-new` 新建会话，首次发送时以 `session.create {workspace_path}` 建会话并绑定 workspace。`chat-workspace` 回显目录名，绑定目录被移除时标记失效并提示重新绑定。
 - 工具审批弹层：默认全部工具不弹，仅 `fs_delete` 与 `note_delete` 逐次弹，展示人类可读操作清单与不可恢复警示，再附工具名与参数明细。
 
 **设置与服务**

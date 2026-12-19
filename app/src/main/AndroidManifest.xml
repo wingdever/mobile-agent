@@ -29,6 +29,11 @@
         android:theme="@style/Theme.MobileAgent"
         tools:targetApi="35">
 
+        <!-- QR scanner for pairing: follow the phone's orientation instead of the library's landscape. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:screenOrientation="fullSensor"
+            tools:replace="android:screenOrientation" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

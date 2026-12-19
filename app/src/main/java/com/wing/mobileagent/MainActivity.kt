@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var phonePermLauncher: ActivityResultLauncher<Array<String>>
     private var exportCallback: ((Uri?) -> Unit)? = null
     private lateinit var exportLauncher: ActivityResultLauncher<String>
+    private var scanCallback: ((String?) -> Unit)? = null
+    private lateinit var scanLauncher: ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions>
     private lateinit var runtime: RuntimeHost
     private var deviceLinkServer: DeviceLinkTcpServer? = null
 
@@ -70,6 +72,11 @@ class MainActivity : AppCompatActivity() {
         exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
             exportCallback?.invoke(uri)
             exportCallback = null
+        }
+
+        scanLauncher = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
+            scanCallback?.invoke(result.contents)
+            scanCallback = null
         }
 
         runtime = (application as MobileAgentApp).runtime
@@ -138,6 +145,16 @@ class MainActivity : AppCompatActivity() {
     private fun startDeviceLinkServer() {
         if (!DeviceLinkSettings(this).enabled) return
         deviceLinkServer = DeviceLinkTcpServer.ensureStarted(runtime, runtime.scope)
+    }
+
+    /** Scans one QR code (the pairing code a computer's agent shows); null when cancelled. */
+    fun scanQr(prompt: String, callback: (String?) -> Unit) {
+        scanCallback = callback
+        scanLauncher.launch(com.journeyapps.barcodescanner.ScanOptions()
+            .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+            .setPrompt(prompt)
+            .setBeepEnabled(false)
+            .setOrientationLocked(false))
     }
 
     fun pickStorageDir(callback: (Uri?) -> Unit) {

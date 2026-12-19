@@ -13,7 +13,9 @@ import com.wing.mobileagent.tools.ToolCatalog.Companion.toolName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -64,7 +66,7 @@ class TurnRunner(
         }
         // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
         store.systemPrompt(sessionId)?.let { prompt ->
-            emit(RpcEvent("system", buildJsonObject { put("content", prompt) }))
+            emit(RpcEvent("system-prompt", buildJsonObject { put("content", prompt) }))
         }
         store.addMessage(stepId, "user", text, now)
 
@@ -102,6 +104,7 @@ class TurnRunner(
             emit(RpcEvent("step-start", buildJsonObject { put("seq", 0) }))
             var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning, onDelta = ::onToken)
             var stepSeq = 0
+            var toolsUsed = 0
 
             emitStats(emit, stepSeq, reply)
             while (reply.toolCalls.isNotEmpty() && stepSeq < MAX_TOOL_STEPS) {
@@ -116,11 +119,18 @@ class TurnRunner(
                 }))
                 reply.toolCalls.forEach { call ->
                     // on：标记该工具开始执行，其余仍保持 wait。
-                    emit(RpcEvent("tool_start", buildJsonObject { put("id", call.id) }))
+                    emit(RpcEvent("tool_call", buildJsonObject {
+                        put("id", call.id)
+                        put("name", call.name)
+                        // Parsed, as agent sends it; a string when it is not JSON.
+                        put("arguments", runCatching { Json.parseToJsonElement(call.arguments) }.getOrElse { JsonPrimitive(call.arguments) })
+                    }))
+                    toolsUsed += 1
                     val result = tools.execute(call, offered, binding?.root, emit)
                     // over：标记该工具执行完成，附带结果。
-                    emit(RpcEvent("tool_end", buildJsonObject {
+                    emit(RpcEvent("tool_result", buildJsonObject {
                         put("id", call.id)
+                        put("name", call.name)
                         put("content", result)
                     }))
                     requestMessages.add(ModelMessages.tool(call.id, result))
@@ -141,7 +151,8 @@ class TurnRunner(
             partialText.setLength(0) // saved: a late stop must not save it twice
             partialThought.setLength(0)
             emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
-            emit(RpcEvent("turn-end", buildJsonObject { put("status", "done") }))
+            val reason = if (reply.toolCalls.isNotEmpty()) "max-steps" else "no-tool-calls"
+            emit(turnEnd("succeeded", reason, stepSeq + 1, toolsUsed, now))
             store.finishTurn(turnId, sessionId, "done", System.currentTimeMillis())
             return reply(reply.text)
         } catch (e: CancellationException) {
@@ -150,7 +161,7 @@ class TurnRunner(
             withContext(NonCancellable) {
                 store.saveStopped(stepId, turnId, sessionId, partialText.toString(), partialThought.toString(), owedCalls)
             }
-            emit(RpcEvent("turn-end", buildJsonObject { put("status", "stopped") }))
+            emit(turnEnd("succeeded", "interrupted", null, null, now))
             return buildJsonObject {
                 put("role", "assistant")
                 put("content", partialText.toString())
@@ -192,6 +203,16 @@ class TurnRunner(
             put("steps", steps)
         }
     }
+
+    /** The turn-end event in agent's shape (agent-specs docs/v1/rpc/events.md). */
+    private fun turnEnd(status: String, reason: String, steps: Int?, tools: Int?, startedAt: Long) =
+        RpcEvent("turn-end", buildJsonObject {
+            put("status", status)
+            put("reason", reason)
+            steps?.let { put("steps", it) }
+            tools?.let { put("tools", it) }
+            put("durationMs", System.currentTimeMillis() - startedAt)
+        })
 
     // One model call's thinking time and token usage, for the live step.
     private fun emitStats(emit: (RpcEvent) -> Unit, seq: Int, reply: AssistantReply) {

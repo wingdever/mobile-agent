@@ -70,6 +70,7 @@
 <div id="app-shell">
 
   <aside id="sidebar" data-ui-layer="sidebar">
+    <button id="runtime-switch" data-ui="runtime-switch" aria-label="运行端"><svg class="icon small"><use href="#i-phone"/></svg><span id="runtime-switch-name">本机</span><svg class="icon small runtime-switch-chevron"><use href="#i-chevron"/></svg></button>
     <div id="sidebar-search">
       <svg class="icon small"><use href="#i-search"/></svg>
       <input id="sidebar-search-input" type="search" placeholder="搜索对话" autocomplete="off">
@@ -308,6 +309,7 @@
           <div class="chat-heading">
             <span id="chat-title">Mobile Agent</span>
             <span id="chat-workspace" class="hidden"></span>
+            <button id="remote-chip" class="hidden" data-ui="remote-chip"><svg class="icon small"><use href="#i-desktop"/></svg><span id="remote-chip-text"></span></button>
             <div id="session-menu" class="hidden">
               <button class="session-menu-item" data-action="rename" data-ui="menu-item" data-ui-key="重命名">重命名</button>
               <button class="session-menu-item" data-ui="menu-item" data-ui-key="复制">复制</button>
@@ -322,6 +324,7 @@
             <button class="session-menu-item danger" data-action="delete" data-ui="menu-item" data-ui-key="删除">删除</button>
           </div>
         </header>
+        <div id="runtime-banner" class="hidden" data-ui="runtime-banner"><span id="runtime-banner-text"></span><button id="runtime-banner-action" class="ssh-mini" data-ui="runtime-banner-action"></button></div>
         <!-- SSH chat: the live shell above the conversation (terminal.js). -->
         <div id="ssh-terminal" class="hidden">
           <div id="ssh-term"></div>
@@ -370,6 +373,7 @@
           <div class="settings-section-title">连接</div>
           <div class="settings-group">
             <button class="settings-row" data-item="cloud" data-ui="nav" data-ui-key="files"><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="remote" data-ui="item" data-ui-key="remote"><span>电脑</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="ssh" data-ui="item" data-ui-key="ssh"><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="adb" data-ui="item" data-ui-key="adb"><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
@@ -506,6 +510,16 @@
     </div>
   </div>
 
+  <div id="runtime-sheet" class="hidden" data-ui-layer="sheet:runtime">
+    <div id="runtime-sheet-panel">
+      <div class="sheet-header">
+        <span id="runtime-sheet-title">选择运行端</span>
+        <button id="runtime-sheet-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
+      </div>
+      <div id="runtime-sheet-list"></div>
+    </div>
+  </div>
+
   <div id="project-sheet" class="hidden" data-ui-layer="sheet:project">
     <div id="project-sheet-panel">
       <div class="sheet-header">
@@ -639,6 +653,7 @@
 <script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/ssh.js"></script>
+<script src="js/remote.js"></script>
 <script src="js/terminal.js"></script>
 <script src="js/main.js"></script>
 <script src="device-ui.js"></script>

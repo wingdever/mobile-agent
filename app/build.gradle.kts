@@ -54,6 +54,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // QR scanning for pairing with a computer's agent (works without Google Play services).
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     // Settings › SSH and the ssh_* tools: pure-Java SSH2, no other dependencies.
     implementation("com.github.mwiede:jsch:2.28.9")
     // Lets JSch use Ed25519 keys and curve25519 key exchange (Android has neither built in).

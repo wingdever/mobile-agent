@@ -1,5 +1,5 @@
 "use strict";
-// device-link UI surface (agent-specs docs/v2/device-link/ui-tree.md).
+// device-link UI surface (agent-specs docs/v1/device-link/ui-tree.md).
 // Reads this app's own H5 as a tree that answers three questions for a
 // controller (a person or a model):
 //   1. structure   — named parts only; unnamed wrappers are flattened and

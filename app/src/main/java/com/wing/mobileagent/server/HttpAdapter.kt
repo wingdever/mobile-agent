@@ -5,6 +5,7 @@ import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.policy.PermissionGate
 import com.wing.mobileagent.rpc.RpcEvent
+import com.wing.mobileagent.rpc.errorPayload
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.runtime.RuntimeHost
 import com.wing.mobileagent.workspace.Workspace
@@ -182,7 +183,7 @@ class HttpAdapter(
                 writeJson(output, result.toString())
                 return
             } catch (e: Exception) {
-                val payload = buildJsonObject { put("error", e.message ?: "internal error") }.toString()
+                val payload = errorPayload(e).toString()
                 writeResponse(output, "400 Bad Request", "application/json; charset=utf-8", payload.toByteArray(Charsets.UTF_8))
                 return
             }
@@ -201,7 +202,7 @@ class HttpAdapter(
             val result = host.handle(request, ::emit)
             emit(RpcEvent("result", buildJsonObject { put("result", result) }))
         } catch (e: Exception) {
-            emit(RpcEvent("error", buildJsonObject { put("error", e.message ?: "internal error") }))
+            emit(RpcEvent("error", errorPayload(e)))
         }
         output.write("data: [DONE]\n\n".toByteArray(Charsets.UTF_8))
         output.flush()

@@ -827,3 +827,73 @@ body.booting #page-stack, body.booting #composer { visibility: hidden; }
   flex-shrink: 0; border: 1px solid #2a2e37; border-radius: 6px; background: #20242c; color: #d8dee9;
   padding: 4px 10px; min-height: 30px; font-size: 12px; cursor: pointer;
 }
+
+/* Remote: a paired computer as the runtime (js/remote.js) */
+#runtime-switch {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 10px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
+  padding: 8px 10px; min-height: 40px; cursor: pointer; font-size: 14px;
+}
+#runtime-switch-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-switch-chevron { transform: rotate(90deg); color: var(--muted); }
+body.remote #runtime-switch { border-color: var(--accent); color: var(--accent); }
+#runtime-sheet {
+  position: absolute; inset: 0; z-index: 46;
+  background: rgba(0,0,0,.4); display: flex; align-items: flex-end;
+}
+#runtime-sheet-panel {
+  width: 100%; max-height: 70vh; display: flex; flex-direction: column;
+  background: var(--bg); border-radius: 16px 16px 0 0; padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+#runtime-sheet-list { flex: 1; min-height: 0; overflow-y: auto; }
+.runtime-option {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  border: 0; background: transparent; color: var(--text); padding: 10px 12px; min-height: 48px; cursor: pointer; border-radius: 8px;
+}
+.runtime-option.active { color: var(--accent); font-weight: 600; background: var(--panel); }
+.runtime-option-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runtime-option-status { color: var(--muted); font-size: 12px; font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 50%; }
+.runtime-option-status.online { color: #1a9c5b; }
+.runtime-add { color: var(--accent); }
+#remote-chip {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--accent);
+  padding: 1px 8px; font-size: 12px; cursor: pointer;
+}
+#remote-chip:disabled { cursor: default; color: var(--muted); }
+#remote-chip.hidden { display: none; }
+#remote-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#runtime-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 13px;
+}
+#runtime-banner.hidden { display: none; }
+#runtime-banner.danger { color: var(--danger); background: rgba(217, 48, 37, .08); }
+.remote-group { padding: 4px 12px; }
+.remote-line { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.remote-label { color: var(--muted); flex: 0 0 auto; }
+.remote-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-host { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.remote-host:last-child { border-bottom: 0; }
+.remote-host-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.remote-host-name { font-weight: 600; }
+.remote-host-meta { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
+.remote-host-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.remote-host-actions button { min-height: 34px; padding: 4px 12px; }
+.ghost.danger { color: var(--danger); }
+.remote-group > .primary, .remote-group > .ghost { width: 100%; margin: 6px 0; }
+.remote-pair { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
+.remote-pair-title { margin: 0; font-size: 18px; }
+.remote-pair-text { margin: 0; color: var(--text); line-height: 1.5; }
+.remote-pair-wait { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.remote-countdown { margin-left: auto; font-variant-numeric: tabular-nums; }
+.remote-fingerprint {
+  font-family: ui-monospace, monospace; font-size: 18px; letter-spacing: .5px; line-height: 1.7;
+  padding: 12px; border-radius: 10px; background: var(--panel); word-break: break-word;
+}
+.remote-pair .spinner {
+  width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent);
+  border-radius: 50%; animation: remote-spin 0.8s linear infinite;
+}
+@keyframes remote-spin { to { transform: rotate(360deg); } }

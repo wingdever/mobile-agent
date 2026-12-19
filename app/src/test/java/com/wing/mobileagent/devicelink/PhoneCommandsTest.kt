@@ -81,7 +81,7 @@ class PhoneCommandsTest {
         listOf("ACCESS_COARSE_LOCATION", "READ_CALENDAR", "POST_NOTIFICATIONS").forEach {
             assertTrue("manifest lacks $it", manifest.contains("android.permission.$it"))
         }
-        val spec = File(System.getenv("AGENT_SPECS_DIR") ?: "../../agent-specs", "docs/v2/device-link/commands.md")
+        val spec = File(System.getenv("AGENT_SPECS_DIR") ?: "../../agent-specs", "docs/v1/device-link/commands.md")
         org.junit.Assume.assumeTrue("agent-specs not found", spec.exists())
         val text = spec.readText()
         PhoneCommands.COMMANDS.keys.forEach { assertTrue("spec lacks $it", text.contains("`$it`")) }

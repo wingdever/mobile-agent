@@ -2,6 +2,28 @@
 
 Android 端离线自足的 agent 客户端：本地运行 core，云端只提供模型 API，不连远程 agent 服务。与 agent 按 agent-specs 对齐语义，不共用代码。运行时与渲染终端通过可替换的传输模块连接，契约固定、传输可插拔。
 
+## 0. 生态位置
+
+agent、agent-specs、mobile-agent 是一个生态：
+
+- **agent**：桌面 Node 实现，事实来源。
+- **agent-specs**：跨实现约定，只存约定与测试向量，不存代码。
+- **mobile-agent**：本仓库，在手机上本地运行 agent 语义的子集；同时是 device-link 的设备端（agent 的 `phone_*` 工具经它操作手机）。
+
+两端不共用代码，靠约定对齐，按两个目的划界：一个客户端能驱动任一运行时（会话、命令、事件、审批、配置），以及两个运行时之间互联（device-link）。
+
+| 约定 | agent-specs 位置 | 本仓库对应 |
+|---|---|---|
+| RPC 命令 | `docs/v1/rpc/commands.md` | `RpcRouter`（§6） |
+| 事件 | `docs/v1/rpc/events.md` | `TurnRunner` 发出、`js/chat.js` 消费 |
+| 会话模型与历史 | `docs/v1/model/` | `ConversationStore`、`ChatDao`（§7） |
+| Agent Profile | `docs/v1/config/agents.md` | `agents/`（§6.1） |
+| provider 与权限 | `docs/v1/config/` | `ProviderRegistry`、`PermissionGate` |
+| 模型工具 | `docs/v1/tools/` | `assets/tools/` |
+| 设备互联 | `docs/v1/device-link/` | `devicelink/`（§6.2） |
+
+本仓库对外暴露的全部命令、事件与工具列在 agent-specs `fixtures/v1/impl/mobile-agent.json`，每项标 `spec`（同 agent）、`subset`（只做一部分）或 `extension`（只有本端有，如笔记、记录、语音、回收站视图、SSH）。增删或改名对外命令、事件、工具时同步改它；两端都有的能力用 agent 的名字与形状。
+
 ## 1. 分层全景
 
 ```mermaid
@@ -154,20 +176,41 @@ flowchart LR
 
 远端命令面与本地一致，因此同一份 `HttpTransport` 对本机 HttpAdapter 与远端服务通用。H5 的 UI、命令面、事件帧处理不感知传输差异。
 
+## 5.1 控制电脑上的 agent（远程运行端）
+
+手机可以把会话交给已配对电脑上的 agent 运行（设计见 `ledger/plans/remote-agent.md`，认证契约见 agent-specs `docs/v2/remote/auth.md`）。
+
+```mermaid
+flowchart LR
+    H["H5 call()"] -->|会话类命令| B["AgentBridge.remoteCall"]
+    H -->|其余命令| R["RuntimeHost（本机）"]
+    B --> C["RemoteClient<br/>OkHttp + 双向 TLS"]
+    C -->|POST /api/call · JSON / SSE| A["电脑上的 agent<br/>远程监听"]
+```
+
+- **身份**：`remote/RemoteIdentity.kt` 在 Android Keystore 生成 ECDSA P-256 密钥（私钥不可导出，自带自签证书），TLS 握手时作为客户端证书出示；指纹为 SPKI 的 SHA-256。
+- **已配对电脑**：`remote/RemoteHosts.kt`，`filesDir/remote/hosts.json` 存本机名称、电脑列表（名称、地址、主机指纹、最近连接）与当前运行端。
+- **连接**：`remote/RemoteClient.kt` 只信任配对时记下的主机指纹（`PinningTrustManager`），不做主机名校验；流式结果逐帧转回 H5。连不上报 `offline`，主机指纹不符报 `host_changed`。停止即关闭连接。
+- **分流**：H5 决定哪些命令发往电脑（`core.js` 的 `App.runsRemotely`）：会话、消息、轮次、确认、`chat.send`、智能体读取、工作区列表与 catalog；设置、文件、笔记、记录、语音、SSH 等始终在本机。
+- **桥接方法**（不经 RPC）：`remoteState`、`remoteCall`、`remoteCancel`、`remoteProbe`、`remotePair`、`remoteUse`、`remoteForget`、`remoteRename`、`remoteSetDeviceName`、`remotePing`、`remoteScan`（zxing 扫码）。
+
 ## 6. RPC 命令面
 
 | 命令 | 职责 |
 |---|---|
 | `chat.send` | 对话 + 工具循环；参数含 `messages`、可选 `sessionId`/`model`/`effort`/`search`/`agentId`（旧名 `agent`）；`agentId:"auto"` 由路由选择，先推送 `routed` 事件 |
 | `agent.list` | 列出 Agent Profile（id/name/description/tools），main 在首位；隐藏 profile 不列出 |
-| `agent.get` / `agent.save` / `agent.delete` | 应用内编辑智能体：读完整 profile（含 builtin/custom）、写用户目录、删用户目录（内置项即恢复默认） |
+| `agent.get` / `agent.upsert` / `agent.delete` | 应用内编辑智能体：读完整 profile（含 builtin/custom）、写用户目录、删用户目录（内置项即恢复默认） |
 | `agent.tools` / `agent.draft` | 可选工具清单（含分组）；一句话由模型起草 name/description/instructions/tools，不保存 |
 | `ui.command` | 界面助手执行一条语音/文字指令，每步推送 `ui-step` 事件；不建会话、不落库 |
-| `trash.list` / `trash.restore` / `trash.purge` | 回收站：列出（含到期时间）、恢复、彻底删除（仅限回收站内的对话） |
+| `trash.list` | 回收站：列出（含到期时间） |
+| `session.delete` / `session.update` / `session.restore` | 同 agent，参数以 `payload` 包裹：`{id, hard?}` 缺省移入回收站、`hard: true` 彻底删除；`{id, name}` 改标题；`{id}` 从回收站恢复 |
 | `route.recent` | 最近的路由记录（含会话标题与消息摘要），供自动选择页列出 |
 | `route.list` | 一个会话的路由记录（agentId/name/reason/routed/stepId），供重开会话时显示路由提示 |
 | `asr.once` | 转写一段刚录的音频后删除它（语音指令用）；已保存为语音记录的文件拒绝 |
-| `session.list` / `message.list` | 会话列表 / step 历史消息 |
+| `control.catalog` / `control.describe` | 能力发现，形状同 agent：命令描述 `{name, domain, params?}`，`params` 为只列参数名的 JSON Schema。H5 启动时取一次（`App.loadCatalog`），用一端独有的命令或参数前以 `App.offers` / `App.accepts` 判断（如 `chat.send` 的 `search`、`uiCommands`） |
+| 错误 | `error` 事件与 HTTP 失败响应为 `{error, code}`，`code` 见 `rpc/RpcError.kt`（`unknown_command` / `invalid_params` / `permission_denied` / `not_found` / `cancelled` / `internal`，同 agent `core/rpc/errors.js`）；`require` 失败即 `invalid_params`，实体不存在抛 `notFound(...)`。H5 的 `Error` 带 `code` |
+| `session.list` / `session.trajectory` / `session.create` / `message.list` | 客户端读会话的路径，形状同 agent（agent-specs `docs/v1/rpc/commands.md`「结果形状」）：会话行数组（`id`/`name`/`profile_id`/`updated_at`…，另带 `model`/`workspace_path`）；整个会话的 turns → steps → messages + calls（工具结果在调用的 `result`）；新建会话 `{payload: {name, profile_id, workspace_path?}}` 返回会话行，H5 拿到 `id` 再 `chat.send`（自动选择除外：id 随 `routed` 事件给出）；单个 step 的消息行。实体行字段为下划线形式，时间戳为 UTC `YYYY-MM-DD HH:mm:ss.fff`，轮次状态投影为 `running`/`succeeded` |
 | `models.capabilities` | 按 provider/model 查能力 |
 | `fs.read` | 读 workspace 文件；传目录时返回 `entries`（name/isDirectory/size） |
 | `app.storage` | 浏览应用私有目录 `filesDir`；`op` 为 `list`/`read`，供应用内存储子页使用 |
@@ -177,6 +220,10 @@ flowchart LR
 | `config.providers.presets` | 按 `type` 返回内置供应商预设清单（name/base_url/model），供 UI 新建 provider 时带出默认值 |
 | `voice.create` / `voice.list` / `voice.get` / `voice.transcribe` / `voice.update` / `voice.delete` | 语音转写记录的增删改查与转写 |
 | `control.confirm` | 审批确认（扩展 `approved:false` 拒绝） |
+| `note.*` / `record.*` | 灵感记忆（list/get/create/update/delete）与日常记录（list/get/add/update/delete） |
+| `memory.*` | 跨对话记忆：list/add/update/delete/clear |
+
+实现：`RpcRegistry` 按 agent `core/rpc/registry.js` 的形式登记命令（名称、允许的参数、校验、处理函数），各领域在 `rpc/commands/` 下各一个文件（`ChatCommands`、`AgentCommands`、`ConfigCommands`、`StorageCommands`、`MemoryCommands`、`NoteCommands`、`VoiceCommands`），`RpcRouter` 只负责组装。新增命令即在对应文件里 `define`，并同步 agent-specs 的实现清单。
 
 约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面。`fs.read` 限定 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问用户授权的目录树，三者权限逐级放开。H5 的「文件面板」负责 workspace 读写与导入，云盘的「应用内存储」「本机存储」子页分别基于 `app.storage` 与 `storage.access`。
 
@@ -194,12 +241,12 @@ flowchart LR
   「新对话」默认也先过路由（设置 › 新对话，`config.chat.newAgent`：`auto` / `main`）：在聊天页原地发送，`routed` 到达后标题、智能体与路由提示就地切换，聊天页的深度思考、附件、目录绑定等照常可用。空对话里点标题可改选具体智能体；从智能体卡片进入即用该智能体。绑定了设备目录的新对话不过路由、直接用 main（目录只对带 `fs.*` 的智能体生效），核心侧同样兜底：`agentId:"auto"` 未路由时一律按 main 建会话。每次决定写入 `routes` 表（Room 10）：会话、被路由消息所在的首个 step、所见文本、选中的 agent、理由、是否回落、候选 id、模型与耗时；与消息分表，不进模型上下文，随会话级联删除。`route.list {sessionId}` 供 H5 重开会话时在对应消息前显示「自动选择：交给…」。description 因此是路由依据，编辑页如此提示。
 - **应用内编辑**（`AgentStudio`）：只写 `filesDir/agents/<id>/`，三个文件先写入临时目录再整体换入；表单不展示的字段（provider/model/persona…）原样保留；工具须在 `ToolCatalog.describe()` 内，`*.delete` 缺省 `ask`；`auto` 为保留 id。H5：「创建智能体」页新建（可先 AI 起草），长按智能体卡片编辑。
 - **应用管家**（内置 profile `manager`，工具组 `app.*`，`AppTools`）：直接调用功能而非操作界面。`app.settings.get/set`（`AppSettings` 白名单内的键）、`app.agents.list/get/save/delete`（复用 `AgentStudio`）、`app.sessions.list/rename/trash/restore`、`app.trash.list`、`app.storage`，外加 note.* / record.*。读取 allow，修改一律 ask；审批文本由工具生成可读摘要，批量移入回收站时逐条列出标题。不能修改 `manager` / `operator` 自身，也不能给任何智能体添加 `app.*` / `ui.*`（只能由用户在编辑页添加，AI 起草也不会提议）；碰不到 API Key、device-link 与对外服务。审批弹窗为 protected，界面助手与 device-link 都无法代为批准。管家一轮结束后 H5 重新读取设置与智能体列表。
-- **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；自 11 起导出 schema 到 `app/schemas/`，之后的迁移可据此校验）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list/restore/purge`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
+- **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；自 11 起导出 schema 到 `app/schemas/`，之后的迁移可据此校验）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list`、`session.restore`、`session.delete {hard: true}`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
 - **界面助手**（`AgentCore.command`）：隐藏 profile `operator` 只有 `ui.view` / `ui.act`（`UiTools`，经 `H5UiBridge` 读写本应用 H5，文本格式同桌面 `phone_ui_*`），每条指令一个临时循环，最多 15 轮。「我的」页的「界面助手」打开 `sheet:command`（输入或按住说话），执行前先关闭 sheet；只含标点的转写（静音）不执行，进度显示在层外的状态条（不在 UI 树里，助手看不到也点不到）。工具审批弹窗为 protected，助手无法自行批准。
 
 ## 6.2 UI 树（device-link）
 
-`device.ui.tree` / `device.ui.act` 由 `assets/web/device-ui.js` 读本应用 H5，形状见 agent-specs `docs/v2/device-link/ui-tree.md`：`screen`（页面、标题、busy、层、全局动作）+ 具名节点树（每个节点列出允许的 `actions`）。标注约定：
+`device.ui.tree` / `device.ui.act` 由 `assets/web/device-ui.js` 读本应用 H5，形状见 agent-specs `docs/v1/device-link/ui-tree.md`：`screen`（页面、标题、busy、层、全局动作）+ 具名节点树（每个节点列出允许的 `actions`）。标注约定：
 
 - `data-ui`：节点名，缺省取元素 `id`；`data-ui=""` 为纯包装层，不命名。未命名元素被压平，文本并入最近的具名祖先，且不给动作。
 - `data-ui-key`：重复项的键（`agent-card[translator]`、`session[23]`、`assistant[2]`），id 不随列表增删漂移。
@@ -268,7 +315,20 @@ erDiagram
     }
 ```
 
+另有 `calls`（assistant 消息的工具调用，挂 `replyId`）、`workspaces`（设备目录绑定，`folderPath` 唯一）与三张独立表 `notes`、`records`、`voice_records`。
+
 逻辑字段与关系对齐 agent，表结构自行设计。外键级联删除，按 session/turn/step 建索引。
+
+**存储分层**：Room 的 DAO 按领域拆分，上层只依赖自己那一份，测试替身也随之变小（参照 agent `core/storage/repositories/` 的按域划分）：
+
+| DAO | 表 | 使用方 |
+|---|---|---|
+| `ChatDao` | sessions（含回收站）、workspaces、turns、steps、messages、calls、routes | `ConversationStore`、`AgentCore`、`SessionTrash`、`AppTools` |
+| `NoteDao` | notes | `NoteStore` |
+| `RecordDao` | records | `RecordStore` |
+| `VoiceDao` | voice_records | `VoiceStore` |
+
+工具与 RPC 经 store 访问数据；`AppTools` 统计条数用 `NoteStore`/`RecordStore`/`VoiceStore`。拆分不改表结构，无需迁移。
 
 ## 8. 存储布局
 

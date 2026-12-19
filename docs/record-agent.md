@@ -96,12 +96,12 @@ record 会话注入最小提示段：说明当前 agent 负责记录日常；每
 ### 页面恢复
 
 - H5 用 localStorage 单键 `ui.state` 记录当前标签、下钻页、设置项、会话 ID 与输入草稿；重开应用回到上次页面。
-- 历史 record 会话按 `session.list` 返回的 `agentKind` 恢复为 record 会话，标题显示「日常记录」。
+- 历史 record 会话按 `session.list` 会话行的 `profile_id` 恢复为 record 会话，标题显示「日常记录」。
 - 状态损坏或会话已删除时回退到对话标签；草稿实时保存，发送或新建会话后清空。
 
 ## 7. 实现构成
 
-- `data/Database.kt`：新增 `RecordEntity` 与 `records` 表；DAO 增加 `listRecords` / `getRecord` / `insertRecord` / `updateRecord` / `deleteRecord` 五个操作；数据库版本升到 8，加入 `Migration(7,8)` 以保留数据的方式建表并对 `time` 建索引。
+- `data/Database.kt`：新增 `RecordEntity` 与 `records` 表；`RecordDao` 提供 `listRecords` / `getRecord` / `insertRecord` / `updateRecord` / `deleteRecord` 五个操作；数据库版本升到 8，加入 `Migration(7,8)` 以保留数据的方式建表并对 `time` 建索引。
 - `data/RecordStore.kt`：`list()` / `get(id)` / `add(event)` / `update(id,event)` / `delete(id)`，供 RPC 与工具共用；`add` 内部生成 `time`，`update` 不触碰 `time`。
 - `tools/RecordTools.kt`：五个工具的规格与执行分支，调用权限判定；删除附 challenge 文案。
 - `tools/ToolRegistry.kt`：工具规格构造函数提为包级函数，供 note 与 record 共用。
@@ -109,7 +109,7 @@ record 会话注入最小提示段：说明当前 agent 负责记录日常；每
 - `core/AgentCore.kt`：会话创建写入 `agent_kind`；`chat()` 按类型选工具集与 prompt；`listSessions` 返回 `agent_kind`。
 - `runtime/RuntimeHost.kt`：构造并注入 `RecordStore`、`RecordTools`。
 - `config/AppConfig.kt`：新增五条 record RPC 命令常量。
-- `rpc/RpcRouter.kt`：`chat.send` 接受 `agent` 参数，新增五条 record 命令及参数校验。
+- `rpc/commands/`：`ChatCommands.kt` 的 `chat.send` 接受 `agent` 参数；`NoteCommands.kt` 的 `defineRecordCommands` 登记五条 record 命令及参数校验。
 - `assets/web/index.html` / `app.js` / `styles.css`：创作页 record 入口、侧栏 record 入口、「我的」页记录菜单、时间线页与编辑页、删除二次确认、record 会话状态与页面恢复。
 
 ## 8. 关键约束

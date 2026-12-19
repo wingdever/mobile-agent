@@ -95,7 +95,7 @@ SAF：`ACTION_OPEN_DOCUMENT_TREE` + `DocumentFile` + `ContentResolver`。绑定�
 ## 实现改动清单
 
 - `app/src/main/AndroidManifest.xml`：声明 `MANAGE_EXTERNAL_STORAGE`。
-- `app/src/main/java/com/wing/mobileagent/rpc/RpcRouter.kt`：`ALLOWED_PARAMS` 中 `storage.access` 白名单从 `op`/`path` 扩为 `op`/`path`/`scope`/`id`；`validate` 的 `when` 分支补新 op 必填参数校验（如 `managed.activate`/`managed.remove` 要求 `id`）；`storageAccess` 按 scope 分流并实现 `managed.*`/`dedicated.reset`。
+- `app/src/main/java/com/wing/mobileagent/rpc/commands/StorageCommands.kt`：`storage.access` 允许参数为 `op`/`path`/`scope`/`id`；`check` 补新 op 必填参数校验（如 `managed.activate`/`managed.remove` 要求 `id`）；`storageAccess` 按 scope 分流并实现 `managed.*`/`dedicated.reset`。
 - `app/src/main/java/com/wing/mobileagent/storage/StorageAccess.kt`：保留 SAF 单根逻辑；新增基于绝对路径的 File API 解析与设备目录条目管理，或另起一个类承载。
 - `app/src/main/java/com/wing/mobileagent/bridge/AgentBridge.kt`：`pickStorageDir` 保持；新增 `openManageStorageSettings`。
 - `app/src/main/java/com/wing/mobileagent/MainActivity.kt`：目录选择器保持；按需处理的授权状态回传。

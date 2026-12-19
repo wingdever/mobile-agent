@@ -1,6 +1,6 @@
 package com.wing.mobileagent.data
 
-class NoteStore(private val dao: AgentDao) {
+class NoteStore(private val dao: NoteDao) {
     suspend fun list(): List<NoteEntity> = dao.listNotes()
 
     suspend fun get(id: Long): NoteEntity? = dao.getNote(id)

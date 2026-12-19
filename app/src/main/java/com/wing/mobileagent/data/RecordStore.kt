@@ -1,6 +1,6 @@
 package com.wing.mobileagent.data
 
-class RecordStore(private val dao: AgentDao) {
+class RecordStore(private val dao: RecordDao) {
     suspend fun list(): List<RecordEntity> = dao.listRecords()
 
     suspend fun get(id: Long): RecordEntity? = dao.getRecord(id)

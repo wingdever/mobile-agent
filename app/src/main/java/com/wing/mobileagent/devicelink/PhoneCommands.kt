@@ -22,7 +22,7 @@ interface PhoneDevice {
 }
 
 /**
- * device-link's phone commands (agent-specs docs/v2/device-link/commands.md
+ * device-link's phone commands (agent-specs docs/v1/device-link/commands.md
  * «手机能力»). Each capability has its own switch on the phone, off by default;
  * a command whose switch is off is refused, and is not listed in device.info.
  */

@@ -26,8 +26,17 @@ import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
 import com.wing.mobileagent.devicelink.AndroidPhoneDevice
 import com.wing.mobileagent.devicelink.PhoneCommands
+import com.wing.mobileagent.rpc.RpcErrorCode
 import com.wing.mobileagent.rpc.RpcEvent
+import com.wing.mobileagent.rpc.RpcException
+import com.wing.mobileagent.rpc.errorPayload
 import com.wing.mobileagent.rpc.RpcRequest
+import com.wing.mobileagent.rpc.errorCode
+import com.wing.mobileagent.remote.RemoteErrorCode
+import com.wing.mobileagent.remote.RemoteIdentity
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
 import com.wing.mobileagent.runtime.RuntimeHost
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +56,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun call(requestJson: String, callbackId: String) {
         val request = runCatching { json.decodeFromString<RpcRequest>(requestJson) }
             .getOrElse {
-                emit(callbackId, RpcEvent("error", buildJsonObject { put("error", it.message ?: "invalid request") }))
+                emit(callbackId, RpcEvent("error", errorPayload(RpcException(RpcErrorCode.INVALID_PARAMS, it.message ?: "invalid request"))))
                 return
             }
         host.scope.launch {
@@ -56,9 +65,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
                 emit(callbackId, RpcEvent("result", buildJsonObject { put("result", result) }))
             } catch (e: Exception) {
                 Log.e("AgentBridge", "call failed: ${request.fn}", e)
-                emit(callbackId, RpcEvent("error", buildJsonObject {
-                    put("error", e.message ?: e::class.java.simpleName)
-                }))
+                emit(callbackId, RpcEvent("error", errorPayload(e, e::class.java.simpleName)))
             }
         }
     }
@@ -102,6 +109,146 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
             Handler(Looper.getMainLooper()).post { activity.requestPhonePermissions(needed) { reply() } }
         } else {
             reply()
+        }
+    }
+
+    /*
+     * Remote: a paired computer's agent as the runtime (ledger/plans/remote-agent.md).
+     * The page decides which calls go there (remoteCall) and which stay on the
+     * phone (call); the phone's key and the paired list never reach the page
+     * beyond names, addresses and fingerprints.
+     */
+    private fun remoteStateJson(): JsonObject {
+        val s = host.remoteHosts.state()
+        return buildJsonObject {
+            put("deviceName", s.deviceName)
+            put("fingerprint", runCatching { RemoteIdentity.fingerprint() }.getOrDefault(""))
+            put("current", s.current ?: "")
+            put("hosts", buildJsonArray {
+                s.hosts.forEach { h ->
+                    add(buildJsonObject {
+                        put("fingerprint", h.fingerprint)
+                        put("name", h.name)
+                        put("url", h.url)
+                        put("lastSeenAt", h.lastSeenAt)
+                    })
+                }
+            })
+        }
+    }
+
+    private fun remoteJob(callbackId: String, block: suspend () -> JsonElement) {
+        host.scope.launch {
+            val event = runCatching { withContext(Dispatchers.IO) { block() } }.fold(
+                onSuccess = { RpcEvent("result", buildJsonObject { put("result", it) }) },
+                onFailure = { RpcEvent("error", errorPayload(it, it::class.java.simpleName)) },
+            )
+            emit(callbackId, event)
+        }
+    }
+
+    @JavascriptInterface
+    fun remoteState(): String = remoteStateJson().toString()
+
+    /** One RPC call to the current computer; events stream back like [call]. */
+    @JavascriptInterface
+    fun remoteCall(requestJson: String, callbackId: String) {
+        val request = runCatching { json.decodeFromString<RpcRequest>(requestJson) }.getOrElse {
+            emit(callbackId, RpcEvent("error", errorPayload(RpcException(RpcErrorCode.INVALID_PARAMS, it.message ?: "invalid request"))))
+            return
+        }
+        remoteJob(callbackId) {
+            val target = host.remoteHosts.current()
+                ?: throw RpcException(RemoteErrorCode.OFFLINE, tr("没有选中的电脑", "No computer is selected"))
+            host.remote.call(target, request.fn, request.params, request.callId) { emit(callbackId, it) }
+        }
+    }
+
+    @JavascriptInterface
+    fun remoteCancel(callId: String) = host.remote.cancel(callId)
+
+    /** The fingerprint a computer shows, for the user to compare before pairing by hand. */
+    @JavascriptInterface
+    fun remoteProbe(url: String, callbackId: String) = remoteJob(callbackId) {
+        buildJsonObject { put("fingerprint", host.remote.probe(url)) }
+    }
+
+    /** remote.pair: [code] from the QR code, or empty to wait for "Allow" on the computer. */
+    @JavascriptInterface
+    fun remotePair(url: String, hostFingerprint: String, code: String, callbackId: String) = remoteJob(callbackId) {
+        val paired = host.remote.pair(url, hostFingerprint, code.ifBlank { null })
+        buildJsonObject {
+            put("fingerprint", paired.fingerprint)
+            put("name", paired.name)
+            put("state", remoteStateJson())
+        }
+    }
+
+    /** Makes a computer (by fingerprint) or, with "", this phone the runtime. */
+    @JavascriptInterface
+    fun remoteUse(fingerprint: String, callbackId: String) = remoteJob(callbackId) {
+        require(fingerprint.isBlank() || host.remoteHosts.find(fingerprint) != null) { tr("没有这台电脑", "No such computer") }
+        host.remoteHosts.update { it.copy(current = fingerprint.ifBlank { null }) }
+        remoteStateJson()
+    }
+
+    /** Asks the computer to drop this phone's key (when reachable), then forgets it here. */
+    @JavascriptInterface
+    fun remoteForget(fingerprint: String, callbackId: String) = remoteJob(callbackId) {
+        val target = host.remoteHosts.find(fingerprint)
+        val revoked = target != null && runCatching {
+            host.remote.call(target, "remote.revoke", buildJsonObject {
+                put("payload", buildJsonObject { put("fingerprint", RemoteIdentity.fingerprint()) })
+            }, null) {}
+        }.isSuccess
+        host.remoteHosts.remove(fingerprint)
+        buildJsonObject {
+            put("revoked", revoked)
+            put("state", remoteStateJson())
+        }
+    }
+
+    @JavascriptInterface
+    fun remoteRename(fingerprint: String, name: String, callbackId: String) = remoteJob(callbackId) {
+        val clean = name.trim().take(80)
+        require(clean.isNotEmpty()) { tr("名称不能为空", "The name cannot be empty") }
+        host.remoteHosts.update { s -> s.copy(hosts = s.hosts.map { if (it.fingerprint == fingerprint) it.copy(name = clean) else it }) }
+        remoteStateJson()
+    }
+
+    /** The name this phone gives computers when pairing. */
+    @JavascriptInterface
+    fun remoteSetDeviceName(name: String, callbackId: String) = remoteJob(callbackId) {
+        val clean = name.trim().take(80)
+        require(clean.isNotEmpty()) { tr("名称不能为空", "The name cannot be empty") }
+        host.remoteHosts.update { it.copy(deviceName = clean) }
+        remoteStateJson()
+    }
+
+    /** Whether a computer answers right now: {online, code?}. */
+    @JavascriptInterface
+    fun remotePing(fingerprint: String, callbackId: String) = remoteJob(callbackId) {
+        val target = host.remoteHosts.find(fingerprint) ?: throw IllegalArgumentException(tr("没有这台电脑", "No such computer"))
+        runCatching {
+            host.remote.call(target, "control.catalog", buildJsonObject { put("domain", "remote") }, null) {}
+        }.fold(
+            onSuccess = { buildJsonObject { put("online", true) } },
+            onFailure = { buildJsonObject { put("online", false); put("code", errorCode(it)); put("error", it.message ?: "") } },
+        )
+    }
+
+    /** Scans a QR code with the camera: {text} (empty when cancelled). */
+    @JavascriptInterface
+    fun remoteScan(callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法打开相机", "Cannot open the camera")) }))
+            return
+        }
+        Handler(Looper.getMainLooper()).post {
+            activity.scanQr(tr("扫描电脑上显示的配对二维码", "Scan the pairing code shown on the computer")) { text ->
+                emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("text", text.orEmpty()) }) }))
+            }
         }
     }
 

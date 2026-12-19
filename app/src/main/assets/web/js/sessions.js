@@ -18,7 +18,7 @@
 
   function deleteSession(sessionId) {
     if (!sessionId) return;
-    call("session.delete", { sessionId: sessionId })
+    call("session.delete", { payload: { id: sessionId, hard: true } })
       .then(function () {
         var wasCurrent = state.sessionId === sessionId;
         setStatus(App.t("已删除会话"), true);
@@ -41,7 +41,7 @@
     if (!title) { placeholder(App.t("名称不能为空")); return; }
     var id = state.renameTargetId;
     if (!id) { placeholder(App.t("新会话尚未保存")); return; }
-    call("session.rename", { sessionId: id, title: title }).then(function () {
+    call("session.update", { payload: { id: id, name: title } }).then(function () {
       $("rename-modal").classList.add("hidden");
       if (state.sessionId === id) {
         state.sessionTitle = title;
@@ -102,6 +102,8 @@
   }
 
   function conversationGroupOf(session) {
+    // On a computer the sessions group by its workspaces (remote.js names them).
+    if (App.isRemote()) return App.remoteWorkspaceName(session.workspaceId) || App.t("对话");
     var title = agentTitle(session.agentKind);
     if (title) return title;
     return session.workspacePath ? agentTitle("workspace") : App.t("对话");
@@ -162,7 +164,6 @@
       button.className = "conversation-item conversation-item-inner";
       button.dataset.ui = "open";
       button.dataset.id = String(s.sessionId);
-      button.dataset.steps = JSON.stringify(s.stepIds || []);
       button.dataset.title = s.title || App.t("未命名会话");
       button.dataset.workspace = s.workspacePath || "";
       button.dataset.agent = s.agentKind || "chat";
@@ -189,7 +190,7 @@
           state.suppressClickUntil = Date.now() + 300;
           return;
         }
-        openSession(Number(button.dataset.id), JSON.parse(button.dataset.steps || "[]"), button.dataset.title, button.dataset.workspace, button.dataset.agent);
+        openSession(Number(button.dataset.id), button.dataset.title, button.dataset.workspace, button.dataset.agent);
       };
       var pressTimer = null;
       var startX = 0, startY = 0;
@@ -269,9 +270,36 @@
 
   var allSessions = [];
 
+  // Agent's timestamp form: UTC "YYYY-MM-DD HH:mm:ss.fff" without a zone.
+  function parseTime(text) {
+    if (!text) return 0;
+    var ms = Date.parse(String(text).replace(" ", "T") + "Z");
+    return isNaN(ms) ? 0 : ms;
+  }
+
+  // session.list returns agent's session rows; the UI keeps its own field names.
+  function sessionView(row) {
+    var agentId = row.profile_id || "main";
+    return {
+      sessionId: Number(row.id),
+      title: row.name,
+      agentId: agentId,
+      agentKind: agentId === "main" ? "chat" : agentId,
+      workspacePath: row.workspace_path || "",
+      workspaceId: row.workspace_id == null ? null : Number(row.workspace_id),
+      updatedAt: parseTime(row.updated_at),
+    };
+  }
+
+  function listSessions(params) {
+    return call("session.list", params || {}).then(function (rows) {
+      return (rows || []).map(sessionView);
+    });
+  }
+
   function loadSessions() {
-    return call("session.list").then(function (result) {
-      allSessions = (result && result.sessions) || [];
+    return listSessions().then(function (items) {
+      allSessions = items;
       filterConversations();
     }).catch(showError);
   }
@@ -286,7 +314,12 @@
     $("sidebar-search-empty").classList.toggle("hidden", !query || items.length > 0);
   }
 
-  function openSession(id, stepIds, title, workspacePath, agentKind) {
+  function lastReply(messages) {
+    for (var i = messages.length - 1; i >= 0; i--) if (messages[i].role === "assistant") return messages[i];
+    return null;
+  }
+
+  function openSession(id, title, workspacePath, agentKind) {
     return App.requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
@@ -299,61 +332,61 @@
       state.activeWorkspacePath = workspacePath || "";
       $("chat-title").textContent = state.sessionTitle;
       App.showWorkspaceBadge(App.workspaceNameForPath(workspacePath), false);
+      if (App.syncRemoteChip) App.syncRemoteChip();
       App.syncAgentChip();
       App.renderMentionList();
-      var steps = stepIds || [];
       // Routing notes come from their own table; a missing list just means none.
       var routesByStep = {};
-      var routesLoaded = call("route.list", { sessionId: id }).then(function (result) {
+      var routesLoaded = (App.offers("route.list") ? call("route.list", { sessionId: id }) : Promise.resolve(null)).then(function (result) {
         ((result && result.routes) || []).forEach(function (r) {
           if (r.stepId != null) routesByStep[r.stepId] = r;
         });
       }).catch(function () {});
-      return Promise.all(steps.map(function (stepId) {
-        return call("message.list", { step_id: stepId }).then(function (result) {
-          return (result && result.messages) || [];
-        });
-      }).concat([routesLoaded])).then(function (groups) {
-        groups = groups.slice(0, steps.length);
-        // 每个 step 一组消息；按 step 分组渲染，重现 turn 内各步的分离。
-        var resultsById = {};
-        groups.forEach(function (group) {
-          group.forEach(function (m) {
-            if (m.role === "tool" && m.toolCallId) resultsById[m.toolCallId] = m.content || "";
-          });
+      // session.trajectory: turns → steps → messages + calls, as agent returns it.
+      var trajectory = call("session.trajectory", { session_id: id });
+      return Promise.all([trajectory, routesLoaded]).then(function (loaded) {
+        var steps = [];
+        (loaded[0] || []).forEach(function (turn) {
+          (turn.steps || []).forEach(function (step) { steps.push(step); });
         });
         var out = [];
-        var turnNo = 0;
-        var stepInTurn = 0;
-        groups.forEach(function (group, stepIndex) {
-          // 含 user 消息的 step 是一个新 turn 的第一步。
-          var startsTurn = group.some(function (m) { return m.role === "user"; });
-          if (startsTurn) { turnNo += 1; stepInTurn = 1; }
-          else { stepInTurn += 1; }
+        var turnNo = (loaded[0] || []).length;
+        steps.forEach(function (step, stepIndex) {
+          var group = step.messages || [];
+          var calls = step.calls || [];
           var stepMessages = group.filter(function (m) {
             if (m.role !== "user" && m.role !== "assistant" && m.role !== "system") return false;
+            // agent marks what the user typed with source "user"; other user-role
+            // rows are its own injections (skill reminders and the like).
+            if (m.role === "user" && m.source !== undefined && m.source !== "user") return false;
             if (m.role === "assistant") {
               var c = cleanText(m.content);
               var t = cleanText(m.thought);
-              var hasCalls = m.tool_calls && m.tool_calls.length;
+              var hasCalls = calls.some(function (c) { return c.reply_id === m.id; }) ||
+                (!calls.some(function (c) { return c.reply_id != null; }) && calls.length > 0 && m === lastReply(group));
               if (!c && !t && !hasCalls) return false;
             }
             return true;
           }).map(function (m) {
             var item = { role: m.role, content: cleanText(m.content), thought: cleanText(m.thought), step: stepIndex };
             if (m.role === "assistant") {
-              if (m.thinkMs != null) item.thinkMs = Number(m.thinkMs);
+              if (m.think_ms != null) item.thinkMs = Number(m.think_ms);
               if (m.usage) item.usage = m.usage;
             }
-            if (m.role === "assistant" && m.tool_calls && m.tool_calls.length) {
-              item.toolCalls = m.tool_calls.map(function (c) {
-                return { id: c.id, name: c.function && c.function.name, arguments: c.function && c.function.arguments, result: resultsById[c.id] || "", state: "over" };
+            // agent's calls carry no reply_id: they belong to the step's last reply.
+            var own = calls.some(function (c) { return c.reply_id != null })
+              ? calls.filter(function (c) { return c.reply_id === m.id; })
+              : (m === lastReply(group) ? calls : []);
+            if (m.role === "assistant" && own.length) {
+              item.toolCalls = own.map(function (c) {
+                var text = function (v) { return v == null ? "" : (typeof v === "string" ? v : JSON.stringify(v)); };
+                return { id: c.call_id, name: c.name, arguments: text(c.arguments), result: text(c.result || c.error), state: "over" };
               });
             }
             return item;
           });
           if (!stepMessages.length) return;
-          var route = routesByStep[steps[stepIndex]];
+          var route = routesByStep[step.id];
           if (route) {
             var at = stepMessages.findIndex(function (m) { return m.role === "user"; });
             stepMessages.splice(Math.max(0, at), 0, { role: "route", content: App.routeNote(route) });
@@ -371,11 +404,10 @@
   }
 
   function openSessionById(id) {
-    return call("session.list").then(function (result) {
-      var items = (result && result.sessions) || [];
-      var found = items.filter(function (s) { return Number(s.sessionId) === id; })[0];
+    return listSessions().then(function (items) {
+      var found = items.filter(function (s) { return s.sessionId === id; })[0];
       if (!found) { placeholder(App.t("该对话已不存在")); App.loadRouterHistory(); return; }
-      return openSession(id, found.stepIds || [], found.title, found.workspacePath, found.agentKind);
+      return openSession(id, found.title, found.workspacePath, found.agentKind);
     }).catch(showError);
   }
 
@@ -395,13 +427,15 @@
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
     // The first message goes through the router unless the setting says main.
-    state.agentKind = App.chatSettings.newAgent === "main" ? "chat" : "auto";
+    // Auto routing is this phone's; a computer's chats start with its main agent.
+    state.agentKind = App.chatSettings.newAgent === "main" || !App.offers("route.list") ? "chat" : "auto";
     state.returnToRouter = false;
     state.pendingWorkspacePath = "";
     state.activeWorkspacePath = "";
     state.messages = [];
     $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
     App.showWorkspaceBadge("", false);
+    if (App.syncRemoteChip) App.syncRemoteChip();
     App.renderMessages();
     App.toggleSidebar(false);
     App.openPage("chat");
@@ -431,12 +465,21 @@
 
   // 以某个 Agent Profile 开新会话；首条消息随 agent 参数在服务端建会话并冻结快照。
   function newAgentSession(id) {
+    // Note, journal and the like are this phone's agents: a computer may not have them.
+    if (App.isRemote() && id && id !== "main" && id !== "auto" &&
+        !state.agents.some(function (agent) { return agent.id === id; })) {
+      App.setStatus(App.t("该智能体只在本机上，请先切回本机"), false);
+      return;
+    }
     newSession();
     if (id === "auto") return;
     App.setNewChatAgent(!id || id === "main" ? "chat" : id);
   }
 
   App.agentTitle = agentTitle;
+  App.findSession = function (id) {
+    return allSessions.filter(function (s) { return s.sessionId === Number(id); })[0] || null;
+  };
   App.closeRevealedConversations = closeRevealedConversations;
   App.filterConversations = filterConversations;
   App.handleSessionAction = handleSessionAction;
@@ -444,6 +487,8 @@
   App.newAgentSession = newAgentSession;
   App.newSession = newSession;
   App.openSession = openSession;
+  App.listSessions = listSessions;
+  App.parseTime = parseTime;
   App.openSessionById = openSessionById;
   App.resetSessionToggles = resetSessionToggles;
   App.submitRename = submitRename;

@@ -49,6 +49,7 @@ import com.wing.mobileagent.workspace.Workspace
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -71,12 +72,12 @@ class RuntimeHost(context: Context) {
         paths.llmProvidersFile, paths.asrProvidersFile, paths.t9nProvidersFile, paths.webProvidersFile,
     )
     val tools = ToolRegistry(workspace, permissions)
-    val dao = AppDatabase.get(context).dao()
-    val noteStore = NoteStore(dao)
+    private val db = AppDatabase.get(context)
+    val noteStore = NoteStore(db.noteDao())
     val noteTools = NoteTools(noteStore, permissions)
-    val recordStore = RecordStore(dao)
+    val recordStore = RecordStore(db.recordDao())
     val recordTools = RecordTools(recordStore, permissions)
-    val voiceStore = VoiceStore(dao, paths.voicesDir)
+    val voiceStore = VoiceStore(db.voiceDao(), paths.voicesDir)
     val asrClient = AsrClient()
     val voiceExporter = VoiceExporter(voiceStore, context.cacheDir)
     val audioRecorder = AudioRecorder()
@@ -87,13 +88,13 @@ class RuntimeHost(context: Context) {
     ))
     val llm = LlmClient()
     val settings = AppSettings(context)
-    val trash = SessionTrash(dao)
+    val trash = SessionTrash(db.chatDao())
     val agentsDir = java.io.File(context.filesDir, "agents")
     // AgentStudio needs the catalog's tool list and the app tools need the
     // studio: the lazy provider breaks the cycle.
     private lateinit var studioRef: AgentStudio
     val appTools = AppTools(
-        dao, trash, settings, profiles, { studioRef },
+        db.chatDao(), trash, noteStore, recordStore, voiceStore, settings, profiles, { studioRef },
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
         guide = {
             val file = tr("docs/app-guide.zh.md", "docs/app-guide.md")
@@ -106,6 +107,9 @@ class RuntimeHost(context: Context) {
     val phone = PhoneCommands(AndroidPhoneDevice(context), phoneAccess::isOn)
     /** The one SSH host (Settings › SSH), for the ssh_* tools and the settings page. */
     val ssh = SshClient(SshSettings(context))
+    /** Paired computers and the connection to them (Settings › Connect › Computers). */
+    val remoteHosts = com.wing.mobileagent.remote.RemoteHosts(java.io.File(context.filesDir, "remote/hosts.json"))
+    val remote = com.wing.mobileagent.remote.RemoteClient(remoteHosts)
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
@@ -116,7 +120,7 @@ class RuntimeHost(context: Context) {
         .also { studioRef = it }
     val router = RpcRouter(
         AgentCore(
-            dao = dao,
+            dao = db.chatDao(),
             providers = providers,
             llm = llm,
             tools = toolCatalog,
@@ -153,7 +157,7 @@ class RuntimeHost(context: Context) {
     private val running = ConcurrentHashMap<String, Job>()
     private val stopRequested = ConcurrentHashMap.newKeySet<String>()
 
-    suspend fun handle(request: RpcRequest, emit: (RpcEvent) -> Unit): JsonObject {
+    suspend fun handle(request: RpcRequest, emit: (RpcEvent) -> Unit): JsonElement {
         if (request.fn == "chat.stop") return stop(request.params.string("callId"))
         val callId = request.callId
         if (request.fn != "chat.send" || callId == null) return router.handle(request, emit)

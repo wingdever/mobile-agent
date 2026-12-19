@@ -8,7 +8,7 @@
 
 ### 契约层
 
-命令名为 agent 的 `<domain>.<verb>` 子集，请求形状为 `fn / params / callId`，事件形状为 `token / approval-request / result / error`。契约由 `RpcRequest`、`RpcRouter.handle`、`RpcEvent` 承载，`RpcRouter` 保持纯 Kotlin 函数，不依赖任何传输。远端命令面与本地一致。
+命令名为 agent 的 `<domain>.<verb>` 子集，请求形状为 `fn / params / callId`，事件形状为 `token / approval-request / result / error`，另有与 agent 同名同形的 `reasoning / system-prompt / step-start / tool_call / tool_result / turn-end`（agent-specs `docs/v1/rpc/events.md`）。契约由 `RpcRequest`、`RpcRouter.handle`（委托 `RpcRegistry`）、`RpcEvent` 承载，保持纯 Kotlin，不依赖任何传输。远端命令面与本地一致。
 
 `chat.send` 的 `messages` 只承载本轮输入（最后一条 `user`），历史由运行时从本地 surface 回放；结果为 assistant 消息对象，不返回 `stepId` / `sessionId` / `messageId`。bare 形态、`contextMessages` 注入、fork 与压缩按 agent-specs 标为子集。
 
@@ -16,13 +16,13 @@
 
 `RuntimeHost` 在 Application 作用域持有 core 依赖图，对外暴露 `handle(request, emit)`。`DirectAdapter` 把 JS Bridge 调用接入该入口。`HttpAdapter` 为可选模块，按需创建，提供 RPC 与默认 H5 静态资源；其它前端经同一命令面接入，需 token 鉴权与 CORS 来源限制。前台 Service 仅在开启对外服务时启动，作为生命周期壳。
 
-`AgentCore` 按 step / message 顺序回放本地 surface 作为模型历史，assistant 的工具调用从 `calls` 表还原；一次模型请求对应一个 step，工具循环中的后续请求另起 step。Room 表为 `sessions` / `turns` / `steps` / `messages` / `calls`；assistant 的思考正文存 `messages.thought`，`message.list` 返回该字段供历史渲染，不进入模型请求。
+`AgentCore` 按 step / message 顺序回放本地 surface 作为模型历史，assistant 的工具调用从 `calls` 表还原；一次模型请求对应一个 step，工具循环中的后续请求另起 step。Room 表为 `sessions` / `turns` / `steps` / `messages` / `calls`；assistant 的思考正文存 `messages.thought`，`session.trajectory` 与 `message.list` 返回该字段供历史渲染，不进入模型请求。
 
 ### 渲染侧
 
 H5 以 `Transport.call(request, onEvent)` 为统一入口，事件以对象形式回调，UI 与帧处理不感知传输。`BridgeTransport` 为默认实现，经 `window.Agent.call` 连 `DirectAdapter`；`HttpTransport` 走 HTTP/SSE，可连本机 HttpAdapter 或远端服务。启动时由 Kotlin 注入运行模式与 baseURL。
 
-H5 只持有当前显示用的消息，不缓存完整历史；发送时只提交本轮输入，`sessionId` 从 `session.list` 获取，回复正文取结果的 `content` 字段。
+H5 只持有当前显示用的消息，不缓存完整历史；发送时只提交本轮输入；新会话先 `session.create` 取得 `id`（自动选择的由 `routed` 事件给出），回复正文取结果的 `content` 字段。重开会话用 `session.trajectory`，读到的会话行、消息行与调用行均为 agent 的形状。
 
 ### 模式切换
 
@@ -65,8 +65,8 @@ H5 只持有当前显示用的消息，不缓存完整历史；发送时只提�
 ### 会话历史
 
 - 同一会话连续多轮后，数据库里的 `user` 消息不重复，`tool_calls` 与 `tool` 结果成对且按 `call_id` 对应。
-- 重启应用后经 `session.list` 恢复会话，模型收到的历史与重启前一致；H5 提交的请求只含本轮输入。
-- 工具调用触发的 follow-up 请求另起 step，`message.list` 按 step 返回原始消息行。
+- 重启应用后经 `session.list` 与 `session.trajectory` 恢复会话，模型收到的历史与重启前一致；H5 提交的请求只含本轮输入。
+- 工具调用触发的 follow-up 请求另起 step，`session.trajectory` 按 turn → step 返回消息行与调用行，`message.list` 按 step 返回消息行。
 
 ### 其它
 

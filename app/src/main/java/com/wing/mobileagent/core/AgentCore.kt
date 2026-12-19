@@ -3,7 +3,7 @@ package com.wing.mobileagent.core
 import com.wing.mobileagent.agents.AgentProfile
 import com.wing.mobileagent.agents.ProfileRegistry
 import com.wing.mobileagent.config.tr
-import com.wing.mobileagent.data.AgentDao
+import com.wing.mobileagent.data.ChatDao
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.data.RouteEntity
 import com.wing.mobileagent.config.JsonCodec
@@ -32,7 +32,7 @@ import kotlinx.serialization.json.put
  * [PromptBuilder].
  */
 class AgentCore(
-    private val dao: AgentDao,
+    private val dao: ChatDao,
     private val providers: ProviderRegistry,
     llm: LlmClient,
     tools: ToolCatalog,
@@ -49,16 +49,15 @@ class AgentCore(
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
         val now = System.currentTimeMillis()
         val text = openingText(params)
-        var agentId = params.string("agentId") ?: params.string("agent")
+        var agentId = params.string("agentId")
         // "auto" (only when the user picks 自动选择): the router picks the agent for
         // a new conversation from its first message; the session then belongs to
         // that agent like any other. The decision is kept in the routes table.
-        // A bound device folder only works with file tools, so such chats skip the
-        // router: an explicit file agent keeps it, anything else goes to workspace.
-        val folderBound = !params.string("workspacePath").isNullOrBlank()
+        // A chat bound to a device folder is created by session.create first,
+        // so a send without sessionId never carries a folder.
         // uiCommands: the app's own composer, which can run a UI command instead.
         val uiCommands = params.string("uiCommands") == "true"
-        val route = if (params.long("sessionId") == null && agentId == AUTO && !folderBound) {
+        val route = if (params.long("sessionId") == null && agentId == AUTO) {
             router.route(text, withOperator = uiCommands)
         } else null
         if (route?.profile?.id == OPERATOR) {
@@ -71,11 +70,8 @@ class AgentCore(
             }
         }
         agentId = route?.profile?.id ?: if (agentId == AUTO) ProfileRegistry.MAIN else agentId
-        if (folderBound && params.long("sessionId") == null &&
-            runCatching { profiles.get(agentId).usesFiles() }.getOrDefault(false).not()
-        ) agentId = WORKSPACE
         val sessionId = params.long("sessionId")
-            ?: store.createSession(text, now, params.string("workspacePath"), agentId)
+            ?: newSession(text, agentId, null, now)
         val routeId = route?.let { r ->
             val id = dao.insertRoute(RouteEntity(
                 sessionId = sessionId,
@@ -172,13 +168,33 @@ class AgentCore(
                 profiles.get(WORKSPACE)
             } else profiles.get(session?.agentKind)
 
-    suspend fun listSessions(workspacePath: String? = null): JsonObject = store.listSessions(workspacePath)
+    /**
+     * A new conversation for [agentId]. A bound device folder only works with
+     * file tools, so a folder chat for any other agent goes to the file agent.
+     */
+    private suspend fun newSession(name: String, agentId: String?, workspacePath: String?, now: Long): Long {
+        val folderBound = !workspacePath.isNullOrBlank()
+        val id = if (folderBound && runCatching { profiles.get(agentId).usesFiles() }.getOrDefault(false).not()) WORKSPACE else agentId
+        return store.createSession(name, now, workspacePath, id)
+    }
+
+    /** session.create: agent's command; the client then sends with the new id. Returns the row. */
+    suspend fun createSession(name: String, agentId: String?, workspacePath: String?): JsonObject {
+        require(agentId != AUTO) { tr("auto 由 chat.send 路由，不能直接建会话", "auto is routed by chat.send; it cannot create a session") }
+        val id = newSession(name, agentId, workspacePath, System.currentTimeMillis())
+        return store.sessionRow(dao.getSession(id)!!)
+    }
+
+    suspend fun listSessions(workspacePath: String? = null, includeDeleted: Boolean = false): JsonArray =
+        store.listSessions(workspacePath, includeDeleted)
+
+    suspend fun trajectory(sessionId: Long): JsonArray = store.trajectory(sessionId)
 
     suspend fun deleteSession(sessionId: Long): JsonObject = store.deleteSession(sessionId)
 
     suspend fun renameSession(sessionId: Long, title: String): JsonObject = store.renameSession(sessionId, title)
 
-    suspend fun listMessages(stepId: Long): JsonObject = store.listMessages(stepId)
+    suspend fun listMessages(stepId: Long): JsonArray = store.listMessages(stepId)
 
     fun modelCapabilities(providerName: String?, modelName: String): JsonObject {
         val candidates = providers.listLlm()

@@ -8,7 +8,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * The UI tree (agent-specs docs/v2/device-link/ui-tree.md) as compact text for
+ * The UI tree (agent-specs docs/v1/device-link/ui-tree.md) as compact text for
  * a model. Same format as agent's tools/device/lib/render.js: structure by
  * indentation with each node's own name; only nodes that accept actions carry
  * their full id in [brackets], since that id is what ui_act takes.

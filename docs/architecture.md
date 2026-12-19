@@ -19,7 +19,7 @@
 
 - Kotlin 实现会话/轮次/step 状态机、模型调用与工具执行。一个 turn 内模型每步请求都携带完整工具规格，工具结果回填后可继续发起下一轮工具调用（带上限防护）；轮次与 step 持久化到本地 surface 供回放。
 - `core/` 的分工：`AgentCore` 是入口（选智能体、路由新对话、建会话）；`TurnRunner` 跑一个回合的工具循环、流式事件与停止；`ConversationStore` 管会话、回合、步骤、消息与调用的读写，模型看到的历史由它从库里回放；`PromptBuilder` 组装会话的系统提示词与只属于本回合的记忆、搜索段；`ModelMessages` 是发给模型的消息形状。`AgentCoreTest` 用本地假模型服务端到端覆盖普通回合、工具回合与回放、搜索、停止。
-- 工具循环在每个 step 边界发 `step-start`/`step-done` 生命周期事件、回合末发 `turn-end`；模型一次返回的工具调用先以 `tool_calls` 批量下发（前端全部置 wait），随后逐个 `tool_start`（on）/`tool_end`（over）执行，故工具调用呈现 wait/on/over 三态。各步消息连续排列、不渲染分隔标签，操作行只在最后一条助手消息。
+- 工具循环在每个 step 边界发 `step-start`/`step-done` 生命周期事件、回合末发 `turn-end`；模型一次返回的工具调用先以 `tool_calls` 批量下发（前端全部置 wait），随后逐个 `tool_call`（on）/`tool_result`（over）执行（事件名与形状同 agent，见 agent-specs `docs/v1/rpc/events.md`），故工具调用呈现 wait/on/over 三态。各步消息连续排列、不渲染分隔标签，操作行只在最后一条助手消息。
 - 命令名照搬 agent 的 `<domain>.<verb>` 子集，参数与事件形状遵循 agent-specs。
 - 会话可绑定设备目录对应的 workspace；绑定会话使用完整 `fs.*` 工具集（含 mkdir/move/delete/search/stat），未绑定会话使用基础三件套。工具 path 相对工作目录根解析，拒绝绝对与越界。
 - 绑定会话注入最小 system prompt 段说明工作目录与删除边界；会话绑定的目录被移除后保留历史并提示重新绑定。

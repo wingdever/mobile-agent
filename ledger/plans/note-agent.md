@@ -93,7 +93,7 @@ note 会话注入最小提示段：说明当前 agent 负责记录灵感记忆�
 
 ## 实现改动清单
 
-- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：加 `NoteEntity`、`sessions.agent_kind`、`notes` 表、五个 DAO 操作、版本 6 与保留数据的 Migration(5,6)。
+- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：加 `NoteEntity`、`sessions.agent_kind`、`notes` 表、`NoteDao` 的五个操作、版本 6 与保留数据的 Migration(5,6)。
 - `app/src/main/java/com/wing/mobileagent/data/NoteStore.kt`：封装五个笔记操作，供 RPC 与工具共用。
 - `app/src/main/java/com/wing/mobileagent/tools/NoteTools.kt`：五个工具规格与执行分支，调用权限判定；删除附 challenge 文案。
 - `app/src/main/java/com/wing/mobileagent/tools/ToolRegistry.kt`：工具规格构造函数提为包级函数共用。
@@ -101,7 +101,7 @@ note 会话注入最小提示段：说明当前 agent 负责记录灵感记忆�
 - `app/src/main/java/com/wing/mobileagent/core/AgentCore.kt`：会话创建写入 `agent_kind`，`chat()` 按类型选工具集与 prompt，`listSessions` 返回 `agent_kind`。
 - `app/src/main/java/com/wing/mobileagent/runtime/RuntimeHost.kt`：构造并注入 `NoteStore`、`NoteTools`。
 - `app/src/main/java/com/wing/mobileagent/config/AppConfig.kt`：加五条 note RPC 命令常量。
-- `app/src/main/java/com/wing/mobileagent/rpc/RpcRouter.kt`：`chat.send` 接受 `agent` 参数，新增 `note.list/get/create/update/delete` 实现与参数校验。
+- `app/src/main/java/com/wing/mobileagent/rpc/commands/`：`ChatCommands.kt` 的 `chat.send` 接受 `agent` 参数；`NoteCommands.kt` 登记 `note.list/get/create/update/delete` 的实现与参数校验。
 - `app/src/main/assets/web/index.html` / `app.js` / `styles.css`：四个标签页顶栏、创作页 note 入口、灵感记忆页与编辑页、删除确认、note 会话状态、页面与草稿恢复、新会话继承。
 - 文档同步：`docs/ui.md`、`docs/architecture.md`。
 

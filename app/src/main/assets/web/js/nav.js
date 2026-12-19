@@ -136,11 +136,10 @@
     }
     backing = true;
     if (target.page === "chat" && target.sessionId != null) {
-      call("session.list").then(function (result) {
-        var items = (result && result.sessions) || [];
-        var found = items.filter(function (s) { return Number(s.sessionId) === target.sessionId; })[0];
+      App.listSessions().then(function (items) {
+        var found = items.filter(function (s) { return s.sessionId === Number(target.sessionId); })[0];
         if (!found) return false;
-        return App.openSession(found.sessionId, found.stepIds || [], found.title, found.workspacePath, found.agentKind)
+        return App.openSession(found.sessionId, found.title, found.workspacePath, found.agentKind)
           .then(function () { return true; });
       }).catch(function () { return false; }).then(function (opened) {
         finishBack();
@@ -222,16 +221,14 @@
 
     function openSavedSession() {
       if (!saved.sessionId) { showTab(tab); reveal(); return; }
-      call("session.list").then(function (result) {
-        var items = (result && result.sessions) || [];
+      App.listSessions().then(function (items) {
         var found = null;
         for (var i = 0; i < items.length; i++) {
           if (Number(items[i].sessionId) === Number(saved.sessionId)) { found = items[i]; break; }
         }
         if (!found) { showTab(tab); return; }
         return App.openSession(
-          Number(found.sessionId), found.stepIds || [], found.title,
-          found.workspacePath, found.agentKind,
+          found.sessionId, found.title, found.workspacePath, found.agentKind,
         );
       }).catch(function () { showTab(tab); }).then(reveal);
     }

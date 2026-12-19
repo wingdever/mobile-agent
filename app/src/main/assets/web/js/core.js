@@ -124,7 +124,7 @@
           var id = request.callId;
           pending[id] = function (event) {
             if (event.type === "result") resolve(event.result);
-            else if (event.type === "error") reject(new Error(event.error || App.t("调用失败")));
+            else if (event.type === "error") reject(rpcError(event, App.t("调用失败")));
             else if (onEvent) onEvent(event);
           };
           window.Agent.call(JSON.stringify(request), id);
@@ -135,7 +135,7 @@
           var id = makeId();
           pending[id] = function (event) {
             if (event.type === "result") resolve(event.result);
-            else if (event.type === "error") reject(new Error(event.error || App.t("导入失败")));
+            else if (event.type === "error") reject(rpcError(event, App.t("导入失败")));
           };
           window.Agent.importFile(name, data, id);
         });
@@ -184,7 +184,7 @@
               var event;
               try { event = JSON.parse(data); } catch (e) { continue; }
               if (event.type === "result") result = event.result;
-              else if (event.type === "error") failure = new Error(event.error || App.t("调用失败"));
+              else if (event.type === "error") failure = rpcError(event, App.t("调用失败"));
               else if (onEvent) onEvent(event);
             }
             return pump();
@@ -222,14 +222,51 @@
     entry(event);
   };
 
+  // Where chats run (ledger/plans/remote-agent.md): current is "" for this
+  // phone, otherwise a paired computer's host fingerprint. Filled from the
+  // bridge at startup and on every switch (remote.js).
+  App.runtime = { current: "", name: "", hosts: [], deviceName: "", fingerprint: "" };
+  App.isRemote = function () { return !!App.runtime.current; };
+
+  // Chat-side commands go to the selected computer; settings, files, notes,
+  // voice and the rest are this phone's and always stay here.
+  var REMOTE_FNS = /^(session\.|message\.|turn\.|interactions\.|chat\.send$|agent\.(list|get)$|workspace\.list$|control\.(catalog|describe)$)/;
+  App.runsRemotely = function (fn) { return App.isRemote() && REMOTE_FNS.test(fn); };
+
+  function remoteCall(request, onEvent) {
+    return new Promise(function (resolve, reject) {
+      var id = request.callId;
+      pending[id] = function (event) {
+        if (event.type === "result") {
+          if (App.onRemoteSuccess) App.onRemoteSuccess();
+          resolve(event.result);
+        } else if (event.type === "error") {
+          var error = rpcError(event, App.t("调用失败"));
+          if (App.onRemoteFailure) App.onRemoteFailure(error);
+          reject(error);
+        } else if (onEvent) onEvent(event);
+      };
+      window.Agent.remoteCall(JSON.stringify(request), id);
+    });
+  }
+
   // callId: pass one to refer to this call later (chat.stop does).
   function call(fn, params, onEvent, callId) {
     var request = { fn: fn, params: params || {}, callId: callId || makeId() };
-    return App.transport.call(request, function (event) {
+    var handler = function (event) {
       if (event.type === "approval-request") showPermission(event);
       else if (onEvent) onEvent(event);
-    });
+    };
+    if (App.runsRemotely(fn)) return remoteCall(request, handler);
+    return App.transport.call(request, handler);
   }
+
+  // Stops a running call: agent stops a turn when its connection closes; this
+  // phone's runtime takes chat.stop.
+  App.stopCall = function (callId) {
+    if (App.isRemote()) { window.Agent.remoteCancel(callId); return Promise.resolve(); }
+    return call("chat.stop", { callId: callId });
+  };
 
   function showPermission(event) {
     state.pendingPerm = event.id;
@@ -250,7 +287,9 @@
     }
     var detail = document.createElement("span");
     detail.className = "perm-detail";
-    detail.textContent = App.t("工具 ") + (event.name || "") + App.t("，参数 ") + (event.arguments || "");
+    var args = event.arguments;
+    if (args && typeof args === "object") args = JSON.stringify(args);
+    detail.textContent = (App.isRemote() ? App.runtime.name + " · " : "") + App.t("工具 ") + (event.name || "") + App.t("，参数 ") + (args || "");
     text.appendChild(detail);
     $("permission-modal").classList.remove("hidden");
   }
@@ -260,7 +299,12 @@
     if (!id) return;
     state.pendingPerm = null;
     $("permission-modal").classList.add("hidden");
-    call("control.confirm", { confirmationId: id, approved: approved }).catch(showError);
+    // agent answers approvals with interactions.approve; this phone with control.confirm.
+    if (App.offers("interactions.approve")) {
+      call("interactions.approve", { payload: { id: id, decision: approved ? "approve" : "deny" } }).catch(showError);
+    } else {
+      call("control.confirm", { confirmationId: id, approved: approved }).catch(showError);
+    }
   }
 
   function showError(error) {
@@ -338,7 +382,7 @@
         var id = makeId();
         pending[id] = function (event) {
           if (event.type === "result") resolve(event.result);
-          else if (event.type === "error") reject(new Error(event.error || App.t("调用失败")));
+          else if (event.type === "error") reject(rpcError(event, App.t("调用失败")));
         };
         args.push(id);
         window.Agent[method].apply(window.Agent, args);
@@ -377,6 +421,33 @@
   App.applyTheme = applyTheme;
   App.bindLongPress = bindLongPress;
   App.call = call;
+
+  // An error event carries {error, code}: the text is for people, the code
+  // (unknown_command, invalid_params, not_found, …) for branching.
+  function rpcError(event, fallback) {
+    var error = new Error(event.error || fallback);
+    error.code = event.code || "internal";
+    return error;
+  }
+
+  // What the runtime offers (control.catalog): command → parameter names.
+  // Until it has loaded, assume this app's own runtime, which has everything.
+  App.catalog = null;
+  App.loadCatalog = function loadCatalog() {
+    return call("control.catalog", { withParams: true }).then(function (list) {
+      var map = {};
+      (list || []).forEach(function (c) {
+        map[c.name] = Object.keys((c.params && c.params.properties) || {});
+      });
+      App.catalog = map;
+    }).catch(function () {});
+  };
+  App.offers = function offers(fn) { return !App.catalog || !!App.catalog[fn]; };
+  App.accepts = function accepts(fn, param) {
+    if (!App.catalog) return true;
+    var params = App.catalog[fn];
+    return !!params && params.indexOf(param) >= 0;
+  };
   App.cleanText = cleanText;
   App.clone = clone;
   App.confirmAction = confirmAction;

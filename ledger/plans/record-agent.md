@@ -10,7 +10,7 @@
 
 ### 阶段一：数据层
 
-- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：新增 `RecordEntity`，表名 `records`，字段 `id`（自增主键）、`time`（INTEGER）、`event`（TEXT），对 `time` 建索引；DAO 增加 `listRecords`（按 time 倒序）、`getRecord`、`insertRecord`、`updateRecord`（只更新 event）、`deleteRecord`；`@Database` 的 `entities` 加入 `RecordEntity`，版本升到 8；新增 `Migration(7,8)` 建表并建索引，注册进 `addMigrations`。
+- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：新增 `RecordEntity`，表名 `records`，字段 `id`（自增主键）、`time`（INTEGER）、`event`（TEXT），对 `time` 建索引；`RecordDao` 提供 `listRecords`（按 time 倒序）、`getRecord`、`insertRecord`、`updateRecord`（只更新 event）、`deleteRecord`；`@Database` 的 `entities` 加入 `RecordEntity`，版本升到 8；新增 `Migration(7,8)` 建表并建索引，注册进 `addMigrations`。
 - `app/src/main/java/com/wing/mobileagent/data/RecordStore.kt`：封装 `list()` / `get(id)` / `add(event)` / `update(id,event)` / `delete(id)`；`add` 用 `System.currentTimeMillis()` 生成 `time` 后插入并返回 id；`update` 只写 `event`，保留原 `time`。
 - 完成判据：构建通过；数据库从版本 7 升级后既有会话、消息与笔记保留。
 
@@ -30,7 +30,7 @@
 ### 阶段四：RPC 命令面
 
 - `app/src/main/java/com/wing/mobileagent/config/AppConfig.kt`：新增五条 record 命令常量。
-- `app/src/main/java/com/wing/mobileagent/rpc/RpcRouter.kt`：`chat.send` 接受 `agent` 参数；实现 `record.list` / `record.get` / `record.add` / `record.update` / `record.delete`，校验 `event` 非空与 id 存在，`add` 的 `time` 由 store 生成；未知命令与缺参拒绝。
+- `app/src/main/java/com/wing/mobileagent/rpc/commands/`：`ChatCommands.kt` 的 `chat.send` 接受 `agent` 参数；`NoteCommands.kt`（`defineRecordCommands`）实现 `record.list` / `record.get` / `record.add` / `record.update` / `record.delete`，校验 `event` 非空与 id 存在，`add` 的 `time` 由 store 生成；未知命令与缺参拒绝。
 - 完成判据：构建通过；命令面与规格一致。
 
 ### 阶段五：H5 界面

@@ -67,23 +67,46 @@
       state.agentKind = "workspace";
       $("chat-title").textContent = App.agentTitle("workspace");
     }
+    // chat.send takes agent's parameters; this app's own (search, uiCommands)
+    // only go where the runtime lists them (control.catalog).
     var params = { messages: [{ role: "user", content: text }] };
+    var folder = "";
     if (state.sessionId) params.sessionId = state.sessionId;
     else if (state.pendingWorkspacePath) {
-      params.workspacePath = state.pendingWorkspacePath;
-      state.activeWorkspacePath = state.pendingWorkspacePath;
+      folder = state.pendingWorkspacePath; // bound by session.create below
+      state.activeWorkspacePath = folder;
     }
     if (state.model) params.model = state.model;
-    if (state.agentKind !== "chat") params.agent = state.agentKind;
+    if (state.agentKind !== "chat") params.agentId = state.agentKind;
     // A new auto chat may turn out to be a UI command ("打开文件页"): see uiCommand below.
-    if (!state.sessionId && state.agentKind === "auto") params.uiCommands = true;
+    if (!state.sessionId && state.agentKind === "auto" && App.accepts("chat.send", "uiCommands")) params.uiCommands = true;
     var uiCommandText = "";
     if (!state.deepThink) params.effort = "none";
-    if (state.search) params.search = true;
+    if (state.search && App.accepts("chat.send", "search")) params.search = true;
 
     var callId = App.makeId();
     state.turnCallId = callId;
-    call("chat.send", params, function (event) {
+    // A new chat with a known agent is created first (agent's session.create),
+    // so its id is known before anything streams. An auto chat gets its id
+    // from the routed event instead.
+    var created = Promise.resolve();
+    if (!state.sessionId && state.agentKind !== "auto") {
+      var payload = { name: text.slice(0, 40), profile_id: state.agentKind === "chat" ? "main" : state.agentKind };
+      if (folder) payload.workspace_path = folder;
+      // A computer's agent keeps every session in a workspace (remote.js picks it).
+      if (App.isRemote()) payload.workspace_id = App.remoteWorkspaceId();
+      created = (App.isRemote() && !payload.workspace_id
+        ? Promise.reject(new Error(App.t("请先选择电脑上的工作区")))
+        : call("session.create", { payload: payload })).then(function (row) {
+        state.sessionId = Number(row.id);
+        params.sessionId = state.sessionId;
+        // agent reads the profile from each chat.send; this phone keeps it on the session.
+        if (!App.isRemote()) delete params.agentId;
+        App.noteScreen();
+        if (App.syncRemoteChip) App.syncRemoteChip();
+      });
+    }
+    created.then(function () { return call("chat.send", params, function (event) {
       // After a stop the rest of the stream is ignored, except where the chat now lives.
       if (state.stopped && event.type !== "routed") return;
       if (event.type === "routed") {
@@ -133,7 +156,7 @@
         App.scheduleRender();
         return;
       }
-      if (event.type === "system") {
+      if (event.type === "system-prompt") {
         if (!state.messages.some(function (m) { return m.role === "system"; })) {
           state.messages.unshift({ role: "system", content: event.content || "" });
         }
@@ -155,14 +178,22 @@
         App.scheduleRender();
         return;
       }
-      if (event.type === "tool_start") {
+      if (event.type === "tool_call") {
+        // A call starts running. mobile-agent announced it in tool_calls
+        // already; agent sends only this event, so add it when missing.
         var tc = App.findToolCall(assistant, event.id);
-        if (tc) tc.state = "on";
+        if (!tc) {
+          var args = typeof event.arguments === "string" ? event.arguments : JSON.stringify(event.arguments || {});
+          tc = { id: event.id, name: event.name, arguments: args, result: "", state: "wait" };
+          assistant.toolCalls.push(tc);
+          endThinking(assistant);
+        }
+        tc.state = "on";
         App.setPhase("tool", tc && tc.name);
         App.scheduleRender();
         return;
       }
-      if (event.type === "tool_end") {
+      if (event.type === "tool_result") {
         var tc2 = App.findToolCall(assistant, event.id);
         if (tc2) { tc2.state = "over"; tc2.result = event.content || ""; }
         App.setPhase("wait");
@@ -173,7 +204,7 @@
       if (!state.phase || state.phase.kind !== "write") App.setPhase("write");
       assistant.content += deltaText(event.delta);
       App.scheduleRender();
-    }, callId).then(function (result) {
+    }, callId); }).then(function (result) {
       if (result && result.uiCommand) {
         // Routed to the UI assistant: no conversation was made. Clear the
         // composer back to fresh and run the text once the send is over.
@@ -199,11 +230,7 @@
       }
       App.flushRender();
       state.pendingWorkspacePath = "";
-      if (state.sessionId) return null;
-      return call("session.list").then(function (list) {
-        var items = (list && list.sessions) || [];
-        if (items.length) { state.sessionId = items[0].sessionId; App.noteScreen(); }
-      });
+      return null;
     }).then(function () {
       // The app manager may have changed settings or agents: pick them up.
       if (state.agentKind === "manager") {
@@ -213,6 +240,8 @@
       }
       return App.loadSessions();
     }).catch(function (error) {
+      // A computer's turn stops by closing the connection: keep what arrived.
+      if (error.code === "cancelled" && state.stopped) { App.flushRender(); return; }
       assistant.content = App.t("[调用失败] ") + error.message;
       App.flushRender();
       showError(error);
@@ -243,7 +272,7 @@
     state.stopped = true;
     App.syncSendButton();
     App.flushRender();
-    if (state.turnCallId) call("chat.stop", { callId: state.turnCallId }).catch(showError);
+    if (state.turnCallId) App.stopCall(state.turnCallId).catch(showError);
   }
 
   // Live estimate until the server's stats event replaces it.

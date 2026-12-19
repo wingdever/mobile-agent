@@ -97,7 +97,7 @@
 | `voice.update` | `id`, `correctedText` | `{record}` |
 | `voice.delete` | `id` | `{ok:true}` |
 
-`record` 形状为 `{id, audioPath, audioMime, durationMs, rawText, correctedText, status, error, createdAt, updatedAt}`。`ALLOWED_PARAMS` 为六条命令登记白名单：`voice.create` 要求 `audioPath`/`audioMime`/`durationMs` 非空，`voice.get`/`voice.transcribe`/`voice.update`/`voice.delete` 要求 `id` 非空，`voice.update` 允许 `correctedText` 为空串但参数必须存在。`voice.delete` 不经审批，由前端二次确认承担。
+`record` 形状为 `{id, audioPath, audioMime, durationMs, rawText, correctedText, status, error, createdAt, updatedAt}`。六条命令经 `RpcRegistry.define` 登记允许参数：`voice.create` 要求 `audioPath`/`audioMime`/`durationMs` 非空，`voice.get`/`voice.transcribe`/`voice.update`/`voice.delete` 要求 `id` 非空，`voice.update` 允许 `correctedText` 为空串但参数必须存在。`voice.delete` 不经审批，由前端二次确认承担。
 
 ## 用户交互
 
@@ -122,7 +122,7 @@
 ## 实现改动清单
 
 - `app/src/main/AndroidManifest.xml`：声明 `RECORD_AUDIO`。
-- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：新增 `VoiceRecordEntity`、DAO 增删改查、版本 7 与 `Migration(6,7)`。
+- `app/src/main/java/com/wing/mobileagent/data/Database.kt`：新增 `VoiceRecordEntity`、`VoiceDao` 增删改查、版本 7 与 `Migration(6,7)`。
 - `app/src/main/java/com/wing/mobileagent/data/VoiceStore.kt`（新增）：记录 CRUD、音频路径生成与校验、删除时清理音频文件，并向导出提供按 id 取记录与解析音频文件的能力。
 - `app/src/main/java/com/wing/mobileagent/data/VoiceExporter.kt`（新增）：按 id 列表（空为全部）生成 zip 临时文件，含音频、两份文本与元数据，音频缺失时标记并跳过。
 - `app/src/main/java/com/wing/mobileagent/audio/AudioRecorder.kt`（新增）：`MediaRecorder` 启停与时长统计。
@@ -130,7 +130,7 @@
 - `app/src/main/java/com/wing/mobileagent/model/ProviderRegistry.kt`：`ProviderConfig` 增加 `asr_model`/`asr_language`，新增 `AsrTarget` 与 `resolveAsr`。
 - `app/src/main/java/com/wing/mobileagent/model/AsrClient.kt`（新增）：multipart 上传与响应解析。
 - `app/src/main/java/com/wing/mobileagent/config/AppConfig.kt`：六条 voice 命令常量；`AppPaths` 增加录音目录。
-- `app/src/main/java/com/wing/mobileagent/rpc/RpcRouter.kt`：注入 `VoiceStore` 与 `AsrClient`，登记白名单、参数校验与六条命令实现。
+- `app/src/main/java/com/wing/mobileagent/rpc/commands/VoiceCommands.kt`：`defineVoiceCommands(VoiceStore, AsrClient, …)` 登记六条命令的允许参数、校验与实现。
 - `app/src/main/java/com/wing/mobileagent/runtime/RuntimeHost.kt`：构造并注入 `VoiceStore`、`AudioRecorder`、`AudioPlayer`、`AsrClient`。
 - `app/src/main/java/com/wing/mobileagent/bridge/AgentBridge.kt`：新增录音、权限、播放六个 JS 方法，以及 `exportVoice`（生成临时 zip → 打开 SAF 另存为 → 复制并回调）。
 - `app/src/main/java/com/wing/mobileagent/MainActivity.kt`：`RECORD_AUDIO` 权限请求；页面销毁或切后台时停止录音；注册 `CreateDocument` launcher 并在回调中把临时 zip 写入目标 URI。

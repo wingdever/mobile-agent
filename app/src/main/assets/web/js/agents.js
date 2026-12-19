@@ -112,7 +112,11 @@
   // Hidden from agent.list (it never owns a conversation), but addressable:
   // a message to it runs as a UI command instead of starting a chat.
   var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("操作本应用界面：打开页面、回到某个会话、切换开关") };
-  function pickableAgents() { return [AUTO_AGENT].concat(state.agents, [UI_AGENT]); }
+  // Auto routing and the UI assistant are this phone's: not offered for a computer.
+  function pickableAgents() {
+    if (!App.offers("route.list")) return state.agents.slice();
+    return [AUTO_AGENT].concat(state.agents, [UI_AGENT]);
+  }
   var LONG_PRESS_EDIT_MS = 550;
 
   function renderAgentGrid() {
@@ -154,7 +158,7 @@
       card.appendChild(desc);
       card.appendChild(tag);
       card.onclick = function () { App.newAgentSession(agent.id); };
-      if (agent.id !== "auto" && agent.id !== "operator") bindLongPress(card, function () { openAgentEditor(agent.id); });
+      if (agent.id !== "auto" && agent.id !== "operator" && !App.isRemote()) bindLongPress(card, function () { openAgentEditor(agent.id); });
       grid.appendChild(card);
     });
     var hint = document.createElement("p");
@@ -165,7 +169,8 @@
 
   function loadAgents() {
     return call("agent.list").then(function (result) {
-      state.agents = (result && result.agents) || [];
+      // agent lists main apart ({main, agents}); this phone lists it with the rest.
+      state.agents = ((result && result.main) ? [result.main] : []).concat((result && result.agents) || []);
       state.agents.forEach(function (agent) {
         if (agent.id !== "main") state.agentNames[agent.id] = App.t(agent.name) || agent.id;
       });
@@ -285,7 +290,7 @@
     if (!params.name) { placeholder(App.t("请填写名称")); return; }
     if (state.editAgentId) params.id = state.editAgentId;
     $("agent-save-btn").disabled = true;
-    trackBusy(call("agent.save", params)).then(function () {
+    trackBusy(call("agent.upsert", { payload: params })).then(function () {
       placeholder(App.t("已保存「") + params.name + App.t("」"));
       state.editAgentId = null;
       return loadAgents().then(function () { App.closePage(); App.showTab("agents"); });

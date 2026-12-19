@@ -65,7 +65,7 @@
 - `app/src/main/java/com/wing/mobileagent/core/AgentCore.kt`：按会话是否绑定 workspace 选择工具集；组装 system prompt 的 workspace 段；`chat.send` 处理目录失效会话的提示。
 - `app/src/main/java/com/wing/mobileagent/policy/PermissionGate.kt`：模板补齐新工具的 allow/ask 分级。
 - `app/src/main/java/com/wing/mobileagent/policy/ApprovalBus.kt`：challenge payload 支持人类可读的目标清单与警示文案。
-- `app/src/main/java/com/wing/mobileagent/rpc/RpcRouter.kt`：`session.list` 支持按 workspace 过滤；`chat.send` 接受可选的 workspace 绑定信息。
+- `app/src/main/java/com/wing/mobileagent/rpc/commands/ChatCommands.kt`：`session.list` 支持按 workspace 过滤；`chat.send` 接受可选的 workspace 绑定信息。
 - `app/src/main/assets/web/index.html` / `app.js` / `styles.css`：设备目录条目的下拉会话表、新建会话、workspace 回显与目录失效提示。
 - 文档同步：`docs/architecture.md`、`docs/ui.md`、`docs/local-storage.md`。
 

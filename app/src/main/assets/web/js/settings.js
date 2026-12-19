@@ -41,7 +41,7 @@
         purge.textContent = App.t("彻底删除");
         purge.onclick = function () {
           confirmDelete(App.t("彻底删除对话「") + (s.title || App.t("未命名会话")) + App.t("」？此操作不可恢复。"), function () {
-            call("trash.purge", { sessionId: s.sessionId }).then(function () { renderTrash(body); }).catch(showError);
+            call("session.delete", { payload: { id: s.sessionId, hard: true } }).then(function () { renderTrash(body); }).catch(showError);
           });
         };
         var restore = document.createElement("button");
@@ -49,7 +49,7 @@
         restore.dataset.ui = "restore";
         restore.textContent = App.t("恢复");
         restore.onclick = function () {
-          call("trash.restore", { sessionId: s.sessionId }).then(function () {
+          call("session.restore", { payload: { id: s.sessionId } }).then(function () {
             placeholder(App.t("已恢复"));
             App.loadSessions();
             renderTrash(body);
@@ -399,6 +399,10 @@
       note.textContent = App.t("开启后可通过 HTTP/SSE 对外提供运行时");
     } else if (name === "adb") {
       App.renderAdbSettings(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "remote") {
+      App.renderRemoteSettings(body);
       App.openPage("settings-item");
       return;
     } else if (name === "ssh") {

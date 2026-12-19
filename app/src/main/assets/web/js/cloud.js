@@ -252,8 +252,7 @@
 
   function loadWorkspaceSessions(entry, panel) {
     panel.textContent = "";
-    call("session.list", { workspacePath: entry.path }).then(function (result) {
-      var items = (result && result.sessions) || [];
+    App.listSessions({ workspacePath: entry.path }).then(function (items) {
       items.forEach(function (s) {
         var button = document.createElement("button");
         button.className = "dir-session-item";
@@ -262,7 +261,7 @@
         button.textContent = s.title || App.t("未命名会话");
         button.onclick = function (event) {
           event.stopPropagation();
-          App.openSession(Number(s.sessionId), s.stepIds || [], s.title, s.workspacePath || entry.path);
+          App.openSession(s.sessionId, s.title, s.workspacePath || entry.path, s.agentKind);
         };
         panel.appendChild(button);
       });

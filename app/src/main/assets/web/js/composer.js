@@ -46,12 +46,14 @@
   }
 
   function syncComposer() {
-    var show = onChatPage() || onSettingsPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
+    // The settings composer talks to this phone's app manager: not while on a computer.
+    var show = onChatPage() || (onSettingsPage() && !App.isRemote()) || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
+    // On a computer the placeholder says where the message goes.
     $("input-textarea").placeholder = onSettingsPage()
       ? App.t("问问应用管家…")
-      : App.t("说点什么，@ 指定智能体");
+      : App.isRemote() ? App.t("发给 ") + App.runtime.name + "…" : App.t("说点什么，@ 指定智能体");
     syncSearchToggle();
     App.syncSendButton();
     syncAgentChip();
