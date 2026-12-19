@@ -93,6 +93,65 @@ flowchart TB
 - 不用 Compose、JS Bridge 之外的内置浏览器、PTY、MCP stdio。
 - `StorageAccess` 通过 SAF 授权目录树访问应用外文件，URI 权限持久化，不申请所有文件访问等危险权限。
 
+## 1.1 双向控制：core 服务面与 UI 服务面
+
+H5 与 core 之间是两条方向相反的控制关系，各有一个服务面：
+
+- **core 服务面**（UI 是客户端）：H5 经 `window.Agent.call` 发 RPC，`RpcRouter` 处理，事件经 `__agentEmit` 推回 H5。契约是 agent-specs 的 RPC 命令与事件；同一服务面也可经 HttpAdapter 对外提供。
+- **UI 服务面**（core 是客户端）：`H5UiBridge` 经 `evaluateJavascript` 调 `device-ui.js` 注入的 `__deviceUiTree` / `__deviceUiAct` / `__deviceUiText`，读写本应用 H5。契约是 agent-specs 的 UI 树（`docs/v1/device-link/ui-tree.md`，§6.2）。它的用途是让 agent 看见并操作手机上的界面，有两个使用方：
+  - 应用内的界面助手：`operator` 的 `ui_view` / `ui_act`（`UiTools`）。
+  - 电脑上的 agent：device-link 的 `device.ui.tree` / `device.ui.act` / `device.ui.text`（`DeviceCommandRouter`），即桌面 `phone_ui_*`。
+
+两个使用方看到同一棵树、受同一组 `data-ui-protected` 限制：能看见、走到那一步，不能替用户按下。
+
+UI 服务面只应答、不主动通知：动作执行后由 core 侧每 150ms 采样直到界面稳定（`actAndSettle`）。`H5UiBridge.emit` 是 core 向 H5 推送的旁路通知（如 device-link 状态），属于 core 服务面一侧，不是 UI 服务面的应答。
+
+```mermaid
+flowchart LR
+    subgraph H5["H5 界面"]
+        APP["js/*.js<br/>渲染与交互"]
+        DUI["device-ui.js<br/>UI 服务面"]
+    end
+    subgraph CORE["Kotlin 侧"]
+        RR["RpcRouter<br/>core 服务面"]
+        UB["H5UiBridge"]
+        OP["界面助手 operator<br/>ui_view / ui_act"]
+        DL["device-link<br/>DeviceCommandRouter"]
+    end
+    PC["电脑上的 agent<br/>phone_ui_*"]
+    USER(["用户"])
+
+    USER -->|点按 / 输入| APP
+    APP -->|"① Agent.call · RPC 请求"| RR
+    RR -.->|"① __agentEmit · 事件"| APP
+    OP --> UB
+    DL --> UB
+    PC -->|device-link| DL
+    UB -->|"② evaluateJavascript · tree / act / text"| DUI
+    DUI -.->|"② 应答（UI 树）"| UB
+    DUI -->|读写 DOM| APP
+```
+
+> ① UI 是客户端、core 是服务端；② core 是客户端、UI 是服务端。实线 = 请求，虚线 = 回传。
+
+```mermaid
+sequenceDiagram
+    participant A as 使用方<br/>界面助手 / 电脑 agent
+    participant B as H5UiBridge
+    participant D as device-ui.js
+    A->>B: ui_view / device.ui.tree
+    B->>D: __deviceUiTree()
+    D-->>B: UI 树（具名节点 + actions）
+    B-->>A: 树文本
+    A->>B: ui_act / device.ui.act {nodeId, action}
+    B->>D: __deviceUiAct()
+    D-->>B: ok 或拒绝（protected / covered）
+    loop 每 150ms，直到不 busy 且两次一致
+        B->>D: __deviceUiTree()
+    end
+    B-->>A: 新树（settled）
+```
+
 ## 2. 默认模式启动
 
 ```mermaid
@@ -351,10 +410,4 @@ Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档�
 - 模型输出以事件对象回调，Bridge 与 SSE 共用 `reasoning / token / approval-request / result / error` 形状。
 - provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json` / `asr.json` / `t9n.json`，各自顶层数组：LLM 按 `models[].enabled` 选模型，ASR/T9N 按 `model` 选（T9N 仅配置占位）。ASR 请求仅当 provider 配置 `language` 时才带该字段，以兼容硅基流动等不接受 `language` 的服务。各服务接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护。
 - 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树；路径均做规范化校验，越界拒绝。
-
-## 10. 路线
-
-- P1：云端 provider；本地对话与文件读写。断网可浏览/管理会话和文件，不能生成回复。
-- P2：接入 1–3B 端侧模型，云端优先、离线兜底；grammar 约束输出以支持工具调用；管理模型加载/卸载与内存压力。
-- 应用管家第二阶段：provider 列表与默认模型切换（不读 Key）、笔记/记录批量整理、导出与备份。
-- 路由到已有会话：自动选择目前只为选中的智能体新建对话。之后可让路由器同时看到最近的会话（标题、智能体、最近活动），明显属于某个会话时续写它，不确定时仍新建；需配套「改投」（把误投的一轮移到别的会话）与更保守的提示词，因为投错会污染那个会话的上下文。
+- 断网时可浏览、管理会话和文件，不能生成回复。

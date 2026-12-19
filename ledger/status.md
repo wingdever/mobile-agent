@@ -15,5 +15,5 @@ Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼�
 - 目录树授权持久化与批量导出。
 - 在设备上验证 Bridge 模式对话、对外服务模式与多轮历史恢复；以及改用 agent 名字后的事件（`tool_call`/`tool_result`/`system-prompt`）与命令（`session.delete/update/restore`、`agent.upsert`）。
 - 契约测试覆盖历史回放、工具调用配对与 bare 透传。
-- Flutter 客户端的实现形态与仓库落点。
+- 远程控制的局域网真机扫码联调、远程审批与断线重连。
 - P2 端侧模型的选型、量化、上下文长度与最低内存门槛。
