@@ -38,8 +38,8 @@
       "Explains and manages this app. For: how the app works, its features, where a setting is; changing settings; creating or editing agents; tidying chats, notes and journal entries; storage use. Not for: opening pages or other UI actions",
     "记下并整理想长期保存的内容。用于：「记一下」某个想法、灵感、知识点、清单，之后要查看或整理的笔记；不用于：带时间的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）":
       "Keeps and organizes things worth saving. For: \"note this\" ideas, insights, facts, lists, notes to look through later. Not for: timed daily events (Journal); facts about you such as your name or preferences (every agent remembers those)",
-    "操作本应用界面。用于：打开某个页面（云盘、智能体、创作、我的、设置）、回到某个已有会话、切换界面开关；不用于：改数据、问用法":
-      "Operates this app's screens. For: opening a page (Cloud, Agents, Create, Me, Settings), going back to a chat, flipping a switch. Not for: changing data or questions about the app",
+    "操作本应用界面。用于：打开某个页面（文件、智能体、创作、我的、设置）、回到某个已有会话、切换界面开关；不用于：改数据、问用法":
+      "Operates this app's screens. For: opening a page (Files, Agents, Create, Me, Settings), going back to a chat, flipping a switch. Not for: changing data or questions about the app",
     "把日常事件记成带时间的条目。用于：今天做了什么、几点开会、花了多少钱等流水账；不用于：要长期记住的想法（交给灵感记忆）":
       "Logs daily events with their time. For: what you did today, when a meeting is, what you spent. Not for: ideas to keep (Ideas)",
     "读写和整理文件。用于：查看、搜索、新建、编辑、移动、删除文件，管理绑定的设备目录或应用内存储；不用于：与文件无关的问答":
@@ -49,7 +49,7 @@
     "新对话": "New chat",
     "智能体": "Agents",
     "创作": "Create",
-    "云盘": "Cloud",
+    "文件": "Files",
     "语音转写": "Voice notes",
     "临时对话": "Temporary chat",
     "搜索": "Search",
@@ -60,7 +60,7 @@
     "再按一次退出": "Press back again to exit",
     "个人": "Profile",
     "应用": "App",
-    "连接": "Connections",
+    "连接": "Connect",
     "关于": "About",
     "数据": "Data",
     "个性化": "Personalization",
@@ -322,7 +322,7 @@
 
     // UI assistant
     "让助手操作界面": "Let the assistant operate the app",
-    "如：打开云盘 / 回到中英翻译的会话 / 关掉深度思考": "e.g. Open Cloud / Go back to my translation chat / Turn off deep thinking",
+    "如：打开文件页 / 回到中英翻译的会话 / 关掉深度思考": "e.g. Open Files / Go back to my translation chat / Turn off deep thinking",
     "执行": "Run",
     "查看界面": "Looking at the screen",
     "操作": "Action",
@@ -337,7 +337,7 @@
     "助手正在执行，请稍候": "The assistant is busy, please wait",
     "正在听…说完再点一下按钮": "Listening… tap the button again when done",
 
-    // Cloud
+    // Files (Settings › Connect)
     "应用内存储": "App storage",
     "专用目录": "Dedicated folder",
     "设备目录": "Device folders",
@@ -442,7 +442,7 @@
     "当前环境不支持导出": "Export is not supported here",
     "已取消导出": "Export cancelled",
     "已导出 ": "Exported ",
-    "文件": " file(s)",
+    "导出文件": "the file",
 
     // Settings
     "形象": "Avatar",
@@ -569,6 +569,34 @@
     // Language setting (new)
     "界面语言": "Display language",
     "切换后界面会重新加载": "The app reloads to switch language",
+
+    // Settings › SSH and the SSH chat's terminal
+    "SSH 只能在手机上的应用里设置。": "SSH can only be set up in the app on the phone.",
+    "主机": "Host",
+    "端口": "Port",
+    "密钥": "Key",
+    "密码": "Password",
+    "新建": "New",
+    "忘记": "Forget",
+    "已生成新密钥": "New key generated",
+    "旧密钥将不能再登录，需要把新公钥重新加到服务器。": "The old key will stop working; add the new public key to the server again.",
+    "重新生成密钥？": "Generate a new key?",
+    "把公钥加到服务器的 ~/.ssh/authorized_keys；私钥只在手机里，已加密。": "Add the public key to ~/.ssh/authorized_keys on the server; the private key stays on the phone, encrypted.",
+    "粘贴私钥（-----BEGIN … PRIVATE KEY-----），不支持口令": "Paste a private key (-----BEGIN … PRIVATE KEY-----), no passphrase",
+    "使用这把私钥": "Use this key",
+    "已导入私钥": "Key imported",
+    "已忘记主机密钥，下次连接时重新记住": "Host key forgotten; the next connection remembers the new one",
+    "保存并测试": "Save & test",
+    "连接成功": "Connected",
+    "终端与对话": "Terminal & chat",
+    "密码已保存，留空不改": "Password saved; leave empty to keep it",
+    "还没有密钥：新建或导入": "No key yet: create or import one",
+    "主机密钥 ": "Host key ",
+    "首次连接时记住主机密钥，之后变了会拒绝连接": "The host key is remembered on first connect; a changed key is refused",
+    "显示/收起终端": "Show or hide the terminal",
+    "正在连接…": "Connecting…",
+    "（回车重新连接）": "(press Enter to reconnect)",
+    "[会话已结束，回车重新连接]": "[session ended, press Enter to reconnect]",
   };
 
   var DICTS = { en: EN };

@@ -58,8 +58,8 @@
 | **agent-card-name** | 智能体名称 |
 | **agent-card-desc** | 智能体简介 |
 | **agent-card-tag** | 智能体能力标签：文件管理、灵感记忆 |
-| **cloud-tab?** | 云盘标签页：五个子页——应用内存储、专用目录、设备目录、SSH、ADB |
-| **cloud-subtabs** | 云盘子页切换栏 |
+| **cloud-tab?** | 文件页（从「设置 › 连接 › 文件」进入）：三个子页——应用内存储、专用目录、设备目录 |
+| **cloud-subtabs** | 文件页子页切换栏 |
 | **cloud-subtab*** | 单个子页标签；选中项高亮 |
 | **cloud-storage** | 应用内存储子页：目录浏览、文件查看与导入 |
 | **cloud-path-bar** | 当前路径栏：上级按钮与路径回显 |
@@ -90,6 +90,7 @@
 | **dir-entry-chat*** | 设备目录条目的「会话」下拉入口，展开该目录归属的会话表 |
 | **dir-entry-sessions*** | 目录会话表：列出绑定该目录的会话，含「新建会话」入口 |
 | **dir-session-new*** | 在指定设备目录下新建会话，自动绑定该目录 workspace |
+| **ssh-terminal?** | SSH 对话（agentKind 为 ssh）顶栏下的实时终端（`terminal.js`，首次用时加载 vendor/xterm）：上部 `ssh-term` 为 xterm.js，点击即可键入；下部 `ssh-keys` 为 Esc/Tab/Ctrl-C/Ctrl-D/方向键。shell 在 Kotlin `SshClient` 中常驻，输出经 `window.__sshShellOutput` 推送，重新进入时回放最近输出；`speak-toggle` 在 SSH 对话显示 `</>` 图标，切换终端显隐 |
 | **chat-workspace** | 聊天页顶栏的工作目录回显；目录失效时标记 |
 | **device-browser** | 当前设备目录浏览区 |
 | **device-path-bar** | 路径栏：上级按钮与路径回显 |
@@ -99,9 +100,7 @@
 | **device-picker** | 内置目录浏览器：从外部存储根起用 File API 浏览子目录 |
 | **device-picker-select-btn** | 把当前浏览目录选为设备目录（调 `managed.add`） |
 | **device-picker-cancel-btn** | 关闭内置目录浏览器 |
-| **cloud-ssh** | SSH 子页，占位说明（待实现） |
-| **cloud-adb** | ADB 子页：device-link 服务状态面板——显示 TCP 监听状态、对端连接状态与能力集，提供启动/停止监听开关 |
-| **cloud-adb-status** | 服务状态区：监听中/已停止、是否已连接对端、对端能力集 |
+| **cloud-adb-status** | 设置 › ADB 项内的服务状态区：监听中/已停止、是否已连接对端、对端能力集 |
 | **cloud-adb-toggle** | 启动/停止 device-link 监听按钮（调 `setDeviceLink`） |
 | **profile-tab?** | 我的标签页：个人中心 |
 | **profile-header** | 个人信息头部：头像、昵称 |
@@ -109,7 +108,7 @@
 | **profile-name** | 昵称 |
 | **settings-btn** | 设置入口：侧栏底边栏最右按钮与个人中心入口；打开设置页并收起侧栏 |
 | **profile-menu** | 个人中心功能列表 |
-| **profile-menu-item*** | 单条功能：智能体、云盘（二者带 `data-ui="nav"`，即全局动作 `nav:agents`/`nav:cloud`）、灵感记忆、日常记录、语音转写、界面助手、设置 |
+| **profile-menu-item*** | 单条功能：智能体（带 `data-ui="nav"`，即全局动作 `nav:agents`）、灵感记忆、日常记录、语音转写、界面助手、设置 |
 | **my-voice-menu-item** | 「我的」页的「语音转写」入口，打开语音转写页 `voice-page` |
 | **notes-page?** | 灵感记忆页：逐条展示笔记，全屏无底部导航 |
 | **notes-topbar** | 灵感记忆页顶栏：返回按钮与标题 |
@@ -225,7 +224,7 @@
 | **settings-title** | 设置页顶栏标题「设置」 |
 | **back-btn** | 返回按钮；设置项子页、通话页与智能体创建页顶栏左角使用，回到来源页 |
 | **settings-group*** | 设置分组 |
-| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
+| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（文件：打开文件页，带 `data-ui="nav"` 即全局动作 `nav:files`；SSH：`ssh.js` 渲染为紧凑几行——用户 @ 主机 : 端口；密钥/密码切换（密码框只在密码方式显示）；公钥一行带复制/导入/新建（导入展开粘贴私钥框）；主机密钥指纹带「忘记」；「保存并测试」「终端与对话」。全部走 JS bridge（`sshConfig`/`saveSsh`/`sshImportKey`/`sshGenerateKey`/`sshTest`/`sshForgetHostKey`），控件带 `data-ui-protected`；ADB：device-link 服务状态与手机能力开关；对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
 | **toast** | 全局弹出提示：任意页面的操作结果与错误（`App.setStatus` / `App.placeholder`）浮在输入框上方，约 2 秒后淡出，错误为红底、停留更久；不在 UI 层内，界面助手看不到 |
 | **settings-item-page?** | 设置项子页，渲染被点击设置项的内容；顶栏左角是返回按钮，右角是三个点按钮 |
 | **settings-item-title** | 设置项子页顶栏标题，取所点击设置项的名称 |
@@ -388,18 +387,14 @@ app-shell
 │  │  │  │     │  └─ device-picker-up-btn
 │  │  │  │     ├─ device-picker-list
 │  │  │  │     └─ device-picker-select-btn / device-picker-cancel-btn
-│  │  │  ├─ cloud-storage
-│  │  │  │  ├─ cloud-path-bar
-│  │  │  │  │  └─ cloud-up-btn
-│  │  │  │  ├─ cloud-file-list
-│  │  │  │  │  └─ cloud-file-item*
-│  │  │  │  ├─ cloud-content-wrap?
-│  │  │  │  │  └─ cloud-content-close
-│  │  │  │  └─ cloud-import-btn
-│  │  │  ├─ cloud-ssh
-│  │  │  └─ cloud-adb
-│  │  │     ├─ cloud-adb-status
-│  │  │     └─ cloud-adb-toggle
+│  │  │  └─ cloud-storage
+│  │  │     ├─ cloud-path-bar
+│  │  │     │  └─ cloud-up-btn
+│  │  │     ├─ cloud-file-list
+│  │  │     │  └─ cloud-file-item*
+│  │  │     ├─ cloud-content-wrap?
+│  │  │     │  └─ cloud-content-close
+│  │  │     └─ cloud-import-btn
 │  │  ├─ profile-tab?
 │  │  │  ├─ page-topbar
 │  │  │  │  ├─ fold-btn
@@ -599,7 +594,7 @@ app-shell
 
 **导航**
 
-- **nav-item**：「我的」页的智能体、云盘与侧栏底边栏的账号按钮，切换到对应标签页（`showTab`）。
+- **nav-item**：「我的」页的智能体与侧栏底边栏的账号按钮，切换到对应标签页（`showTab`）。
 - **sidebar-search-input**：输入即按标题筛选侧栏会话列表（`filterConversations`），清空恢复全部。
 - **more-btn**（聊天页顶栏）：在按钮正下方展开 `more-menu`（重命名、删除当前会话），点菜单外或返回键收起。
 - **fold-btn**：顶栏最左的折叠按钮，打开 `sidebar`，`main-stage` 连同顶栏被推到右侧。五个标签页、聊天页与设置页顶栏共用此行为。
@@ -684,7 +679,7 @@ app-shell
 - **voice-retry-btn**：调 `voice.transcribe` 重新转写并回显。
 - **voice-detail-export-btn / voice-export-all-btn**：调 `exportVoice`，参数为当前 id 的数组或空数组（全部）；`VoiceExporter` 把每条录音的音频、`raw.txt`、`corrected.txt`、`meta.json` 打成 zip，经 `CreateDocument` 让用户另存；取消不产生文件，完成提示已导出。
 - **voice-detail-delete-btn**：以 `confirm-modal` 二次确认后调 `voice.delete`，音频文件一并删除，返回并刷新列表。
-- **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers/` 下的 `llm.json` 等配置、`permissions.json`、`workspaces/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。`cloud-ssh` 为占位说明。`cloud-adb` 切到时调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。手机为被动 responder，不主动连接桌面。
+- **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers/` 下的 `llm.json` 等配置、`permissions.json`、`workspaces/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。设置 › ADB 项打开时由 `cloud.js` 的 `renderAdbSettings` 生成 `cloud-adb-status`、`cloud-adb-toggle` 与 `phone-access-list`，并调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。手机为被动 responder，不主动连接桌面。
 - **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
 - **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
 - **device-add-btn**：打开 `device-picker`，用 `managed.browse`（path 为空时从外部存储根起）列出子目录，逐级进入后点 `device-picker-select-btn` 调 `managed.add` 把当前目录加入列表。
@@ -740,7 +735,7 @@ app-shell
 | `records.js` | 灵感记忆、日常记录、语音转写页 |
 | `assistant.js` | 界面助手：指令面板、录音；启动时读取应用设置（`loadAppSettings`） |
 | `settings.js` | 设置页、Provider、对外服务 |
-| `cloud.js` | 云盘：应用内存储、专用目录、设备目录与目录会话、ADB |
+| `cloud.js` | 文件页：应用内存储、专用目录、设备目录与目录会话；设置 › ADB 项 |
 | `main.js` | 事件绑定与启动（`init()`），最后加载 |
 
 约定：一个文件要用的别的文件的函数写作 `App.name()`（调用时才取值，所以加载顺序只影响加载时就执行的代码）；`core.js` 的导出在各文件开头用 `var x = App.x` 取一次别名。会被重新赋值的共享变量（`config`、`transport`、`themeSetting`、`chatSettings`、`appSettingsReady`）只存在 `App` 上，一律写 `App.x`。每个文件末尾用 `App.name = name` 导出别处用到的名字。

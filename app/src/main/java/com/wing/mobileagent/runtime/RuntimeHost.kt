@@ -39,6 +39,9 @@ import com.wing.mobileagent.tools.UiTools
 import com.wing.mobileagent.tools.AppTools
 import com.wing.mobileagent.tools.WebTools
 import com.wing.mobileagent.tools.MemoryTools
+import com.wing.mobileagent.tools.SshTools
+import com.wing.mobileagent.config.SshSettings
+import com.wing.mobileagent.ssh.SshClient
 import com.wing.mobileagent.memory.MemoryStore
 import com.wing.mobileagent.data.SessionTrash
 import kotlinx.coroutines.launch
@@ -101,10 +104,13 @@ class RuntimeHost(context: Context) {
     /** What a desktop agent may use of the phone over device-link; each capability off until turned on. */
     val phoneAccess = PhoneAccess(context)
     val phone = PhoneCommands(AndroidPhoneDevice(context), phoneAccess::isOn)
+    /** The one SSH host (Settings › SSH), for the ssh_* tools and the settings page. */
+    val ssh = SshClient(SshSettings(context))
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
         MemoryTools(memory, permissions),
+        SshTools(ssh, permissions),
     )
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }

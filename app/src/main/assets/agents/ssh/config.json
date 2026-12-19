@@ -1,0 +1,16 @@
+{
+  "name": "SSH",
+  "name_zh": "SSH 远程",
+  "description": "Works on your SSH server. For: running commands, checking status and logs, viewing and editing files on the server set up under Settings › SSH; not for: files on this phone, general questions",
+  "description_zh": "在你的 SSH 服务器上干活。用于：在「设置 › SSH」配置的服务器上运行命令、查看状态和日志、查看与编辑文件；不用于：手机上的文件、一般问答",
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "ssh_list": "allow",
+      "ssh_read": "allow",
+      "ssh_exec": "ask",
+      "ssh_write": "ask"
+    }
+  }
+}

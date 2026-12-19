@@ -1,0 +1,25 @@
+{
+  "name": "ssh_exec",
+  "description": "Run a shell command on the SSH server set up under Settings › SSH and return its exit code, stdout and stderr. Each call is a fresh shell started in the home folder: no state carries over, so chain steps with && or cd first in the same command. Not interactive: avoid commands that wait for input (use -y flags, avoid pagers and editors).",
+  "description_zh": "在「设置 › SSH」配置的服务器上运行一条 shell 命令，返回退出码、标准输出和标准错误。每次调用都是在家目录新开的 shell，状态不保留：多步操作用 && 连起来，或在同一条命令里先 cd。不能交互：避免等待输入的命令（加 -y，别用分页器和编辑器）。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "command": {
+        "type": "string",
+        "description": "The shell command to run",
+        "description_zh": "要运行的 shell 命令"
+      },
+      "timeoutSeconds": {
+        "type": "integer",
+        "description": "Stop the command after this many seconds (default 60, at most 600)",
+        "description_zh": "超过这么多秒就停止命令（默认 60，最多 600）"
+      }
+    },
+    "required": [
+      "command"
+    ]
+  },
+  "mode": "both",
+  "group": "ssh"
+}

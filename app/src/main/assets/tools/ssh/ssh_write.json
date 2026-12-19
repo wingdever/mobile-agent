@@ -1,0 +1,26 @@
+{
+  "name": "ssh_write",
+  "description": "Write a text file on the SSH server, replacing it if it exists. The folder must already exist. Relative paths start at the home folder.",
+  "description_zh": "在 SSH 服务器上写入文本文件，已存在则覆盖。所在目录须已存在。相对路径从家目录算起。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "File path",
+        "description_zh": "文件路径"
+      },
+      "text": {
+        "type": "string",
+        "description": "Text to write",
+        "description_zh": "写入内容"
+      }
+    },
+    "required": [
+      "path",
+      "text"
+    ]
+  },
+  "mode": "write",
+  "group": "ssh"
+}

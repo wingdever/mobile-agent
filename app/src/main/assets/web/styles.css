@@ -792,3 +792,38 @@ body.hide-deep-think #composer #deep-think-toggle { display: none; }
 
 /* Start-up: nothing shows until the last screen is restored (nav.js restoreUI). */
 body.booting #page-stack, body.booting #composer { visibility: hidden; }
+
+/* Settings › SSH: a few tight lines */
+.ssh-form { display: flex; flex-direction: column; gap: 8px; }
+.ssh-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ssh-line .field { margin: 0; min-height: 38px; padding: 8px 10px; min-width: 0; flex: 1; }
+.ssh-line .field.ssh-user { flex: 0 1 30%; }
+.ssh-line .field.ssh-port { flex: 0 0 64px; }
+.ssh-sep { color: var(--muted); }
+.ssh-seg { display: flex; flex-shrink: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ssh-seg button { border: 0; background: transparent; color: var(--muted); padding: 8px 12px; min-height: 38px; cursor: pointer; }
+.ssh-seg button.active { background: var(--accent); color: #fff; }
+.ssh-key {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12px; color: var(--text);
+}
+.ssh-key.empty { color: var(--muted); }
+.ssh-mini {
+  flex-shrink: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent;
+  color: var(--text); padding: 4px 10px; min-height: 30px; font-size: 12px; cursor: pointer;
+}
+.ssh-hint { margin: 0; color: var(--muted); font-size: 12px; flex: 1; min-width: 0; word-break: break-all; }
+.ssh-import { display: flex; flex-direction: column; gap: 6px; }
+.ssh-import .ssh-line { justify-content: flex-end; }
+.ssh-import-text { margin: 0; font-family: monospace; font-size: 12px; }
+.ssh-actions { margin-top: 4px; }
+.ssh-actions button { flex: 1; }
+
+/* SSH chat: terminal above the conversation */
+#ssh-terminal { flex: 0 0 42%; min-height: 160px; display: flex; flex-direction: column; background: #16181d; }
+#ssh-term { flex: 1; min-height: 0; padding: 4px 0 0 4px; overflow: hidden; }
+#ssh-keys { display: flex; gap: 4px; padding: 4px; overflow-x: auto; border-top: 1px solid #2a2e37; }
+#ssh-keys button {
+  flex-shrink: 0; border: 1px solid #2a2e37; border-radius: 6px; background: #20242c; color: #d8dee9;
+  padding: 4px 10px; min-height: 30px; font-size: 12px; cursor: pointer;
+}

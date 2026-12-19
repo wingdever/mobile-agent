@@ -1,0 +1,20 @@
+{
+  "name": "ssh_read",
+  "description": "Read a text file on the SSH server (up to 100 KB). Relative paths start at the home folder.",
+  "description_zh": "读取 SSH 服务器上的文本文件（最多 100 KB）。相对路径从家目录算起。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "File path",
+        "description_zh": "文件路径"
+      }
+    },
+    "required": [
+      "path"
+    ]
+  },
+  "mode": "read",
+  "group": "ssh"
+}

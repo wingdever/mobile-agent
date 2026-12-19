@@ -20,6 +20,7 @@ import com.wing.mobileagent.config.AppConfig
 import com.wing.mobileagent.config.DeviceLinkSettings
 import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.ServingSettings
+import com.wing.mobileagent.config.SshSettings
 import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.devicelink.DeviceLinkTcpServer
@@ -29,6 +30,12 @@ import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.runtime.RuntimeHost
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import com.wing.mobileagent.core.string
+import com.wing.mobileagent.core.int
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -72,7 +79,7 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         }))
     }
 
-    /** Phone access (Cloud › ADB): each capability's switch and Android permission. */
+    /** Phone access (Settings › ADB): each capability's switch and Android permission. */
     @JavascriptInterface
     fun phoneAccess(): String = host.phone.status().toString()
 
@@ -95,6 +102,112 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
             Handler(Looper.getMainLooper()).post { activity.requestPhonePermissions(needed) { reply() } }
         } else {
             reply()
+        }
+    }
+
+    /*
+     * Settings › SSH. On the bridge only (not RPC), like phone access: the HTTP
+     * runtime and device-link cannot read the host settings or run commands
+     * without the approval the ssh_* tools ask for. Secrets never go back to the page.
+     */
+    @JavascriptInterface
+    fun sshConfig(): String = sshStatus().toString()
+
+    private fun sshStatus(): JsonObject {
+        val settings = host.ssh.settings
+        val h = settings.host
+        return buildJsonObject {
+            put("host", h.host)
+            put("port", h.port)
+            put("user", h.user)
+            put("auth", h.auth)
+            put("configured", settings.configured)
+            put("hasPassword", settings.hasPassword)
+            put("publicKey", settings.publicKey ?: "")
+            put("fingerprint", host.ssh.fingerprint() ?: "")
+        }
+    }
+
+    /** {host, port, user, auth, password?}: a missing password keeps the saved one. */
+    @JavascriptInterface
+    fun saveSsh(configJson: String, callbackId: String) = sshCall(callbackId) {
+        val o = json.parseToJsonElement(configJson).jsonObject
+        host.ssh.settings.save(
+            SshSettings.Host(
+                host = o.string("host").orEmpty(),
+                port = o.int("port") ?: 22,
+                user = o.string("user").orEmpty(),
+                auth = o.string("auth") ?: SshSettings.AUTH_KEY,
+            ),
+            o.string("password"),
+        )
+        host.ssh.disconnect()
+        sshStatus()
+    }
+
+    @JavascriptInterface
+    fun sshGenerateKey(callbackId: String) = sshCall(callbackId) {
+        host.ssh.generateKey()
+        sshStatus()
+    }
+
+    @JavascriptInterface
+    fun sshForgetHostKey(callbackId: String) = sshCall(callbackId) {
+        host.ssh.forgetHostKey()
+        sshStatus()
+    }
+
+    @JavascriptInterface
+    fun sshTest(callbackId: String) = sshCall(callbackId) {
+        val message = host.ssh.test()
+        buildJsonObject {
+            put("message", message)
+            put("status", sshStatus())
+        }
+    }
+
+    /** Pasted private key (OpenSSH or PEM, no passphrase): used instead of the generated one. */
+    @JavascriptInterface
+    fun sshImportKey(privateKey: String, callbackId: String) = sshCall(callbackId) {
+        host.ssh.importKey(privateKey)
+        sshStatus()
+    }
+
+    /*
+     * The SSH chat's terminal: one shell kept open in SshClient. Output is
+     * pushed to window.__sshShellOutput(text), and __sshShellOutput(null)
+     * when the shell ends.
+     */
+    @JavascriptInterface
+    fun sshShellAttach(cols: Int, rows: Int, callbackId: String) = sshCall(callbackId) {
+        host.ssh.shellListener = { text ->
+            com.wing.mobileagent.devicelink.H5UiBridge.emit(
+                "__sshShellOutput", if (text == null) "null" else org.json.JSONObject.quote(text),
+            )
+        }
+        val replay = host.ssh.shellAttach(cols.coerceIn(10, 500), rows.coerceIn(4, 200))
+        buildJsonObject {
+            put("replay", replay)
+            put("target", host.ssh.target())
+        }
+    }
+
+    @JavascriptInterface
+    fun sshShellWrite(data: String) = host.ssh.shellWrite(data)
+
+    @JavascriptInterface
+    fun sshShellResize(cols: Int, rows: Int) = host.ssh.shellResize(cols.coerceIn(10, 500), rows.coerceIn(4, 200))
+
+    @JavascriptInterface
+    fun sshShellClose() = host.ssh.shellClose()
+
+    private fun sshCall(callbackId: String, block: suspend () -> JsonObject) {
+        host.scope.launch {
+            val event = runCatching { withContext(Dispatchers.IO) { block() } }.fold(
+                onSuccess = { RpcEvent("result", buildJsonObject { put("result", it) }) },
+                onFailure = { RpcEvent("error", buildJsonObject { put("error", it.message ?: it::class.java.simpleName) }) },
+            )
+            emit(callbackId, event)
         }
     }
 

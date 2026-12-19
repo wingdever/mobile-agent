@@ -33,8 +33,8 @@
   function agentKindOf(agent) { return agent.id === "main" ? "chat" : agent.id; }
 
   /* The composer is shared by the main pages. On the chat page it talks to
-     the open chat; on a side page (智能体/云盘/我的) it always starts a new
-     one, addressed to state.sideAgent, and on 云盘 › 设备目录 bound to the
+     the open chat; on a side page (智能体/文件/我的) it always starts a new
+     one, addressed to state.sideAgent, and on 文件 › 设备目录 bound to the
      folder being browsed. */
   var COMPOSER_TABS = ["agents", "cloud", "profile"];
 
@@ -59,7 +59,7 @@
   }
 
   // The folder a side-page message is bound to: the active device folder,
-  // while 云盘 › 设备目录 is on screen.
+  // while 文件 › 设备目录 is on screen.
   function composerFolder() {
     if (onChatPage() || state.page || state.tab !== "cloud" || state.cloudSub !== "device") return null;
     return state.deviceAuthorized ? state.activeDeviceEntry : null;

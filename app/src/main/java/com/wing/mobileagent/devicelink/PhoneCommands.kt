@@ -68,8 +68,8 @@ class PhoneCommands(
 
     suspend fun handle(fn: String, params: JsonObject): JsonObject {
         val cap = COMMANDS[fn] ?: throw IllegalArgumentException("unknown phone command: $fn")
-        require(isOn(cap)) { "phone access \"$cap\" is off; the user can turn it on in the app under Cloud › ADB › Phone access" }
-        check(device.permitted(cap)) { "Android has not granted the app what \"$cap\" needs; the user can allow it in the app under Cloud › ADB › Phone access" }
+        require(isOn(cap)) { "phone access \"$cap\" is off; the user can turn it on in the app under Settings › ADB › Phone access" }
+        check(device.permitted(cap)) { "Android has not granted the app what \"$cap\" needs; the user can allow it in the app under Settings › ADB › Phone access" }
         return when (cap) {
             NOTIFY -> {
                 val title = text(params, "title", required = false).ifEmpty { "Mobile Agent" }

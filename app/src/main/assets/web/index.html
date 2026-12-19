@@ -119,14 +119,12 @@
       <section id="cloud-tab" class="tab-page hidden">
         <header class="page-topbar">
           <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
-          <span class="topbar-title">云盘</span>
+          <span class="topbar-title">文件</span>
         </header>
         <div id="cloud-subtabs">
           <button class="cloud-subtab active" data-sub="storage" data-ui="subtab" data-ui-key="storage">应用内存储</button>
           <button class="cloud-subtab" data-sub="dedicated" data-ui="subtab" data-ui-key="dedicated">专用目录</button>
           <button class="cloud-subtab" data-sub="device" data-ui="subtab" data-ui-key="device">设备目录</button>
-          <button class="cloud-subtab" data-sub="ssh" data-ui="subtab" data-ui-key="ssh">SSH</button>
-          <button class="cloud-subtab" data-sub="adb" data-ui="subtab" data-ui-key="adb">ADB</button>
         </div>
         <div id="cloud-storage" class="cloud-subpage">
           <div id="cloud-path-bar">
@@ -202,22 +200,6 @@
             </div>
           </div>
         </div>
-        <div id="cloud-ssh" class="cloud-subpage hidden">
-          <p class="placeholder-note">SSH 远程访问（待实现）。后续将支持连接远程主机浏览与传输文件。</p>
-        </div>
-        <div id="cloud-adb" class="cloud-subpage hidden">
-          <div class="adb-status-panel">
-            <h4>device-link 服务状态</h4>
-            <div id="cloud-adb-status" class="adb-status-body">读取中…</div>
-            <button id="cloud-adb-toggle" class="primary" data-ui-protected>停止监听</button>
-            <p class="placeholder-note">手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。</p>
-          </div>
-          <div class="adb-status-panel">
-            <h4>手机能力</h4>
-            <p class="placeholder-note">桌面智能体经 device-link 可以用的手机能力，默认全部关闭。</p>
-            <div id="phone-access-list"></div>
-          </div>
-        </div>
       </section>
 
       <section id="profile-tab" class="tab-page hidden">
@@ -231,7 +213,6 @@
         </div>
         <div id="profile-menu">
           <button class="profile-menu-item nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents">智能体</button>
-          <button class="profile-menu-item nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud">云盘</button>
           <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆">灵感记忆</button>
           <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录">日常记录</button>
           <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="语音转写">语音转写</button>
@@ -341,6 +322,11 @@
             <button class="session-menu-item danger" data-action="delete" data-ui="menu-item" data-ui-key="删除">删除</button>
           </div>
         </header>
+        <!-- SSH chat: the live shell above the conversation (terminal.js). -->
+        <div id="ssh-terminal" class="hidden">
+          <div id="ssh-term"></div>
+          <div id="ssh-keys"></div>
+        </div>
         <div id="message-list">
           <div id="welcome-state">
             <div id="welcome-avatar">A</div>
@@ -383,6 +369,9 @@
           </div>
           <div class="settings-section-title">连接</div>
           <div class="settings-group">
+            <button class="settings-row" data-item="cloud" data-ui="nav" data-ui-key="files"><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="ssh" data-ui="item" data-ui-key="ssh"><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="adb" data-ui="item" data-ui-key="adb"><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-section-title">关于</div>
@@ -460,7 +449,7 @@
     </div>
 
     <!-- Shared by every main page: on the chat page it talks to the open chat;
-         elsewhere it starts a new one (on 云盘 › 设备目录, bound to that folder). -->
+         elsewhere it starts a new one (on 文件 › 设备目录, bound to that folder). -->
     <div id="composer" class="mode-normal">
       <div id="mention-list" class="hidden" data-ui="mention-list"></div>
       <div id="agent-chip" class="hidden"><span id="agent-chip-label"></span><button id="agent-chip-clear" class="icon-btn" aria-label="改回自动选择"><svg class="icon small"><use href="#i-close"/></svg></button></div>
@@ -555,7 +544,7 @@
   <div id="command-sheet" class="hidden" data-ui-layer="sheet:command">
     <section class="panel">
       <h3>让助手操作界面</h3>
-      <textarea id="command-input" class="field" rows="2" placeholder="如：打开云盘 / 回到中英翻译的会话 / 关掉深度思考"></textarea>
+      <textarea id="command-input" class="field" rows="2" placeholder="如：打开文件页 / 回到中英翻译的会话 / 关掉深度思考"></textarea>
       <div class="row">
         <button id="command-mic-btn" class="ghost">按住说话</button>
         <button id="command-cancel-btn" class="ghost">取消</button>
@@ -649,6 +638,8 @@
 <script src="js/assistant.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/ssh.js"></script>
+<script src="js/terminal.js"></script>
 <script src="js/main.js"></script>
 <script src="device-ui.js"></script>
 </body>

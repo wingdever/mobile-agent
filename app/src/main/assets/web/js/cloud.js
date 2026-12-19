@@ -1,4 +1,5 @@
-// 云盘: app storage, dedicated and device folders, folder chats, ADB.
+// 文件 (Files, Settings › Connect): app storage, dedicated and device folders, folder chats.
+// Also the ADB (device-link) settings page.
 // Part of the H5 app: scripts load in order and share window.App (see index.html).
 (function (App) {
   "use strict";
@@ -82,10 +83,12 @@
     var isDevice = scope === "device";
     if (isDevice && !ensureDeviceAuth()) return;
     var prefix = isDevice ? "device" : "dedicated";
+    // The backend calls device folders "managed" (the user picks and manages them).
+    var rpcScope = isDevice ? "managed" : "dedicated";
     var current = path || "";
     $(prefix + "-path-label").textContent = "/" + current;
     $(prefix + "-content-wrap").classList.add("hidden");
-    return call("storage.access", { op: "list", scope: scope, path: current }).then(function (result) {
+    return call("storage.access", { op: "list", scope: rpcScope, path: current }).then(function (result) {
       var list = $(prefix + "-file-list");
       list.textContent = "";
       var entries = (result && result.entries) || [];
@@ -112,7 +115,7 @@
           importBtn.textContent = App.t("导入");
           importBtn.onclick = function (event) {
             event.stopPropagation();
-            call("storage.access", { op: "import", scope: scope, path: child })
+            call("storage.access", { op: "import", scope: rpcScope, path: child })
               .then(function () {
                 setStatus(App.t("已导入 ") + entry.name, true);
                 if (state.cloudSub === "storage") loadCloudPath(state.cloudPath);
@@ -126,7 +129,7 @@
             if (isDevice) state.devicePath = child; else state.dedicatedPath = child;
             loadDirPath(scope, child);
           } else {
-            call("storage.access", { op: "read", scope: scope, path: child }).then(function (res) {
+            call("storage.access", { op: "read", scope: rpcScope, path: child }).then(function (res) {
               $(prefix + "-content-name").textContent = entry.name;
               $(prefix + "-content").textContent = ((res && res.content) || "") + (res && res.truncated ? App.t("\n…（内容已截断）") : "");
               $(prefix + "-content-wrap").classList.remove("hidden");
@@ -410,7 +413,7 @@
 
   function switchCloudSub(sub) {
     state.cloudSub = sub;
-    ["storage", "dedicated", "device", "ssh", "adb"].forEach(function (name) {
+    ["storage", "dedicated", "device"].forEach(function (name) {
       $("cloud-" + name).classList.toggle("hidden", name !== sub);
     });
     var tabs = document.querySelectorAll(".cloud-subtab");
@@ -420,7 +423,6 @@
     if (sub === "storage") loadCloudPath(state.cloudPath);
     if (sub === "dedicated") refreshDedicated();
     if (sub === "device") refreshDevice();
-    if (sub === "adb") refreshAdbStatus();
     App.syncAgentChip();
   }
 
@@ -496,6 +498,45 @@
     });
   }
 
+  // Settings › ADB: device-link status and phone access.
+  function renderAdbSettings(body) {
+    function panel(title, note) {
+      var box = document.createElement("div");
+      box.className = "adb-status-panel";
+      var h = document.createElement("h4");
+      h.textContent = title;
+      box.appendChild(h);
+      if (note) {
+        var p = document.createElement("p");
+        p.className = "placeholder-note";
+        p.textContent = note;
+        box.appendChild(p);
+      }
+      body.appendChild(box);
+      return box;
+    }
+    var link = panel(App.t("device-link 服务状态"));
+    var status = document.createElement("div");
+    status.id = "cloud-adb-status";
+    status.className = "adb-status-body";
+    status.textContent = App.t("读取中…");
+    link.appendChild(status);
+    var toggle = document.createElement("button");
+    toggle.id = "cloud-adb-toggle";
+    toggle.className = "primary";
+    toggle.setAttribute("data-ui-protected", "");
+    link.appendChild(toggle);
+    var hint = document.createElement("p");
+    hint.className = "placeholder-note";
+    hint.textContent = App.t("手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。");
+    link.appendChild(hint);
+    var access = panel(App.t("手机能力"), App.t("桌面智能体经 device-link 可以用的手机能力，默认全部关闭。"));
+    var list = document.createElement("div");
+    list.id = "phone-access-list";
+    access.appendChild(list);
+    refreshAdbStatus();
+  }
+
   function refreshAdbStatus() {
     if (window.Agent.phoneAccess) {
       try { renderPhoneAccess(JSON.parse(window.Agent.phoneAccess())); } catch (e) { /* older host */ }
@@ -523,6 +564,7 @@
   App.pickStorageDir = pickStorageDir;
   App.readFile = readFile;
   App.refreshDevice = refreshDevice;
+  App.renderAdbSettings = renderAdbSettings;
   App.requireDeviceAuthForSession = requireDeviceAuthForSession;
   App.resetDedicated = resetDedicated;
   App.selectDevicePicker = selectDevicePicker;

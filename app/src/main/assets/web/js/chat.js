@@ -75,7 +75,7 @@
     }
     if (state.model) params.model = state.model;
     if (state.agentKind !== "chat") params.agent = state.agentKind;
-    // A new auto chat may turn out to be a UI command ("打开云盘"): see uiCommand below.
+    // A new auto chat may turn out to be a UI command ("打开文件页"): see uiCommand below.
     if (!state.sessionId && state.agentKind === "auto") params.uiCommands = true;
     var uiCommandText = "";
     if (!state.deepThink) params.effort = "none";

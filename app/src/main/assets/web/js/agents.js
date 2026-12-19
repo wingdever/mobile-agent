@@ -106,7 +106,7 @@
 
   var AGENT_ICONS = {
     auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings",
-    workspace: "i-folder", operator: "i-desktop", translator: "i-globe",
+    workspace: "i-folder", operator: "i-desktop", translator: "i-globe", ssh: "i-code",
   };
   var AUTO_AGENT = { id: "auto", name: App.t("自动选择"), description: App.t("说什么都行，自动交给合适的智能体") };
   // Hidden from agent.list (it never owns a conversation), but addressable:

@@ -486,7 +486,7 @@
     if (!window.Agent || !window.Agent.exportVoice) { placeholder(App.t("当前环境不支持导出")); return; }
     nativeCall("exportVoice")(JSON.stringify(ids)).then(function (result) {
       if (result && result.cancelled) placeholder(App.t("已取消导出"));
-      else if (result && result.ok) setStatus(App.t("已导出 ") + (result.name || App.t("文件")), true);
+      else if (result && result.ok) setStatus(App.t("已导出 ") + (result.name || App.t("导出文件")), true);
     }).catch(showError);
   }
 

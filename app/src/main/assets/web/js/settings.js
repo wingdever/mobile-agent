@@ -372,6 +372,8 @@
     // About › source opens in the browser; it is not a page. Updates is not built yet.
     if (name === "updates") return;
     if (name === "source") { openUrl(REPO_URL); return; }
+    // Files is a page of its own, reached from Settings › Connect.
+    if (name === "cloud") { App.showTab("cloud"); return; }
     state.currentItem = name;
     // Rows keyed by an id (provider/serving/...) show their label, not the key.
     var row = document.querySelector('.settings-row[data-item="' + name + '"]');
@@ -395,6 +397,14 @@
       servingButton.onclick = function () { App.openPanel("settings-panel"); loadServing(); };
       body.appendChild(servingButton);
       note.textContent = App.t("开启后可通过 HTTP/SSE 对外提供运行时");
+    } else if (name === "adb") {
+      App.renderAdbSettings(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "ssh") {
+      App.renderSshSettings(body);
+      App.openPage("settings-item");
+      return;
     } else if (name === "data") {
       renderMemorySettings(addPart(body, App.t("记忆"),
         App.t("开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。")));
@@ -681,7 +691,7 @@
       return add;
     }
 
-    // 子页切换栏（仿云盘）
+    // 子页切换栏（仿文件页）
     var subtabs = document.createElement("div");
     subtabs.id = "provider-subtabs";
     PROVIDER_TABS.forEach(function (kind) {

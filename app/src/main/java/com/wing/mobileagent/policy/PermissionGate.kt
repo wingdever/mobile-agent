@@ -64,6 +64,9 @@ class PermissionGate(private val file: File, private val approvals: ApprovalBus)
             "app_agents_delete" to "ask",
             "app_sessions_rename" to "ask",
             "app_sessions_trash" to "ask",
+            // Commands and writes on the SSH server always show what they will do.
+            "ssh_exec" to "ask",
+            "ssh_write" to "ask",
         ),
     )
 

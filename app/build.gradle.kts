@@ -32,6 +32,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+
+    // JSch and BouncyCastle both ship OSGi manifests under META-INF/versions; Android needs neither.
+    packaging {
+        resources.excludes += "META-INF/versions/*/OSGI-INF/MANIFEST.MF"
+    }
 }
 
 // Room writes each schema version to app/schemas/, so future migrations can be
@@ -49,6 +54,10 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Settings › SSH and the ssh_* tools: pure-Java SSH2, no other dependencies.
+    implementation("com.github.mwiede:jsch:2.28.9")
+    // Lets JSch use Ed25519 keys and curve25519 key exchange (Android has neither built in).
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

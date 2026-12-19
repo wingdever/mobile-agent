@@ -22,7 +22,7 @@ class ProfileRegistryTest {
 
     @Test fun shippedProfilesParseAndMainComesFirst() {
         val profiles = ProfileRegistry(listOf(shipped)).list()
-        assertEquals(listOf("main", "manager", "note", "operator", "record", "translator", "workspace"), profiles.map { it.id })
+        assertEquals(listOf("main", "manager", "note", "operator", "record", "ssh", "translator", "workspace"), profiles.map { it.id })
         // The UI assistant ships hidden: out of the grid and out of routing.
         assertEquals(listOf("operator"), profiles.filter { it.hidden }.map { it.id })
         assertEquals(listOf("ui_view", "ui_act"), profiles.first { it.id == "operator" }.tools)
@@ -82,7 +82,7 @@ class ProfileRegistryTest {
         assertEquals("写短句。", writer.instructions)
         assertEquals(ProfileModel("deepseek", "deepseek-chat", "high"), writer.model)
         assertEquals(listOf("fs_read", "fs_write"), writer.tools)
-        assertEquals(listOf("main", "manager", "note", "operator", "record", "translator", "workspace", "writer"), registry.list().map { it.id })
+        assertEquals(listOf("main", "manager", "note", "operator", "record", "ssh", "translator", "workspace", "writer"), registry.list().map { it.id })
     }
 
     @Test fun permissionsAcceptBothShapesAndFailClosed() {

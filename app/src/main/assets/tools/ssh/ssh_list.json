@@ -1,0 +1,17 @@
+{
+  "name": "ssh_list",
+  "description": "List a folder on the SSH server: subfolders, then files with their size in bytes. Relative paths start at the home folder.",
+  "description_zh": "列出 SSH 服务器上的一个目录：先子目录，再文件及其字节数。相对路径从家目录算起。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "path": {
+        "type": "string",
+        "description": "Folder path; empty for the home folder",
+        "description_zh": "目录路径；留空为家目录"
+      }
+    }
+  },
+  "mode": "read",
+  "group": "ssh"
+}

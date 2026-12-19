@@ -50,7 +50,7 @@ class TurnRunner(
         // 设备目录访问需要「所有文件访问权限」。未授予时 File API 只能看到目录名、看不到文件，
         // 工具会返回被裁剪的结果。与 UI 的「用到才提示」一致：这里直接拦截并引导授权，不调用模型。
         if (binding != null && !deviceStorage.isAuthorized()) {
-            return reply(tr("访问设备目录文件需要「所有文件访问权限」。请到「云盘 → 设备目录」页面，按引导点「去开启」授予该权限后再使用。", "Device folders need the \"All files access\" permission. Go to Cloud › Device folders and tap \"Turn on\" to grant it, then try again."))
+            return reply(tr("访问设备目录文件需要「所有文件访问权限」。请到「设置 › 文件 › 设备目录」页面，按引导点「去开启」授予该权限后再使用。", "Device folders need the \"All files access\" permission. Go to Settings › Files › Device folders and tap \"Turn on\" to grant it, then try again."))
         }
 
         val turnId = store.startTurn(sessionId, now)

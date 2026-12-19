@@ -340,6 +340,8 @@
       target = "notes"; icon = "i-bulb"; label = App.t("查看灵感记忆");
     } else if (state.agentKind === "record") {
       target = "records"; icon = "i-paste"; label = App.t("查看日常记录");
+    } else if (state.agentKind === "ssh") {
+      target = "terminal"; icon = "i-code"; label = App.t("显示/收起终端");
     } else if (state.activeWorkspacePath || state.pendingWorkspacePath) {
       target = "device"; icon = "i-folder"; label = App.t("查看设备目录");
     }
@@ -352,9 +354,11 @@
     } else {
       delete btn.dataset.target;
     }
+    App.syncTerminal();
   }
 
   function openDataPage(target) {
+    if (target === "terminal") { App.toggleTerminal(); return; }
     if (target === "notes") App.openNotesPage();
     else if (target === "records") App.openRecordsPage();
     else if (target === "device") {
