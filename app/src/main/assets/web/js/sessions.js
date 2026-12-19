@@ -66,6 +66,7 @@
   // 顶栏下拉与列表长按共用同一批操作项的点击处理。
   function handleSessionAction(node) {
     $("session-menu").classList.add("hidden");
+    $("more-menu").classList.add("hidden");
     $("session-action-sheet").classList.add("hidden");
     var targetId = state.actionTargetId;
     var title = state.actionTargetTitle || App.t("这个会话");
@@ -266,11 +267,23 @@
     });
   }
 
+  var allSessions = [];
+
   function loadSessions() {
     return call("session.list").then(function (result) {
-      var items = (result && result.sessions) || [];
-      renderConversationList("sidebar-conversation-list", items);
+      allSessions = (result && result.sessions) || [];
+      filterConversations();
     }).catch(showError);
+  }
+
+  // The sidebar search box: titles containing the text, case ignored.
+  function filterConversations() {
+    var query = $("sidebar-search-input").value.trim().toLowerCase();
+    var items = !query ? allSessions : allSessions.filter(function (s) {
+      return String(s.title || "").toLowerCase().indexOf(query) >= 0;
+    });
+    renderConversationList("sidebar-conversation-list", items);
+    $("sidebar-search-empty").classList.toggle("hidden", !query || items.length > 0);
   }
 
   function openSession(id, stepIds, title, workspacePath, agentKind) {
@@ -423,17 +436,12 @@
     App.setNewChatAgent(!id || id === "main" ? "chat" : id);
   }
 
-  function newNoteSession() { newAgentSession("note"); }
-
-  function newRecordSession() { newAgentSession("record"); }
-
   App.agentTitle = agentTitle;
   App.closeRevealedConversations = closeRevealedConversations;
+  App.filterConversations = filterConversations;
   App.handleSessionAction = handleSessionAction;
   App.loadSessions = loadSessions;
   App.newAgentSession = newAgentSession;
-  App.newNoteSession = newNoteSession;
-  App.newRecordSession = newRecordSession;
   App.newSession = newSession;
   App.openSession = openSession;
   App.openSessionById = openSessionById;

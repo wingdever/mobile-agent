@@ -4,7 +4,7 @@
   "use strict";
   // From core.js (loaded first).
   var $ = App.$, call = App.call, cleanText = App.cleanText, deltaText = App.deltaText,
-    setStatus = App.setStatus, showError = App.showError, state = App.state;
+    showError = App.showError, state = App.state;
 
   function regenerate() {
     var lastUser = null;
@@ -88,7 +88,7 @@
       if (state.stopped && event.type !== "routed") return;
       if (event.type === "routed") {
         if (event.agentId === "operator") return;
-        if (event.sessionId != null) state.sessionId = Number(event.sessionId);
+        if (event.sessionId != null) { state.sessionId = Number(event.sessionId); App.noteScreen(); }
         if (state.routerPending) {
           state.routerPending = false;
           $("router-status").classList.add("hidden");
@@ -202,18 +202,16 @@
       if (state.sessionId) return null;
       return call("session.list").then(function (list) {
         var items = (list && list.sessions) || [];
-        if (items.length) state.sessionId = items[0].sessionId;
+        if (items.length) { state.sessionId = items[0].sessionId; App.noteScreen(); }
       });
     }).then(function () {
       // The app manager may have changed settings or agents: pick them up.
       if (state.agentKind === "manager") {
-        App.uiAssistantReady = null;
-        App.loadUiAssistant();
+        App.appSettingsReady = null;
+        App.loadAppSettings();
         App.loadAgents();
       }
       return App.loadSessions();
-    }).then(function () {
-      setStatus(App.t("就绪"), true);
     }).catch(function (error) {
       assistant.content = App.t("[调用失败] ") + error.message;
       App.flushRender();

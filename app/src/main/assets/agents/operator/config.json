@@ -1,8 +1,8 @@
 {
   "name": "UI Assistant",
   "name_zh": "界面助手",
-  "description": "Operates this app's screen. For: opening a page (Cloud, Agents, Create, Me, Settings), going back to an existing chat, flipping a screen switch; not for: changing data, questions about how to use the app",
-  "description_zh": "操作本应用界面。用于：打开某个页面（云盘、智能体、创作、我的、设置）、回到某个已有会话、切换界面开关；不用于：改数据、问用法",
+  "description": "Operates this app's screen. For: opening a page (Cloud, Agents, Me, Settings), going back to an existing chat, flipping a screen switch; not for: changing data, questions about how to use the app",
+  "description_zh": "操作本应用界面。用于：打开某个页面（云盘、智能体、我的、设置）、回到某个已有会话、切换界面开关；不用于：改数据、问用法",
   "hidden": true,
   "identity": "",
   "persona": "",

@@ -30,8 +30,8 @@
       return true;
     }
     var dismissable = [
-      "project-sheet", "session-action-sheet", "session-menu", "workstation-menu",
-      "more-menu", "danger-menu", "usage-modal", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
+      "project-sheet", "session-action-sheet", "session-menu", "more-menu", "agents-more-menu", "workstation-menu",
+      "usage-modal", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
     ];
     for (var i = 0; i < dismissable.length; i++) {
       var node = $(dismissable[i]);
@@ -50,30 +50,123 @@
       toggleSidebar(false);
       return true;
     }
-    var page = state.page;
-    if (!page) {
-      if (state.dataReturnToChat) {
-        state.dataReturnToChat = false;
-        openPage("chat");
-        return true;
-      }
-      // Agents, create, cloud and profile sit beside the home composer.
-      showTab("chat");
-      return true;
-    }
-    if (page === "chat" && !state.returnToRouter) {
-      // An open conversation backs out to a fresh composer; the fresh one exits.
-      if (isFreshChat()) return false;
-      App.newSession();
-      return true;
-    }
-    if (page === "note-editor") App.openNotesPage();
-    else if (page === "record-editor") App.openRecordsPage();
-    else if (page === "voice-detail") App.backFromVoiceDetail();
-    else if (page === "settings-item") App.backFromSettingsItem();
-    else closePage();
-    return true;
+    return goBack();
   };
+
+  /* ---------- 返回历史 ----------
+     Back returns to the screen you were on before, like a browser. Every
+     navigation (openPage / showTab, outermost call only) pushes the screen it
+     left; going to the screen on top of the history pops it instead, so an
+     in-page back arrow or "save and return" does not leave a loop behind.
+     With no history, back goes to the home composer, and there it asks for a
+     second press within 2 s before the app closes. */
+
+  var backStack = [];
+  var shown = null;       // the screen as last navigated to
+  var navDepth = 0;
+  var backing = false;    // restoring a screen from the history: record nothing
+  var lastBackAt = 0;
+  var HISTORY_MAX = 50;
+  var EXIT_WINDOW_MS = 2000;
+
+  function screen() {
+    var page = state.page || null;
+    var item = null;
+    if (page === "settings-item" || page === "voice-detail") item = state.currentItem;
+    else if (page === "record-editor") item = state.recordEditId;
+    else if (page === "create-agent") item = state.editAgentId;
+    return {
+      page: page,
+      tab: page ? null : (state.tab || "chat"),
+      sessionId: page === "chat" && state.sessionId != null ? Number(state.sessionId) : null,
+      item: item == null || item === "" ? null : String(item),
+    };
+  }
+
+  function sameScreen(a, b) {
+    return !!a && !!b && a.page === b.page && a.tab === b.tab &&
+      a.sessionId === b.sessionId && a.item === b.item;
+  }
+
+  // A chat that got its id after it was shown (first message sent) is that chat now.
+  function noteScreen() {
+    if (!backing && navDepth === 0) shown = screen();
+  }
+
+  function track() {
+    var before = shown;
+    var after = screen();
+    shown = after;
+    if (backing || !before || sameScreen(before, after)) return;
+    var top = backStack[backStack.length - 1];
+    if (sameScreen(top, after)) { backStack.pop(); return; }
+    if (sameScreen(top, before)) return;
+    backStack.push(before);
+    if (backStack.length > HISTORY_MAX) backStack.shift();
+  }
+
+  function navigate(fn) {
+    navDepth++;
+    try { fn(); } finally { navDepth--; }
+    if (navDepth === 0) track();
+  }
+
+  function resetHistory() {
+    backStack = [];
+    shown = screen();
+  }
+
+  function finishBack() {
+    backing = false;
+    shown = screen();
+  }
+
+  function goBack() {
+    if (state.page === "voice-detail" && state.voicePlaying && window.Agent && window.Agent.stopAudio) {
+      window.Agent.stopAudio();
+      state.voicePlaying = false;
+    }
+    var target = backStack.pop();
+    if (!target) {
+      if (!isFreshChat()) { backing = true; App.newSession(); finishBack(); return true; }
+      if (Date.now() - lastBackAt < EXIT_WINDOW_MS) return false;
+      lastBackAt = Date.now();
+      App.placeholder(App.t("再按一次退出"));
+      return true;
+    }
+    backing = true;
+    if (target.page === "chat" && target.sessionId != null) {
+      call("session.list").then(function (result) {
+        var items = (result && result.sessions) || [];
+        var found = items.filter(function (s) { return Number(s.sessionId) === target.sessionId; })[0];
+        if (!found) return false;
+        return App.openSession(found.sessionId, found.stepIds || [], found.title, found.workspacePath, found.agentKind)
+          .then(function () { return true; });
+      }).catch(function () { return false; }).then(function (opened) {
+        finishBack();
+        if (!opened) goBack(); // deleted since: keep going back
+      });
+      return true;
+    }
+    try { showScreen(target); } finally { finishBack(); }
+    return true;
+  }
+
+  function showScreen(s) {
+    var p = s.page;
+    if (!p) showTab(s.tab || "chat");
+    else if (p === "chat") App.newSession();
+    else if (p === "notes" || p === "note-editor") App.openNotesPage();
+    else if (p === "records") App.openRecordsPage();
+    else if (p === "record-editor") App.openRecordEditor(s.item);
+    else if (p === "voice") App.openVoicePage();
+    else if (p === "voice-detail") App.openVoiceDetail(s.item);
+    else if (p === "settings") openPage("settings");
+    else if (p === "settings-item") App.openSettingsItem(s.item);
+    else if (p === "router") App.openRouterPage();
+    else if (p === "create-agent") App.openAgentEditor(s.item);
+    else showTab("chat");
+  }
 
   /* ---------- 导航 ---------- */
 
@@ -106,10 +199,21 @@
       if (raw) saved = JSON.parse(raw);
     } catch (e) { saved = null; }
     if (!saved || typeof saved !== "object") saved = {};
-    var knownTabs = ["chat", "agents", "create", "cloud", "profile"];
+    var knownTabs = ["chat", "agents", "cloud", "profile"];
     var tab = knownTabs.indexOf(saved.tab) >= 0 ? saved.tab : "chat";
     var page = typeof saved.page === "string" ? saved.page : null;
     var draft = typeof saved.draft === "string" ? saved.draft : "";
+    // The page stays hidden (body.booting) until the saved screen is back, so
+    // start-up never flashes the home composer first.
+    var revealed = false;
+    function reveal() {
+      if (revealed) return;
+      revealed = true;
+      document.body.classList.remove("booting");
+      resetHistory();
+      App.autoResizeInput();
+    }
+    setTimeout(reveal, 2000);
     // Home is a fresh composer: the first message goes through the router.
     App.newSession();
     $("input-textarea").value = draft;
@@ -117,7 +221,7 @@
     showTab(tab);
 
     function openSavedSession() {
-      if (!saved.sessionId) { showTab(tab); return; }
+      if (!saved.sessionId) { showTab(tab); reveal(); return; }
       call("session.list").then(function (result) {
         var items = (result && result.sessions) || [];
         var found = null;
@@ -125,11 +229,11 @@
           if (Number(items[i].sessionId) === Number(saved.sessionId)) { found = items[i]; break; }
         }
         if (!found) { showTab(tab); return; }
-        App.openSession(
+        return App.openSession(
           Number(found.sessionId), found.stepIds || [], found.title,
           found.workspacePath, found.agentKind,
         );
-      }).catch(function () { showTab(tab); });
+      }).catch(function () { showTab(tab); }).then(reveal);
     }
 
     if (page === "notes") App.openNotesPage();
@@ -147,13 +251,16 @@
       else openPage("settings");
     } else if (page === "chat" && tab === "chat") openSavedSession();
     else showTab(tab);
+    if (!(page === "chat" && tab === "chat")) reveal();
     App.autoResizeInput();
     persistUI();
   }
 
   // "chat" is the home composer (the chat page as it stands); the other tabs
   // are side pages reached from the sidebar.
-  function showTab(name) {
+  function showTab(name) { navigate(function () { showTabNow(name); }); }
+
+  function showTabNow(name) {
     state.dataReturnToChat = false;
     if (name === "chat") {
       toggleSidebar(false);
@@ -188,13 +295,9 @@
     return state.page === "chat" && !state.sessionId && !state.busy && state.messages.length === 0;
   }
 
-  // Sidebar 新对话: reuse an untouched composer, otherwise start one.
-  function goHome() {
-    if (isFreshChat()) { showTab("chat"); return; }
-    App.newSession();
-  }
+  function openPage(name) { navigate(function () { openPageNow(name); }); }
 
-  function openPage(name) {
+  function openPageNow(name) {
     state.page = name;
     if (name === "chat") state.tab = "chat";
     hideAllPages();
@@ -374,9 +477,10 @@
   }
 
   App.bindNavigationGesture = bindNavigationGesture;
+  App.goBack = goBack;
+  App.noteScreen = noteScreen;
   App.closeOverlay = closeOverlay;
   App.closePage = closePage;
-  App.goHome = goHome;
   App.openDataPage = openDataPage;
   App.openPage = openPage;
   App.openPanel = openPanel;

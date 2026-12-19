@@ -33,17 +33,25 @@
   function agentKindOf(agent) { return agent.id === "main" ? "chat" : agent.id; }
 
   /* The composer is shared by the main pages. On the chat page it talks to
-     the open chat; on a side page (智能体/创作/云盘/我的) it always starts a new
+     the open chat; on a side page (智能体/云盘/我的) it always starts a new
      one, addressed to state.sideAgent, and on 云盘 › 设备目录 bound to the
      folder being browsed. */
-  var COMPOSER_TABS = ["agents", "create", "cloud", "profile"];
+  var COMPOSER_TABS = ["agents", "cloud", "profile"];
 
   function onChatPage() { return state.page === "chat"; }
 
+  // On the settings page and the user guide the composer asks the app manager.
+  function onSettingsPage() {
+    return state.page === "settings" || (state.page === "settings-item" && state.currentItem === "guide");
+  }
+
   function syncComposer() {
-    var show = onChatPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
+    var show = onChatPage() || onSettingsPage() || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
+    $("input-textarea").placeholder = onSettingsPage()
+      ? App.t("问问应用管家…")
+      : App.t("说点什么，@ 指定智能体");
     syncSearchToggle();
     App.syncSendButton();
     syncAgentChip();
@@ -61,14 +69,17 @@
     return !onChatPage() || (!state.sessionId && !state.messages.length && !state.busy);
   }
 
-  function composerAgent() { return onChatPage() ? state.agentKind : state.sideAgent; }
+  function composerAgent() {
+    if (onSettingsPage()) return "manager";
+    return onChatPage() ? state.agentKind : state.sideAgent;
+  }
 
   // Start the new chat a side-page message asked for, then send it there.
   function sendFromSidePage() {
     var text = $("input-textarea").value.trim();
     if (!text) return;
     if (state.busy) { placeholder(App.t("当前对话还在进行，请稍后")); return; }
-    var kind = state.sideAgent;
+    var kind = composerAgent();
     var folder = composerFolder();
     state.sideAgent = "auto";
     if (kind === "operator" && !folder) {
@@ -135,15 +146,17 @@
   function syncAgentChip() {
     var folder = composerFolder();
     var label = "";
-    if (folder) {
+    if (onSettingsPage()) {
+      label = ""; // the placeholder already names the app manager
+    } else if (folder) {
       label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
     } else if (composerIsNew() && composerAgent() !== "auto" && !(onChatPage() && state.pendingWorkspacePath)) {
       // A folder chat always goes to the file agent; its badge already says so.
       label = App.t("交给 ") + (App.agentTitle(composerAgent()) || "Mobile Agent");
     }
     $("agent-chip").classList.toggle("hidden", !label);
-    // Only a chosen agent can be cleared; the folder follows the page.
-    $("agent-chip-clear").classList.toggle("hidden", !!folder);
+    // Only a chosen agent can be cleared; the folder and settings follow the page.
+    $("agent-chip-clear").classList.toggle("hidden", !!folder || onSettingsPage());
     $("agent-chip-label").textContent = label;
   }
 
@@ -159,7 +172,7 @@
 
   // "@query" alone in an unsent new chat's input lists the matching agents.
   function currentMention() {
-    if (!composerIsNew() || composerFolder() || (onChatPage() && state.pendingWorkspacePath)) return null;
+    if (!composerIsNew() || composerFolder() || onSettingsPage() || (onChatPage() && state.pendingWorkspacePath)) return null;
     var m = /^@(\S*)$/.exec($("input-textarea").value);
     return m ? m[1].toLowerCase() : null;
   }
@@ -231,43 +244,105 @@
   }
 
   var LONG_PRESS_MS = 450;
+  var CANCEL_SLIDE_PX = 80;   // slide this far up from the press point to arm "cancel"
+  var MIN_RECORD_MS = 700;    // shorter than this is treated as a slip, not speech
 
+  /* Hold-to-talk overlay: a timer while recording; sliding up arms cancel
+     (red, "release to cancel"), sliding back down disarms it. */
+  var voiceTimer = null;
+
+  function showVoiceOverlay() {
+    var started = Date.now();
+    state.voiceStartedAt = started;
+    setVoiceCancel(false);
+    $("voice-timer").textContent = "0:00";
+    $("voice-overlay").classList.remove("hidden");
+    $("input-wrap").classList.add("recording");
+    if (voiceTimer) clearInterval(voiceTimer);
+    voiceTimer = setInterval(function () {
+      var s = Math.floor((Date.now() - started) / 1000);
+      $("voice-timer").textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+    }, 250);
+  }
+
+  function hideVoiceOverlay() {
+    if (voiceTimer) { clearInterval(voiceTimer); voiceTimer = null; }
+    $("voice-overlay").classList.add("hidden");
+    $("input-wrap").classList.remove("recording");
+  }
+
+  function setVoiceCancel(on) {
+    if (state.voiceCancel === on && !$("voice-overlay").classList.contains("hidden")) return;
+    state.voiceCancel = on;
+    $("voice-overlay").classList.toggle("cancel", on);
+    $("voice-icon-use").setAttribute("href", on ? "#i-close" : "#i-mic");
+    $("voice-hint").textContent = on ? App.t("松开取消") : App.t("松开结束，上滑取消");
+  }
+
+  /* Long-press the input box to talk. While the box is not focused the touch
+     is ours (so Android's own text long-press, handles and menu never start):
+     a tap focuses the box, a hold records. Once the box is focused (typing),
+     touches behave as normal text editing. */
   function bindVoiceLongPress(node) {
-    var startX = 0, startY = 0;
+    var startX = 0, startY = 0, owned = false, moved = false;
     function cancelTimer() {
       if (state.voiceLongPressTimer) { clearTimeout(state.voiceLongPressTimer); state.voiceLongPressTimer = null; }
     }
+    function point(e) {
+      var touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+      return touch ? { x: touch.clientX, y: touch.clientY } : { x: e.clientX, y: e.clientY };
+    }
     function down(e) {
-      if (state.busy || state.voiceRecording) return;
-      var touch = e.touches && e.touches[0];
-      startX = touch ? touch.clientX : e.clientX;
-      startY = touch ? touch.clientY : e.clientY;
+      if (e.touches) {
+        owned = document.activeElement !== node;
+        if (!owned) return;
+        if (e.cancelable) e.preventDefault();
+      }
+      moved = false;
+      var p = point(e);
+      startX = p.x; startY = p.y;
       cancelTimer();
+      if (state.busy || state.voiceRecording) return;
       state.voiceLongPressTimer = setTimeout(function () {
         state.voiceLongPressTimer = null;
         beginVoiceRecording();
       }, LONG_PRESS_MS);
     }
     function move(e) {
-      if (!state.voiceLongPressTimer) return;
-      var touch = e.touches && e.touches[0];
-      var x = touch ? touch.clientX : e.clientX;
-      var y = touch ? touch.clientY : e.clientY;
-      if (Math.abs(x - startX) > 10 || Math.abs(y - startY) > 10) cancelTimer();
+      var p = point(e);
+      if (state.voiceRecording) {
+        if (e.cancelable) e.preventDefault(); // no scrolling while holding to talk
+        setVoiceCancel(startY - p.y > CANCEL_SLIDE_PX);
+        return;
+      }
+      if (Math.abs(p.x - startX) > 10 || Math.abs(p.y - startY) > 10) { moved = true; cancelTimer(); }
     }
-    function up() {
+    function end(e, tapAllowed) {
       cancelTimer();
-      if (state.voiceRecording) finishVoiceRecording();
+      var mine = owned;
+      owned = false;
+      if (state.voiceRecording) {
+        if (e && e.cancelable) e.preventDefault();
+        if (state.voiceCancel) cancelVoiceRecording();
+        else finishVoiceRecording();
+        return;
+      }
+      // A plain tap on a box we kept the touch from: focus it ourselves.
+      if (mine && tapAllowed && !moved) node.focus();
     }
-    node.addEventListener("touchstart", down, { passive: true });
-    node.addEventListener("touchmove", move, { passive: true });
-    node.addEventListener("touchend", up);
-    node.addEventListener("touchcancel", up);
+    node.addEventListener("touchstart", down, { passive: false });
+    node.addEventListener("touchmove", move, { passive: false });
+    node.addEventListener("touchend", function (e) { end(e, true); });
+    node.addEventListener("touchcancel", function (e) { end(e, false); });
     node.addEventListener("mousedown", down);
     node.addEventListener("mousemove", move);
-    node.addEventListener("mouseup", up);
-    node.addEventListener("mouseleave", up);
+    node.addEventListener("mouseup", function (e) { end(e, false); });
+    node.addEventListener("mouseleave", function (e) { end(e, false); });
+    node.addEventListener("contextmenu", function (e) {
+      if (state.voiceRecording || state.voiceLongPressTimer) e.preventDefault();
+    });
   }
+
 
   function beginVoiceRecording() {
     if (state.busy || state.voiceRecording) return;
@@ -279,19 +354,37 @@
     }
     state.voiceRecording = true;
     $("input-textarea").blur();
-    nativeCall("startRecording")().then(function () {
-      setVoiceStatus(App.t("录音中… 松开结束"));
-    }).catch(function (e) {
+    showVoiceOverlay();
+    // Release can come before the recorder is up: stop and cancel wait for this.
+    state.voiceStart = nativeCall("startRecording")().catch(function (e) {
       state.voiceRecording = false;
-      setVoiceStatus("");
+      hideVoiceOverlay();
       placeholder(e.message || App.t("录音启动失败"));
+      throw e;
     });
+  }
+
+  function cancelVoiceRecording(message) {
+    if (!state.voiceRecording) return;
+    state.voiceRecording = false;
+    hideVoiceOverlay();
+    if (message) placeholder(message);
+    (state.voiceStart || Promise.resolve()).then(function () {
+      if (window.Agent && window.Agent.cancelRecording) window.Agent.cancelRecording();
+    }).catch(function () {});
   }
 
   function finishVoiceRecording() {
     if (!state.voiceRecording) return;
+    if (Date.now() - (state.voiceStartedAt || 0) < MIN_RECORD_MS) {
+      cancelVoiceRecording(App.t("说话时间太短"));
+      return;
+    }
+    hideVoiceOverlay();
     setVoiceStatus(App.t("转写中…"));
-    nativeCall("stopRecording")().then(function (audio) {
+    (state.voiceStart || Promise.resolve()).then(function () {
+      return nativeCall("stopRecording")();
+    }).then(function (audio) {
       return call("voice.create", {
         audioPath: audio.audioPath,
         audioMime: audio.audioMime,

@@ -14,23 +14,13 @@
     $("sidebar-scrim").onclick = function () { App.toggleSidebar(false); };
     $("sidebar-settings-btn").onclick = App.openSettingsPage;
     $("profile-settings-btn").onclick = App.openSettingsPage;
-    each(".nav-item", function (node) {
-      if (node.dataset.tab === "chat") App.goHome();
-      else App.showTab(node.dataset.tab);
-    });
+    each(".nav-item", function (node) { App.showTab(node.dataset.tab); });
+    $("sidebar-search-input").oninput = App.filterConversations;
     $("router-history-btn").onclick = App.openRouterPage;
     $("agent-chip-clear").onclick = function () { App.setNewChatAgent("auto"); };
-    $("sidebar-note-btn").onclick = App.newNoteSession;
-    $("sidebar-record-btn").onclick = App.newRecordSession;
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
-    $("temp-chat-btn").onclick = function () { App.newSession(); placeholder(App.t("临时对话")); };
-    each(".search-btn", function () { placeholder(App.t("搜索未开放")); });
     $("footer-scan-btn").onclick = function () { placeholder(App.t("扫一扫未开放")); };
     $("notification-btn").onclick = function () { placeholder(App.t("通知未开放")); };
-    each(".profile-menu-item", function (node) {
-      if (node.id === "notes-menu-item" || node.id === "records-menu-item" || node.id === "my-voice-menu-item" || node.id === "assistant-menu-item") return;
-      placeholder(App.t("功能未开放"));
-    });
     $("notes-menu-item").onclick = App.openNotesPage;
     $("records-menu-item").onclick = App.openRecordsPage;
     $("my-voice-menu-item").onclick = App.openVoicePage;
@@ -42,8 +32,6 @@
     $("records-new-btn").onclick = function () { App.openRecordEditor(null); };
     $("record-editor-back-btn").onclick = App.openRecordsPage;
     $("record-save-btn").onclick = App.saveRecord;
-    $("sidebar-voice-btn").onclick = App.openVoicePage;
-    $("voice-create-entry").onclick = App.openVoicePage;
     $("voice-back-btn").onclick = App.closePage;
     $("voice-export-all-btn").onclick = function () { App.exportVoiceRecords([]); };
     $("voice-detail-back-btn").onclick = App.backFromVoiceDetail;
@@ -61,7 +49,11 @@
       each(".agent-category", function (n) { n.classList.remove("active"); });
       node.classList.add("active");
     });
-    $("create-agent-btn").onclick = function () { App.openAgentEditor(null); };
+    $("create-agent-btn").onclick = function () {
+      $("agents-more-menu").classList.add("hidden");
+      App.openAgentEditor(null);
+    };
+    $("agents-more-btn").onclick = function () { $("agents-more-menu").classList.toggle("hidden"); };
     $("agent-save-btn").onclick = App.saveAgent;
     $("router-back-btn").onclick = App.closePage;
     $("agent-picker").onclick = function (event) {
@@ -71,17 +63,10 @@
     App.bindRouterMic($("router-mic-btn"));
     $("agent-delete-btn").onclick = App.deleteAgent;
     $("agent-draft-btn").onclick = App.draftAgent;
-    App.bindFab($("ui-command-fab"));
     $("assistant-menu-item").onclick = App.openCommandSheet;
     $("command-cancel-btn").onclick = App.closeCommandSheet;
     $("command-run-btn").onclick = function () { App.runUiCommand($("command-input").value); };
     App.bindCommandMic($("command-mic-btn"));
-    each(".create-entry", function (node) {
-      if (node.id === "note-create-entry" || node.id === "record-create-entry" || node.id === "voice-create-entry") return;
-      placeholder(node.textContent + App.t(" 未开放"));
-    });
-    $("note-create-entry").onclick = App.newNoteSession;
-    $("record-create-entry").onclick = App.newRecordSession;
     each(".cloud-subtab", function (node) { App.switchCloudSub(node.dataset.sub); });
     $("cloud-up-btn").onclick = function () {
       var parts = state.cloudPath.split("/").filter(function (p) { return p; });
@@ -123,6 +108,12 @@
       if (!event.target.closest("#session-menu") && event.target !== $("chat-title")) {
         $("session-menu").classList.add("hidden");
       }
+      if (!event.target.closest("#more-menu") && !event.target.closest("#chat-more-btn")) {
+        $("more-menu").classList.add("hidden");
+      }
+      if (!event.target.closest("#agents-more-menu") && !event.target.closest("#agents-more-btn")) {
+        $("agents-more-menu").classList.add("hidden");
+      }
       if (!event.target.closest("#session-action-sheet") && !event.target.closest(".conversation-item")) {
         $("session-action-sheet").classList.add("hidden");
       }
@@ -135,7 +126,12 @@
       if (!event.target.closest(".conversation-wrap")) App.closeRevealedConversations();
     });
     $("speak-toggle").onclick = function () { App.openDataPage(this.dataset.target); };
-    $("chat-more-btn").onclick = function () { App.openPanel("more-menu"); };
+    // ··· drops its menu right under the button.
+    $("chat-more-btn").onclick = function () {
+      state.actionTargetId = state.sessionId;
+      state.actionTargetTitle = state.sessionTitle || App.t("这个会话");
+      $("more-menu").classList.toggle("hidden");
+    };
     function bindToggle(id, key) {
       var node = $(id);
       node.onclick = function () {
@@ -148,11 +144,6 @@
     // 智能搜索未接入联网搜索工具：置灰禁用，点击提示。
     $("smart-search-toggle").onclick = App.toggleSearch;
     $("search-chip-clear").onclick = App.toggleSearch;
-    each(".suggestion-chip", function (node) {
-      $("input-textarea").value = node.textContent;
-      App.updateComposerFromInput();
-      App.send();
-    });
     $("workstation-btn").onclick = function (event) {
       event.stopPropagation();
       $("workstation-menu").classList.toggle("hidden");
@@ -186,14 +177,7 @@
 
     each(".settings-row", function (node) { App.openSettingsItem(node.dataset.item); });
     $("back-btn").onclick = App.backFromSettingsItem;
-    $("more-btn").onclick = function () { $("danger-menu").classList.toggle("hidden"); };
-    each(".danger-action", function () { placeholder(App.t("风险操作未开放")); $("danger-menu").classList.add("hidden"); });
-
-    $("call-back-btn").onclick = App.closePage;
     $("agent-back-btn").onclick = App.closePage;
-    $("video-toggle").onclick = function () { placeholder(App.t("视频通话未开放")); };
-    $("mic-toggle").onclick = function () { placeholder(App.t("麦克风已切换")); };
-    $("end-call-btn").onclick = App.closePage;
 
     $("save-config-btn").onclick = App.saveConfig;
     $("provider-type-select").onchange = App.fillProviderJson;
@@ -216,6 +200,8 @@
 
   function init() {
     bindEvents();
+    App.applyDisplaySettings();
+    App.showAppVersion();
     App.resetSessionToggles();
     App.bindMermaidTouch();
     App.bindNavigationGesture();
@@ -251,13 +237,13 @@
       App.transport = createBridgeTransport();
     } else {
       setStatus(App.t("运行时不可用"), false);
+      document.body.classList.remove("booting");
       return;
     }
     App.restoreUI();
     App.loadAgents();
-    App.loadUiAssistant();
+    App.loadAppSettings();
     call("session.list")
-      .then(function () { setStatus(App.t("就绪"), true); })
       .catch(function () { setStatus(App.t("等待服务…"), false); });
     App.loadSessions();
   }

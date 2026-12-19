@@ -11,7 +11,7 @@
 
   function renderTrash(body) {
     call("trash.list").then(function (result) {
-      if (state.currentItem !== "trash") return;
+      if (!body.isConnected) return;
       var note = body.querySelector(".placeholder-note");
       body.textContent = "";
       var items = (result && result.sessions) || [];
@@ -92,7 +92,7 @@
   /* 记忆: what every agent knows about the user, across chats. */
   function renderMemorySettings(body) {
     Promise.all([call("config.get", {}), call("memory.list", {})]).then(function (results) {
-      if (state.currentItem !== "memory") return;
+      if (!body.isConnected) return;
       var enabled = !(results[0] && results[0].memory && results[0].memory.enabled === false);
       var items = (results[1] && results[1].items) || [];
       var note = body.querySelector(".placeholder-note");
@@ -203,8 +203,8 @@
   }
 
   function renderNewChatSettings(body) {
-    App.loadUiAssistant().then(function () {
-      if (state.currentItem !== "newChat") return;
+    App.loadAppSettings().then(function () {
+      if (!body.isConnected) return;
       var note = body.querySelector(".placeholder-note");
       body.textContent = "";
       var head = document.createElement("div");
@@ -232,69 +232,133 @@
     });
   }
 
-  function renderUiAssistantSettings(body) {
-    App.loadUiAssistant().then(function () {
-      if (state.currentItem !== "uiAssistant") return;
-      var note = body.querySelector(".placeholder-note");
-      body.textContent = "";
-      fillUiAssistantSettings(body);
-      if (note) body.appendChild(note);
-    });
+  /* Several parts on one settings page: a small heading, then a box that
+     the part's renderer fills (keeping the note placed in it). */
+  function addPart(body, title, noteText) {
+    var head = document.createElement("div");
+    head.className = "settings-sub-title";
+    head.textContent = title;
+    body.appendChild(head);
+    var box = document.createElement("div");
+    if (noteText) {
+      var note = document.createElement("p");
+      note.className = "placeholder-note";
+      note.textContent = noteText;
+      box.appendChild(note);
+    }
+    body.appendChild(box);
+    return box;
   }
 
-  function fillUiAssistantSettings(body) {
-    function section(text) {
-      var head = document.createElement("div");
-      head.className = "agent-tool-group";
-      head.textContent = text;
-      body.appendChild(head);
-    }
-    var showRow = document.createElement("label");
-    showRow.className = "theme-option";
-    var showText = document.createElement("span");
-    showText.textContent = App.t("显示悬浮按钮");
-    var show = document.createElement("input");
-    show.type = "checkbox";
-    show.checked = !!App.uiAssistant.fab;
-    show.dataset.ui = "show-fab";
-    show.setAttribute("aria-label", App.t("显示悬浮按钮"));
-    show.onchange = function () { App.saveUiAssistant({ fab: show.checked }); };
-    showRow.appendChild(showText);
-    showRow.appendChild(show);
-    body.appendChild(showRow);
-
-    section(App.t("轻点悬浮按钮时"));
-    [["sheet", App.t("打开指令面板（输入或按住说话）")], ["listen", App.t("直接开始听，再点一下结束")]].forEach(function (option) {
+  function choiceList(body, options, current, uiName, onPick) {
+    options.forEach(function (option) {
       var button = document.createElement("button");
-      button.className = "theme-option" + (App.uiAssistant.tap === option[0] ? " active" : "");
-      button.dataset.ui = "tap";
-      button.dataset.uiKey = option[0];
+      button.className = "theme-option" + (current === option[0] ? " active" : "");
+      button.dataset.ui = uiName;
+      button.dataset.uiKey = String(option[0]);
       button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
       button.firstChild.textContent = option[1];
       button.onclick = function () {
-        App.saveUiAssistant({ tap: option[0] });
-        body.querySelectorAll("[data-ui='tap']").forEach(function (node) {
+        body.querySelectorAll("[data-ui='" + uiName + "']").forEach(function (node) {
           node.classList.toggle("active", node === button);
         });
+        onPick(option[0]);
       };
       body.appendChild(button);
     });
+  }
 
-    var row = document.createElement("div");
-    row.className = "row";
-    var reset = document.createElement("button");
-    reset.className = "ghost";
-    reset.dataset.ui = "reset-position";
-    reset.textContent = App.t("重置按钮位置");
-    reset.onclick = function () { App.saveUiAssistant({ side: null, y: null }); placeholder(App.t("已重置")); };
-    var open = document.createElement("button");
-    open.className = "primary";
-    open.dataset.ui = "open-assistant";
-    open.textContent = App.t("打开界面助手");
-    open.onclick = App.openCommandSheet;
-    row.appendChild(reset);
-    row.appendChild(open);
-    body.appendChild(row);
+  /* 字号: the WebView's text zoom, kept on this device. */
+  var FONT_KEY = "ui.fontSize";
+
+  function fontSize() {
+    try { return Number(localStorage.getItem(FONT_KEY)) || 100; } catch (e) { return 100; }
+  }
+
+  function setFontSize(percent) {
+    try { localStorage.setItem(FONT_KEY, String(percent)); } catch (e) {}
+    if (window.Agent && window.Agent.setTextZoom) window.Agent.setTextZoom(percent);
+  }
+
+  /* 个性化: which parts of a chat show. Kept on this device, applied as body classes. */
+  var DISPLAY_KEY = "ui.display";
+  var DISPLAY_OPTIONS = [
+    ["system", "hide-system", App.t("显示系统提示")],
+    ["thinking", "hide-thinking", App.t("显示思考过程")],
+    ["tools", "hide-tools", App.t("显示工具调用")],
+    ["deepThink", "hide-deep-think", App.t("显示深度思考按钮")],
+  ];
+
+  function displaySettings() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(DISPLAY_KEY) || "{}") || {}; } catch (e) {}
+    var out = {};
+    DISPLAY_OPTIONS.forEach(function (o) {
+      // The deep-thinking button is hidden unless turned on (deep thinking itself stays on).
+      out[o[0]] = o[0] === "deepThink" ? saved[o[0]] === true : saved[o[0]] !== false;
+    });
+    return out;
+  }
+
+  function applyDisplaySettings() {
+    var shown = displaySettings();
+    DISPLAY_OPTIONS.forEach(function (o) { document.body.classList.toggle(o[1], !shown[o[0]]); });
+  }
+
+  function renderPersonalize(body) {
+    var shown = displaySettings();
+    var head = document.createElement("div");
+    head.className = "settings-sub-title";
+    head.textContent = App.t("对话里显示");
+    body.appendChild(head);
+    DISPLAY_OPTIONS.forEach(function (o) {
+      var row = document.createElement("label");
+      row.className = "theme-option";
+      var text = document.createElement("span");
+      text.textContent = o[2];
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = shown[o[0]];
+      box.dataset.ui = "show-" + o[0];
+      box.setAttribute("aria-label", o[2]);
+      box.onchange = function () {
+        var next = displaySettings();
+        next[o[0]] = box.checked;
+        try { localStorage.setItem(DISPLAY_KEY, JSON.stringify(next)); } catch (e) {}
+        applyDisplaySettings();
+      };
+      row.appendChild(text);
+      row.appendChild(box);
+      body.appendChild(row);
+    });
+    renderNewChatSettings(addPart(body, App.t("新对话"),
+      App.t("从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。")));
+  }
+
+  /* 关于 */
+  // The source lives on GitHub (Gitee is only a mirror).
+  var REPO_URL = "https://github.com/wingdever/mobile-agent";
+
+  function openUrl(url) {
+    if (!window.Agent || !window.Agent.openUrl) { placeholder(url); return; }
+    nativeCall("openUrl")(url).then(function (result) {
+      if (!result || !result.ok) placeholder(App.t("无法打开链接：") + url);
+    }).catch(showError);
+  }
+
+  function showAppVersion() {
+    var node = $("app-version");
+    if (!node || !window.Agent || !window.Agent.appInfo) return;
+    try { node.textContent = "v" + JSON.parse(window.Agent.appInfo()).versionName; } catch (e) {}
+  }
+
+  function renderGuide(body) {
+    var box = document.createElement("div");
+    var text = "";
+    try { text = window.Agent && window.Agent.guide ? window.Agent.guide() : ""; } catch (e) {}
+    if (text) App.renderMarkdown(box, text);
+    else box.textContent = App.t("使用指南暂不可用");
+    body.appendChild(box);
   }
 
   /* ---------- 设置 ---------- */
@@ -305,16 +369,18 @@
   }
 
   function openSettingsItem(name, sub) {
+    // About › source opens in the browser; it is not a page. Updates is not built yet.
+    if (name === "updates") return;
+    if (name === "source") { openUrl(REPO_URL); return; }
     state.currentItem = name;
-    // Rows keyed by an id (provider/serving/roadmap) show their label, not the key.
+    // Rows keyed by an id (provider/serving/...) show their label, not the key.
     var row = document.querySelector('.settings-row[data-item="' + name + '"]');
-    $("settings-item-title").textContent = row ? row.textContent.trim() : name;
+    $("settings-item-title").textContent = row ? row.firstChild.textContent.trim() : name;
     var body = $("settings-item-body");
     body.textContent = "";
     var note = document.createElement("p");
     note.className = "placeholder-note";
     if (name === "provider") {
-      $("danger-menu").classList.add("hidden");
       if (sub) state.providerSub = sub;
       App.openPage("settings-item");
       loadProviders().then(function () {
@@ -329,29 +395,28 @@
       servingButton.onclick = function () { App.openPanel("settings-panel"); loadServing(); };
       body.appendChild(servingButton);
       note.textContent = App.t("开启后可通过 HTTP/SSE 对外提供运行时");
-    } else if (name === "trash") {
-      renderTrash(body);
-      note.textContent = App.t("应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。");
+    } else if (name === "data") {
+      renderMemorySettings(addPart(body, App.t("记忆"),
+        App.t("开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。")));
+      renderTrash(addPart(body, App.t("回收站"),
+        App.t("应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。")));
+      App.openPage("settings-item");
+      return;
+    } else if (name === "personalize") {
+      renderPersonalize(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "guide") {
+      renderGuide(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "字号") {
+      choiceList(body, [[90, App.t("小")], [100, App.t("标准")], [115, App.t("大")], [130, App.t("特大")]],
+        fontSize(), "font-size", setFontSize);
+      note.textContent = App.t("调整应用内文字的大小");
     } else if (name === "语言") {
       renderLanguageSettings(body);
       note.textContent = App.t("切换后界面会重新加载");
-    } else if (name === "memory") {
-      renderMemorySettings(body);
-      note.textContent = App.t("开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。");
-    } else if (name === "newChat") {
-      renderNewChatSettings(body);
-      note.textContent = App.t("从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。");
-    } else if (name === "uiAssistant") {
-      renderUiAssistantSettings(body);
-      note.textContent = App.t("界面助手按你的指令操作本应用；工具审批等受保护的按钮只能由你本人点击。");
-    } else if (name === "roadmap") {
-      var callEntry = document.createElement("button");
-      callEntry.className = "primary";
-      callEntry.dataset.ui = "call";
-      callEntry.textContent = App.t("语音通话（开发中）");
-      callEntry.onclick = function () { App.openPage("call"); };
-      body.appendChild(callEntry);
-      note.textContent = App.t("开发路线图：语音/视频通话、智能体与创作能力规划中；通话入口暂置于此。");
     } else if (name === "背景") {
       var options = [["system", App.t("跟随系统")], ["light", App.t("浅色模式")], ["dark", App.t("深色模式")]];
       options.forEach(function (option) {
@@ -371,19 +436,16 @@
       });
       note.textContent = App.t("选择应用的显示背景");
     } else {
-      note.textContent = name + App.t("（该项设置内容）");
+      // Not a settings item (e.g. one kept in an old saved UI state).
+      App.openPage("settings");
+      return;
     }
     body.appendChild(note);
-    $("danger-menu").classList.add("hidden");
     App.openPage("settings-item");
   }
 
   function backFromSettingsItem() {
-    $("settings-item-page").classList.add("hidden");
-    $("settings-page").classList.remove("hidden");
-    state.page = "settings";
-    $("danger-menu").classList.add("hidden");
-    App.persistUI();
+    App.openPage("settings");
   }
 
   var PROVIDER_TYPES = [
@@ -801,10 +863,12 @@
     window.Agent.setServing($("serving-enabled").checked, id);
   }
 
+  App.applyDisplaySettings = applyDisplaySettings;
   App.backFromSettingsItem = backFromSettingsItem;
   App.fillProviderJson = fillProviderJson;
   App.openSettingsItem = openSettingsItem;
   App.openSettingsPage = openSettingsPage;
   App.saveConfig = saveConfig;
+  App.showAppVersion = showAppVersion;
   App.toggleServing = toggleServing;
 })(window.App = window.App || {});

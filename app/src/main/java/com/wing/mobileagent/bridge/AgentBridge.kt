@@ -230,6 +230,14 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         pendingAudioPath = null
     }
 
+    /** Hold-to-talk released over "cancel": stop and throw the audio away. */
+    @JavascriptInterface
+    fun cancelRecording() {
+        host.audioRecorder.stop()
+        pendingAudioPath?.let { name -> runCatching { host.voiceStore.resolveAudio(name).delete() } }
+        pendingAudioPath = null
+    }
+
     @JavascriptInterface
     fun openAppSettings(callbackId: String) {
         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
@@ -242,6 +250,43 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         emit(callbackId, RpcEvent("result", buildJsonObject {
             put("result", buildJsonObject { put("ok", opened) })
         }))
+    }
+
+    /** Settings › About: the installed version. */
+    @JavascriptInterface
+    fun appInfo(): String {
+        val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        return buildJsonObject {
+            put("versionName", info.versionName ?: "")
+            put("versionCode", if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong())
+        }.toString()
+    }
+
+    /** Settings › About: the user guide, in the app's language. */
+    @JavascriptInterface
+    fun guide(): String {
+        val file = tr("docs/app-guide.zh.md", "docs/app-guide.md")
+        return appContext.assets.open(file).use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+
+    /** Opens an https link in the browser (the WebView itself never navigates away). */
+    @JavascriptInterface
+    fun openUrl(url: String, callbackId: String) {
+        val uri = Uri.parse(url)
+        val opened = uri.scheme == "https" && runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, uri)
+            if (context is Activity) context.startActivity(intent)
+            else appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        emit(callbackId, RpcEvent("result", buildJsonObject {
+            put("result", buildJsonObject { put("ok", opened) })
+        }))
+    }
+
+    /** Settings › Font size: scales the page's text (percent of normal). */
+    @JavascriptInterface
+    fun setTextZoom(percent: Int) {
+        webView.post { webView.settings.textZoom = percent.coerceIn(80, 150) }
     }
 
     @JavascriptInterface

@@ -1,0 +1,8 @@
+{
+  "name": "Translate",
+  "name_zh": "中英翻译",
+  "description": "Translates between Chinese and English. For: translating a word, sentence or passage either way; not for: other questions (it replies with the translation only)",
+  "description_zh": "在中文与英文之间互译。用于：把词、句子或段落译成另一种语言；不用于：其它问答（只回复译文）",
+  "identity": "",
+  "persona": ""
+}

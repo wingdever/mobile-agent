@@ -72,10 +72,20 @@
     return typeof value === "string" ? value : "";
   }
 
+  // A short popup over whatever page is open; errors (ok false) stay longer.
+  var toastTimer = null;
+
   function setStatus(text, ok) {
-    var node = $("status-row");
+    var node = $("toast");
+    if (!node || !text) return;
+    if (toastTimer) clearTimeout(toastTimer);
     node.textContent = text;
-    node.style.color = ok ? "var(--ok)" : "var(--muted)";
+    node.classList.toggle("error", !ok);
+    node.classList.remove("hidden", "fading");
+    toastTimer = setTimeout(function () {
+      node.classList.add("fading");
+      toastTimer = setTimeout(function () { node.classList.add("hidden"); toastTimer = null; }, 200);
+    }, ok ? 2200 : 4000);
   }
 
   function placeholder(text) {

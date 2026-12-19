@@ -64,10 +64,6 @@ class AppTools(
         /** What each setting means, for the model and the approval text. */
         private val SETTING_LABELS get() = mapOf(
             "chat.newAgent" to tr("新对话的第一条消息交给谁：auto=自动选择（先路由），main=直接用「对话」", "Who gets the first message of a new chat: auto = choose automatically (route first), main = always \"Chat\""),
-            "uiAssistant.fab" to tr("是否显示界面助手悬浮按钮：true/false", "Show the UI Assistant floating button: true/false"),
-            "uiAssistant.tap" to tr("轻点悬浮按钮：sheet=打开指令面板，listen=直接开始听", "Tapping the floating button: sheet = open the command panel, listen = start listening right away"),
-            "uiAssistant.side" to tr("悬浮按钮停靠：left/right", "Floating button side: left/right"),
-            "uiAssistant.y" to tr("悬浮按钮纵向位置 0–1（0 为顶部）；null 恢复默认", "Floating button height 0–1 (0 is the top); null resets it"),
         )
     }
 

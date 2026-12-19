@@ -11,11 +11,16 @@
   var dark = setting === "dark" || (setting === "system" && window.matchMedia &&
     window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  // Settings › Font size (percent), applied before the first paint.
+  try {
+    var zoom = Number(localStorage.getItem("ui.fontSize")) || 100;
+    if (zoom !== 100 && window.Agent && window.Agent.setTextZoom) window.Agent.setTextZoom(zoom);
+  } catch (e) {}
 })();
 </script>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="booting">
 <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
   <symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
@@ -58,31 +63,20 @@
   <symbol id="i-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.3A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7c1 0 2-.2 2.8-.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 10h18M3 15h18M9 10v10" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="14" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 10h8M9 14h8M9 18h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
 </svg>
 
 <div id="app-shell">
 
   <aside id="sidebar" data-ui-layer="sidebar">
-    <div id="sidebar-actions">
-      <nav id="sidebar-nav">
-        <button class="nav-item" data-tab="chat" data-ui="nav" data-ui-key="chat"><svg class="icon nav-icon"><use href="#i-plus"/></svg><span class="nav-label">新对话</span></button>
-        <button class="nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents"><svg class="icon nav-icon"><use href="#i-sparkle"/></svg><span class="nav-label">智能体</span></button>
-        <button class="nav-item" data-tab="create" data-ui="nav" data-ui-key="create"><svg class="icon nav-icon"><use href="#i-edit"/></svg><span class="nav-label">创作</span></button>
-        <button class="nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud"><svg class="icon nav-icon"><use href="#i-cloud"/></svg><span class="nav-label">云盘</span></button>
-      </nav>
-      <div class="sidebar-action-row">
-        <button id="sidebar-note-btn" class="note-btn"><svg class="icon"><use href="#i-bulb"/></svg> 灵感记忆</button>
-        <button id="sidebar-record-btn" class="record-btn"><svg class="icon"><use href="#i-paste"/></svg> 日常记录</button>
-        <button id="sidebar-voice-btn" class="voice-btn"><svg class="icon"><use href="#i-mic"/></svg> 语音转写</button>
-      </div>
-      <div class="sidebar-action-row">
-        <button id="temp-chat-btn">临时对话</button>
-        <button id="sidebar-search-btn" class="search-btn"><svg class="icon"><use href="#i-search"/></svg> 搜索</button>
-      </div>
+    <div id="sidebar-search">
+      <svg class="icon small"><use href="#i-search"/></svg>
+      <input id="sidebar-search-input" type="search" placeholder="搜索对话" autocomplete="off">
     </div>
     <div id="sidebar-sections">
       <div id="sidebar-conversation-list" class="conversation-list"></div>
+      <p id="sidebar-search-empty" class="placeholder-note hidden">没有匹配的对话</p>
     </div>
     <div id="sidebar-footer">
       <button id="account-btn" class="nav-item" data-tab="profile" data-ui="nav" data-ui-key="profile"><span id="account-avatar">A</span><span id="account-name">用户</span></button>
@@ -103,11 +97,14 @@
         <header class="page-topbar">
           <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">智能体</span>
-          <button id="router-history-btn" class="ghost topbar-link">路由记录</button>
+          <button id="router-history-btn" class="icon-btn" aria-label="路由记录" title="路由记录"><svg class="icon"><use href="#i-table"/></svg></button>
+          <button id="agents-more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+          <div id="agents-more-menu" class="dropdown-menu hidden">
+            <button id="create-agent-btn" class="dropdown-item" data-ui="menu-item" data-ui-key="创建智能体">创建智能体</button>
+          </div>
         </header>
         <div class="placeholder-page">
           <div class="agents-search"><svg class="icon"><use href="#i-search"/></svg> 搜索智能体</div>
-          <button id="create-agent-btn"><svg class="icon"><use href="#i-plus"/></svg> 创建智能体</button>
           <div class="agent-category-tabs">
             <button class="agent-category active" data-ui="category" data-ui-key="工作">工作</button>
             <button class="agent-category" data-ui="category" data-ui-key="学习">学习</button>
@@ -116,30 +113,6 @@
           </div>
           <!-- 由 agent.list 渲染（js/agents.js renderAgentGrid）；来源为 assets/agents 与 filesDir/agents。 -->
           <div class="agent-grid" id="agent-grid"></div>
-        </div>
-      </section>
-
-      <section id="create-tab" class="tab-page hidden">
-        <header class="page-topbar">
-          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
-          <span class="topbar-title">创作</span>
-        </header>
-        <div class="placeholder-page">
-          <p class="slogan">把想象变成作品</p>
-          <div class="create-grid">
-            <button class="create-entry" data-ui="create-entry" data-ui-key="mermaid">mermaid</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="svg">svg</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="markdown">markdown</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="html">html</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="skill">skill</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="knowledge">knowledge</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="music">music</button>
-            <button class="create-entry" data-ui="create-entry" data-ui-key="3d-model">3d-model</button>
-            <button id="note-create-entry" class="create-entry" data-create="note" data-ui="create-entry" data-ui-key="note">note</button>
-            <button id="record-create-entry" class="create-entry" data-create="record" data-ui="create-entry" data-ui-key="record">record</button>
-            <button id="voice-create-entry" class="create-entry" data-create="voice" data-ui="create-entry" data-ui-key="voice">voice</button>
-          </div>
-          <p class="placeholder-note">其余创作入口未开放</p>
         </div>
       </section>
 
@@ -255,20 +228,15 @@
         <div id="profile-header">
           <span id="profile-avatar">A</span>
           <span id="profile-name">用户</span>
-          <span id="profile-number">用户号：—</span>
-          <button id="edit-profile-btn">编辑资料</button>
-          <button id="profile-settings-btn" class="settings-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
         </div>
         <div id="profile-menu">
-          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="我的智能体">我的智能体</button>
-          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="我的收藏">我的收藏</button>
-          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="创作历史">创作历史</button>
-          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="对话历史">对话历史</button>
-          <button class="profile-menu-item" data-ui="menu-item" data-ui-key="使用额度">使用额度</button>
+          <button class="profile-menu-item nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents">智能体</button>
+          <button class="profile-menu-item nav-item" data-tab="cloud" data-ui="nav" data-ui-key="cloud">云盘</button>
           <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆">灵感记忆</button>
           <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录">日常记录</button>
-          <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="我的声音">我的声音</button>
+          <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="语音转写">语音转写</button>
           <button id="assistant-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="界面助手">界面助手</button>
+          <button id="profile-settings-btn" class="profile-menu-item" data-ui="menu-item" data-ui-key="设置">设置</button>
         </div>
       </section>
 
@@ -355,7 +323,7 @@
       <section id="chat-page" class="down-page hidden">
         <header id="chat-topbar">
           <button id="chat-fold-btn" class="fold-btn icon-btn" aria-label="展开侧栏"><svg class="icon"><use href="#i-menu"/></svg></button>
-          <button id="chat-new-btn" class="new-chat-btn icon-btn" aria-label="新建对话"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button id="chat-new-btn" class="new-chat-btn icon-btn" aria-label="新建对话" data-ui="nav" data-ui-key="chat"><svg class="icon"><use href="#i-plus"/></svg></button>
           <div class="chat-heading">
             <span id="chat-title">Mobile Agent</span>
             <span id="chat-workspace" class="hidden"></span>
@@ -368,17 +336,16 @@
           </div>
           <button id="speak-toggle" class="icon-btn hidden" aria-label="查看数据" title="查看数据"><svg class="icon"><use href="#i-folder"/></svg></button>
           <button id="chat-more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+          <div id="more-menu" class="dropdown-menu hidden">
+            <button class="session-menu-item" data-action="rename" data-ui="menu-item" data-ui-key="重命名">重命名</button>
+            <button class="session-menu-item danger" data-action="delete" data-ui="menu-item" data-ui-key="删除">删除</button>
+          </div>
         </header>
         <div id="message-list">
           <div id="welcome-state">
             <div id="welcome-avatar">A</div>
             <div id="welcome-title">想做点什么？</div>
             <div id="welcome-hint">自动交给合适的智能体 · 输入 @ 指定 · 长按输入框录音</div>
-            <div id="suggestions">
-              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="帮我写一段周报">帮我写一段周报</button>
-              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="解释一个概念">解释一个概念</button>
-              <button class="suggestion-chip" data-ui="suggestion" data-ui-key="整理一份计划">整理一份计划</button>
-            </div>
           </div>
         </div>
         <!-- 工作站 / 项目 are not wired up yet: kept, hidden until they are. -->
@@ -402,28 +369,28 @@
           <span id="settings-title">设置</span>
         </header>
         <div id="settings-groups">
-          <div id="status-row">连接中…</div>
+          <div class="settings-section-title">个人</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="形象" data-ui="item" data-ui-key="形象">形象 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="声音" data-ui="item" data-ui-key="声音">声音 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="语言" data-ui="item" data-ui-key="语言">语言 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="字号" data-ui="item" data-ui-key="字号">字号 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="背景" data-ui="item" data-ui-key="背景">背景 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="provider" data-ui="item" data-ui-key="provider"><span>Provider 配置</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="data" data-ui="item" data-ui-key="data"><span>数据</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
+          <div class="settings-section-title">应用</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="provider" data-ui="item" data-ui-key="provider">Provider 配置 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving">对外服务 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="trash" data-ui="item" data-ui-key="trash">回收站 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="memory" data-ui="item" data-ui-key="memory">记忆 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="newChat" data-ui="item" data-ui-key="newChat">新对话 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="uiAssistant" data-ui="item" data-ui-key="uiAssistant">界面助手 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="语言" data-ui="item" data-ui-key="语言"><span>语言</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="背景" data-ui="item" data-ui-key="背景"><span>背景</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="字号" data-ui="item" data-ui-key="字号"><span>字号</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="personalize" data-ui="item" data-ui-key="personalize"><span>个性化</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
+          <div class="settings-section-title">连接</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="账号与安全" data-ui="item" data-ui-key="账号与安全">账号与安全 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="隐私" data-ui="item" data-ui-key="隐私">隐私 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="通知" data-ui="item" data-ui-key="通知">通知 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="帮助与反馈" data-ui="item" data-ui-key="帮助与反馈">帮助与反馈 <svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="roadmap" data-ui="item" data-ui-key="roadmap">开发路线图 <svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+          </div>
+          <div class="settings-section-title">关于</div>
+          <div class="settings-group">
+            <!-- Not built yet: shown greyed out, with the installed version. -->
+            <button class="settings-row" data-item="updates" data-ui="item" data-ui-key="updates" disabled><span>检查更新</span><span id="app-version" class="settings-value"></span></button>
+            <button class="settings-row" data-item="source" data-ui="item" data-ui-key="source"><span>源代码</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="guide" data-ui="item" data-ui-key="guide"><span>使用指南</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
         </div>
       </section>
@@ -432,26 +399,8 @@
         <header id="settings-item-topbar">
           <button id="back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
           <span id="settings-item-title"></span>
-          <button id="more-btn" class="more-btn icon-btn" aria-label="更多"><svg class="icon"><use href="#i-more"/></svg></button>
         </header>
         <div id="settings-item-body"></div>
-        <div id="danger-menu" class="hidden">
-          <button class="danger-action" data-ui="danger" data-ui-key="清空该项数据">清空该项数据</button>
-          <button class="danger-action" data-ui="danger" data-ui-key="恢复默认设置">恢复默认设置</button>
-        </div>
-      </section>
-
-      <section id="call-page" class="down-page hidden">
-        <header class="page-topbar">
-          <button id="call-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
-        </header>
-        <div id="call-avatar">A</div>
-        <div id="call-status">正在通话…</div>
-        <div class="call-controls">
-          <button id="video-toggle">视频通话</button>
-          <button id="mic-toggle">麦克风</button>
-          <button id="end-call-btn">挂断</button>
-        </div>
       </section>
 
       <section id="router-page" class="down-page hidden">
@@ -501,6 +450,15 @@
 
     </div>
 
+    <!-- Hold-to-talk: shown while the input box is long-pressed; slide up to cancel. -->
+    <div id="voice-overlay" class="hidden" aria-live="polite">
+      <div id="voice-card">
+        <div id="voice-icon"><svg class="icon"><use id="voice-icon-use" href="#i-mic"/></svg></div>
+        <div id="voice-timer">0:00</div>
+        <div id="voice-hint">松开结束，上滑取消</div>
+      </div>
+    </div>
+
     <!-- Shared by every main page: on the chat page it talks to the open chat;
          elsewhere it starts a new one (on 云盘 › 设备目录, bound to that folder). -->
     <div id="composer" class="mode-normal">
@@ -518,8 +476,6 @@
         </div>
       </div>
     </div>
-
-    <button id="ui-command-fab" aria-label="语音操控"><svg class="icon"><use href="#i-mic"/></svg></button>
   </div>
 
   <div id="overlay" class="hidden" data-ui-layer="overlay">
@@ -530,12 +486,6 @@
       <button class="attachment-item" data-kind="camera" data-ui="attach" data-ui-key="camera">拍照</button>
       <button class="attachment-item" data-kind="voice" data-ui="attach" data-ui-key="voice">语音输入</button>
       <button class="attachment-item" data-kind="video" data-ui="attach" data-ui-key="video">视频输入</button>
-    </div>
-    <div id="more-menu" class="hidden">
-      <button class="more-menu-item" data-ui="menu-item" data-ui-key="重命名">重命名</button>
-      <button class="more-menu-item" data-ui="menu-item" data-ui-key="删除">删除</button>
-      <button class="more-menu-item" data-ui="menu-item" data-ui-key="分享">分享</button>
-      <button class="more-menu-item" data-ui="menu-item" data-ui-key="导出">导出</button>
     </div>
     <div id="settings-panel" class="hidden">
       <h3>Provider 配置（高级 JSON）</h3>
@@ -615,6 +565,8 @@
   </div>
   <!-- Outside every UI layer on purpose: the assistant never sees or touches it. -->
   <div id="command-status" class="hidden"></div>
+  <!-- Short messages from anywhere in the app (App.setStatus / App.placeholder). -->
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
 
   <div id="permission-modal" class="hidden" data-ui-layer="modal:permission" data-ui-protected>
     <section class="panel">

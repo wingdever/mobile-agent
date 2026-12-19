@@ -172,7 +172,7 @@ flowchart LR
 | `fs.read` | 读 workspace 文件；传目录时返回 `entries`（name/isDirectory/size） |
 | `app.storage` | 浏览应用私有目录 `filesDir`；`op` 为 `list`/`read`，供应用内存储子页使用 |
 | `storage.access` | 浏览 SAF 授权的本机目录；`op` 为 `status`/`list`/`read`/`import` |
-| `config.get` / `config.set` | 应用设置（`AppSettings`，SharedPreferences `app_settings`）：按组读写，只认声明过的键与取值，整包校验后才写；`null` 恢复默认。现有组 `chat`：`newAgent`（`auto`/`main`，新对话是否先过路由）；`uiAssistant`：`fab`（显示悬浮按钮）、`tap`（`sheet`/`listen`）、`side`（`left`/`right`）、`y`（0–1） |
+| `config.get` / `config.set` | 应用设置（`AppSettings`，SharedPreferences `app_settings`）：按组读写，只认声明过的键与取值，整包校验后才写；`null` 恢复默认。现有组 `chat`：`newAgent`（`auto`/`main`，新对话是否先过路由）；`ui`：`language`（`en`/`zh`）；`memory`：`enabled` |
 | `config.providers.get` / `.upsert` | provider 配置读写 |
 | `config.providers.presets` | 按 `type` 返回内置供应商预设清单（name/base_url/model），供 UI 新建 provider 时带出默认值 |
 | `voice.create` / `voice.list` / `voice.get` / `voice.transcribe` / `voice.update` / `voice.delete` | 语音转写记录的增删改查与转写 |
@@ -195,7 +195,7 @@ flowchart LR
 - **应用内编辑**（`AgentStudio`）：只写 `filesDir/agents/<id>/`，三个文件先写入临时目录再整体换入；表单不展示的字段（provider/model/persona…）原样保留；工具须在 `ToolCatalog.describe()` 内，`*.delete` 缺省 `ask`；`auto` 为保留 id。H5：「创建智能体」页新建（可先 AI 起草），长按智能体卡片编辑。
 - **应用管家**（内置 profile `manager`，工具组 `app.*`，`AppTools`）：直接调用功能而非操作界面。`app.settings.get/set`（`AppSettings` 白名单内的键）、`app.agents.list/get/save/delete`（复用 `AgentStudio`）、`app.sessions.list/rename/trash/restore`、`app.trash.list`、`app.storage`，外加 note.* / record.*。读取 allow，修改一律 ask；审批文本由工具生成可读摘要，批量移入回收站时逐条列出标题。不能修改 `manager` / `operator` 自身，也不能给任何智能体添加 `app.*` / `ui.*`（只能由用户在编辑页添加，AI 起草也不会提议）；碰不到 API Key、device-link 与对外服务。审批弹窗为 protected，界面助手与 device-link 都无法代为批准。管家一轮结束后 H5 重新读取设置与智能体列表。
 - **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；自 11 起导出 schema 到 `app/schemas/`，之后的迁移可据此校验）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list/restore/purge`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
-- **界面助手**（`AgentCore.command`）：隐藏 profile `operator` 只有 `ui.view` / `ui.act`（`UiTools`，经 `H5UiBridge` 读写本应用 H5，文本格式同桌面 `phone_ui_*`），每条指令一个临时循环，最多 15 轮。H5 悬浮按钮（可拖动，松手吸附左右边缘，位置存 `config.uiAssistant`；轻点按设置打开指令面板或直接开始听；可在 设置 › 界面助手 隐藏，「我的」页另有入口）打开 `sheet:command`（输入或按住说话），执行前先关闭 sheet；只含标点的转写（静音）不执行，进度显示在层外的状态条（不在 UI 树里，助手看不到也点不到）。工具审批弹窗为 protected，助手无法自行批准。
+- **界面助手**（`AgentCore.command`）：隐藏 profile `operator` 只有 `ui.view` / `ui.act`（`UiTools`，经 `H5UiBridge` 读写本应用 H5，文本格式同桌面 `phone_ui_*`），每条指令一个临时循环，最多 15 轮。「我的」页的「界面助手」打开 `sheet:command`（输入或按住说话），执行前先关闭 sheet；只含标点的转写（静音）不执行，进度显示在层外的状态条（不在 UI 树里，助手看不到也点不到）。工具审批弹窗为 protected，助手无法自行批准。
 
 ## 6.2 UI 树（device-link）
 

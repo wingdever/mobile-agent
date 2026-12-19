@@ -592,6 +592,7 @@
   App.copyText = copyText;
   App.findToolCall = findToolCall;
   App.flushRender = flushRender;
+  App.renderMarkdown = renderMarkdown;
   App.renderMessages = renderMessages;
   App.rotateMermaidViewer = rotateMermaidViewer;
   App.routeNote = routeNote;

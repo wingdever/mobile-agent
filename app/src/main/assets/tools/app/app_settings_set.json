@@ -7,8 +7,8 @@
     "properties": {
       "group": {
         "type": "string",
-        "description": "Settings group, e.g. chat, uiAssistant",
-        "description_zh": "设置组，如 chat、uiAssistant"
+        "description": "Settings group, e.g. chat, memory",
+        "description_zh": "设置组，如 chat、memory"
       },
       "key": {
         "type": "string",

@@ -18,7 +18,7 @@ class AppSettingsTest {
     }
 
     private fun payload(json: String) = JsonCodec.json.parseToJsonElement(json) as JsonObject
-    private fun AppSettings.ui() = get()["uiAssistant"]!!.jsonObject
+    private fun AppSettings.chat() = get()["chat"]!!.jsonObject
 
     @Test fun memoryIsOnUntilTurnedOff() {
         val settings = AppSettings(MemoryStore())
@@ -28,23 +28,19 @@ class AppSettingsTest {
     }
 
     @Test fun defaultsBeforeAnythingIsStored() {
-        val ui = AppSettings(MemoryStore()).ui()
-        assertEquals("false", ui["fab"].toString())
-        assertEquals("\"sheet\"", ui["tap"].toString())
-        assertEquals("\"right\"", ui["side"].toString())
-        assertEquals("null", ui["y"].toString())
+        val settings = AppSettings(MemoryStore())
+        assertEquals("\"auto\"", settings.chat()["newAgent"].toString())
+        assertEquals("\"en\"", settings.get()["ui"]!!.jsonObject["language"].toString())
+        assertEquals("true", settings.get()["memory"]!!.jsonObject["enabled"].toString())
     }
 
     @Test fun storesValidValuesAndNullRestoresTheDefault() {
         val settings = AppSettings(MemoryStore())
-        settings.set(payload("""{"uiAssistant":{"fab":true,"tap":"listen","side":"left","y":0.25}}"""))
-        val ui = settings.ui()
-        assertEquals("true", ui["fab"].toString())
-        assertEquals("listen", ui["tap"]!!.jsonPrimitive.content)
-        assertEquals("0.25", ui["y"].toString())
-        settings.set(payload("""{"uiAssistant":{"side":null,"y":null}}"""))
-        assertEquals("\"right\"", settings.ui()["side"].toString())
-        assertEquals("null", settings.ui()["y"].toString())
+        settings.set(payload("""{"chat":{"newAgent":"main"},"ui":{"language":"zh"}}"""))
+        assertEquals("main", settings.chat()["newAgent"]!!.jsonPrimitive.content)
+        assertEquals("zh", settings.get()["ui"]!!.jsonObject["language"]!!.jsonPrimitive.content)
+        settings.set(payload("""{"chat":{"newAgent":null}}"""))
+        assertEquals("\"auto\"", settings.chat()["newAgent"].toString())
     }
 
     @Test fun refusesUnknownKeysAndBadValuesWithoutPartialWrites() {
@@ -52,11 +48,10 @@ class AppSettingsTest {
         val settings = AppSettings(store)
         listOf(
             """{"other":{"x":1}}""",
-            """{"uiAssistant":{"color":"red"}}""",
-            """{"uiAssistant":{"fab":"yes"}}""",
-            """{"uiAssistant":{"tap":"shout"}}""",
-            """{"uiAssistant":{"y":1.5}}""",
-            """{"uiAssistant":{"fab":false,"y":-1}}""",
+            """{"chat":{"color":"red"}}""",
+            """{"memory":{"enabled":"yes"}}""",
+            """{"ui":{"language":"fr"}}""",
+            """{"chat":{"newAgent":"main"},"memory":{"enabled":1}}""",
         ).forEach { bad ->
             assertThrows(bad, IllegalArgumentException::class.java) { settings.set(payload(bad)) }
         }
@@ -72,9 +67,9 @@ class AppSettingsTest {
     }
 
     @Test fun ignoresCorruptStoredValues() {
-        val store = MemoryStore().apply { values["uiAssistant.tap"] = "\"shout\""; values["uiAssistant.y"] = "oops" }
-        val ui = AppSettings(store).ui()
-        assertEquals("\"sheet\"", ui["tap"].toString())
-        assertEquals("null", ui["y"].toString())
+        val store = MemoryStore().apply { values["chat.newAgent"] = "\"shout\""; values["memory.enabled"] = "oops" }
+        val settings = AppSettings(store)
+        assertEquals("\"auto\"", settings.chat()["newAgent"].toString())
+        assertEquals("true", settings.get()["memory"]!!.jsonObject["enabled"].toString())
     }
 }

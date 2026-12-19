@@ -1,8 +1,8 @@
 {
   "name": "Chat",
   "name_zh": "对话",
-  "description": "General questions and conversation. For: asking, explaining, writing, translating, brainstorming and other everyday talk; not for: working with files, keeping notes or journal entries, managing or operating this app",
-  "description_zh": "通用问答与闲聊。用于：提问、解释、写作、翻译、出主意等一般对话；不用于：文件操作、记笔记或记录、管理或操作本应用",
+  "description": "General questions and conversation. For: asking, explaining, writing, brainstorming and other everyday talk; not for: translating (that's Translate), working with files, keeping notes or journal entries, managing or operating this app",
+  "description_zh": "通用问答与闲聊。用于：提问、解释、写作、出主意等一般对话；不用于：翻译（交给中英翻译）、文件操作、记笔记或记录、管理或操作本应用",
   "identity": "",
   "persona": ""
 }

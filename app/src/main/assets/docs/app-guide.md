@@ -13,40 +13,38 @@ This app is a multi-agent assistant on your phone: each agent looks after one ki
 
 ## Memory (across chats)
 - When you mention your name, job, preferences and so on in any chat, or say "remember…", the agent notes it, and every agent in every new chat knows it from then on. To make it forget, just say "forget…".
-- Under Settings › Memory you can view, change, delete, add by hand or clear everything; you can also turn memory off (what it already knows is kept).
+- Under Settings › Data you can view, change, delete, add by hand or clear everything; you can also turn memory off (what it already knows is kept).
 - Not the same as "Ideas": memory is a few facts about you, brought into every chat automatically; Ideas are notes you want to keep and look at later.
 
 ## Sidebar (☰ at the top left, or swipe right from the left edge)
-- New chat: back to a fresh input box.
-- Agents: browse all agents; tap a card to start a chat with it, long-press to edit it; "Create agent" lets AI draft one from a sentence; "Routing history" shows Auto's past choices.
-- Create: entries such as Ideas, Journal and Voice notes (some not open yet).
-- Cloud: App storage, Dedicated folder, Device folders (folders on the phone; needs "All files access"), SSH, ADB.
-- Shortcuts to Ideas, Journal and Voice notes.
+- The search box at the top filters past chats by title.
 - Past chats, grouped by agent; long-press to rename or delete.
 - The avatar at the bottom opens "Me"; the gear opens "Settings".
+- New chat: the "+" in the chat page's top bar.
 
 ## Me
-My agents, Ideas, Journal, My voice (voice notes), the UI Assistant (have it operate the screen by text or voice), and more.
+- Agents: browse all agents; tap a card to start a chat with it, long-press to edit it; "Create agent" in the top bar's ··· menu lets AI draft one from a sentence; the table icon (Routing history) shows Auto's past choices.
+- Cloud: App storage, Dedicated folder, Device folders (folders on the phone; needs "All files access"), SSH, ADB.
+- Ideas, Journal and Voice notes.
+- UI Assistant: have it operate the screen by text or voice.
+- Settings.
 
 ## Settings
-- Avatar, Voice, Language, Text size, Appearance (theme).
-- Providers: model vendors and API keys (LLM, speech recognition ASR, translation T9N, search WEB).
-- Serving: open this phone's runtime to other devices such as a computer.
-- Trash: deleted chats are kept for 30 days and can be restored.
-- Memory: what the app remembers about you across chats; turn it on or off, change or delete items.
-- New chat: whether the first message goes to "Auto" or straight to "Chat".
-- UI Assistant: show the floating button (hidden by default), what tapping it does, which side it sits on.
-- Roadmap.
+The input box at the bottom of Settings and of the User guide asks the App Manager directly (e.g. "switch to dark mode", "how do I add a device folder?").
+- Profile: Providers (model vendors and API keys: LLM, speech recognition ASR, translation T9N, search WEB); Data (Memory: what the app remembers about you across chats, which you can turn off, change or delete; Trash: chats the App Manager deleted, kept for 30 days and restorable).
+- App: Language, Appearance (theme), Text size, Personalization (whether chats show system prompts, thinking, tool calls (all shown by default) and the deep-thinking button (hidden by default; deep thinking stays on); whether a new chat's first message goes to "Auto" or straight to "Chat").
+- Connections: Serving (open this phone's runtime to other devices such as a computer).
+- About: version (Check updates is not available yet), Source code (the GitHub repository), User guide (this guide).
 
 ## Files and device folders
 - After adding a phone folder under Cloud › Device folders, you can open a chat for it, and the Files agent manages the files in it.
 - The Files agent can also manage App storage. The general "Chat" agent does not work with files.
 
 ## Agents
-The built-in agents are: Chat (general questions), Files, Ideas, Journal, App Manager (that's me: managing this app and answering questions about it) and UI Assistant (operating the screen). Users can create their own too. Each agent's purpose says what it is for and not for, and Auto routes messages by it, so a clear purpose matters when you create an agent. New or changed agents apply to new chats only.
+The built-in agents are: Chat (general questions), Files, Ideas, Journal, Translate (Chinese ⇄ English), App Manager (that's me: managing this app and answering questions about it) and UI Assistant (operating the screen). Users can create their own too. Each agent's purpose says what it is for and not for, and Auto routes messages by it, so a clear purpose matters when you create an agent. New or changed agents apply to new chats only.
 
 ## FAQ
 - A reply says the call failed, or nothing happens: check the vendor and API key under Settings › Providers.
-- Auto picked the wrong agent: pick one with "@agent", or set Settings › New chat to go straight to "Chat"; you can also make the agents' purposes clearer.
-- Can't find a deleted chat: Settings › Trash.
+- Auto picked the wrong agent: pick one with "@agent", or set Settings › Personalization to go straight to "Chat"; you can also make the agents' purposes clearer.
+- Can't find a deleted chat: Settings › Data › Trash.
 - No files show in a device folder: turn on "All files access" as prompted.

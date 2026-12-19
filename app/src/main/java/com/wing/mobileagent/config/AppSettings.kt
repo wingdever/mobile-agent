@@ -8,14 +8,13 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
 
 /**
  * App preferences behind `config.get` / `config.set`. Only the keys declared in
  * [SPECS] exist: unknown groups, keys and ill-typed values are refused, so the
  * H5 (or a desktop over device-link) cannot write arbitrary preferences.
- * Values travel grouped: `{"uiAssistant": {"fab": true, ...}}`.
+ * Values travel grouped: `{"chat": {"newAgent": "main"}, ...}`.
  */
 class AppSettings internal constructor(private val store: Store) {
     constructor(context: Context) : this(PrefsStore(
@@ -34,7 +33,6 @@ class AppSettings internal constructor(private val store: Store) {
         private fun bool(default: Boolean) = Spec(JsonPrimitive(default)) { it.booleanOrNull != null }
         private fun choice(default: String, vararg options: String) =
             Spec(JsonPrimitive(default)) { it.isString && it.content in options }
-        private fun fraction() = Spec(JsonNull) { p -> p.doubleOrNull?.let { it in 0.0..1.0 } == true }
 
         val SPECS: Map<String, Map<String, Spec>> = mapOf(
             // New conversations: "auto" sends the first message through the router.
@@ -48,13 +46,6 @@ class AppSettings internal constructor(private val store: Store) {
             // Memory across chats: agents see and keep facts about the user.
             "memory" to mapOf(
                 "enabled" to bool(true),
-            ),
-            // The floating UI-assistant button.
-            "uiAssistant" to mapOf(
-                "fab" to bool(false),                        // show the floating button (the composer routes UI commands too)
-                "tap" to choice("sheet", "sheet", "listen"), // tap opens the sheet, or starts listening
-                "side" to choice("right", "left", "right"),  // edge the button snaps to
-                "y" to fraction(),                           // vertical position, 0 = top; unset = default spot
             ),
         )
     }

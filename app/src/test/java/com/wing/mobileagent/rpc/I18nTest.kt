@@ -49,6 +49,7 @@ class I18nTest {
             "chat.js" to "绑定的设备目录已移除", // matched against a backend message
             "settings.js" to "背景", // an HTML data-item key
             "settings.js" to "语言", // an HTML data-item key
+            "settings.js" to "字号", // an HTML data-item key
             "settings.js" to "中文", // the language's own name
         )
         val bare = scripts().filter { it.name != "i18n.js" }.flatMap { f ->
