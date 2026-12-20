@@ -37,6 +37,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var exportLauncher: ActivityResultLauncher<String>
     private var scanCallback: ((String?) -> Unit)? = null
     private lateinit var scanLauncher: ActivityResultLauncher<com.journeyapps.barcodescanner.ScanOptions>
+    private var keySaveCallback: ((Uri?) -> Unit)? = null
+    private lateinit var keySaveLauncher: ActivityResultLauncher<String>
+    private var confirmCallback: ((Boolean) -> Unit)? = null
+    private lateinit var confirmLauncher: ActivityResultLauncher<Intent>
     private lateinit var runtime: RuntimeHost
     private var deviceLinkServer: DeviceLinkTcpServer? = null
 
@@ -77,6 +81,16 @@ class MainActivity : AppCompatActivity() {
         scanLauncher = registerForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { result ->
             scanCallback?.invoke(result.contents)
             scanCallback = null
+        }
+
+        keySaveLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/x-pem-file")) { uri ->
+            keySaveCallback?.invoke(uri)
+            keySaveCallback = null
+        }
+
+        confirmLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            confirmCallback?.invoke(result.resultCode == RESULT_OK)
+            confirmCallback = null
         }
 
         runtime = (application as MobileAgentApp).runtime
@@ -147,6 +161,37 @@ class MainActivity : AppCompatActivity() {
         deviceLinkServer = DeviceLinkTcpServer.ensureStarted(runtime, runtime.scope)
     }
 
+    /**
+     * Asks the user to confirm it is them: the screen lock or a strong
+     * biometric, which unlocks Keystore keys bound to user authentication for
+     * a short while (the identity seed). [done] gets false when cancelled.
+     * A phone without a screen lock has nothing to ask, so it answers true.
+     */
+    fun confirmUser(title: String, done: (Boolean) -> Unit) {
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        if (keyguard?.isDeviceSecure != true) { done(true); return }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle(title)
+                .setAllowedAuthenticators(
+                    android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                        android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+                )
+                .build()
+            prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
+                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) = done(true)
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) = done(false)
+                })
+        } else {
+            @Suppress("DEPRECATION")
+            val intent = keyguard.createConfirmDeviceCredentialIntent(title, null)
+            if (intent == null) { done(true); return }
+            confirmCallback = done
+            confirmLauncher.launch(intent)
+        }
+    }
+
     /** Scans one QR code (the pairing code a computer's agent shows); null when cancelled. */
     fun scanQr(prompt: String, callback: (String?) -> Unit) {
         scanCallback = callback
@@ -177,6 +222,12 @@ class MainActivity : AppCompatActivity() {
         if (missing.isEmpty()) return done()
         phonePermCallback = done
         phonePermLauncher.launch(missing.toTypedArray())
+    }
+
+    /** Asks where to save the identity key file; null when cancelled. */
+    fun saveKeyFile(name: String, callback: (Uri?) -> Unit) {
+        keySaveCallback = callback
+        keySaveLauncher.launch(name)
     }
 
     fun exportVoice(file: File, name: String, callback: (Uri?) -> Unit) {

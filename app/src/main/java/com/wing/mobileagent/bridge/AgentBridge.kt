@@ -34,6 +34,8 @@ import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.errorCode
 import com.wing.mobileagent.remote.RemoteErrorCode
 import com.wing.mobileagent.remote.RemoteIdentity
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonArray
@@ -355,6 +357,406 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
                 onFailure = { RpcEvent("error", buildJsonObject { put("error", it.message ?: it::class.java.simpleName) }) },
             )
             emit(callbackId, event)
+        }
+    }
+
+    /*
+     * Settings › Identity (ledger/plans/user-identity-trust.md §2). On the
+     * bridge only, like SSH: the HTTP runtime, device-link and the agents
+     * cannot create, sign with, export or remove the identity. The private key
+     * leaves the app only as the key file the user saves.
+     */
+    @JavascriptInterface
+    fun identityState(): String = identityStateJson().toString()
+
+    private fun identityStateJson(): JsonObject {
+        val store = host.identity
+        val card = runCatching { store.card }.getOrNull()
+        return buildJsonObject {
+            put("exists", card != null)
+            put("secureLock", store.secureLock)
+            if (card == null) return@buildJsonObject
+            put("id", store.id.orEmpty())
+            put("nickname", store.nickname.orEmpty())
+            put("protected", store.protected)
+            put("keyLost", store.keyLost)
+            val cardText = com.wing.mobileagent.trust.CanonicalJson.encode(card)
+            put("card", cardText)
+            put("qr", runCatching { com.wing.mobileagent.trust.QrSvg.of(cardText) }.getOrDefault(""))
+            put("proofs", JsonArray(store.proofs))
+        }
+    }
+
+    /*
+     * GitHub account proofs (ledger/plans/user-identity-trust.md §5). Manual
+     * publishing: the app signs the proof, the user pastes it into a public
+     * gist and gives back the link, which is checked before it is kept.
+     */
+    private val github by lazy { com.wing.mobileagent.trust.GithubProof() }
+
+    /** Looks up [account] on GitHub and signs a proof for it: {text, account, accountId}. */
+    @JavascriptInterface
+    fun identityProofDraft(account: String, callbackId: String) = identityJob(callbackId) {
+        val (login, accountId) = github.user(account)
+        val text = host.identity.draftProof(login, accountId)
+        buildJsonObject {
+            put("text", text)
+            put("account", login)
+            put("accountId", accountId)
+        }
+    }
+
+    /** Checks the gist at [url] holds my proof, then keeps it. */
+    @JavascriptInterface
+    fun identityProofCheck(url: String, callbackId: String) = identityJob(callbackId) {
+        val found = github.gist(url)
+        host.identity.addProof(found)
+        buildJsonObject {
+            put("account", found.account)
+            put("state", identityStateJson())
+        }
+    }
+
+    @JavascriptInterface
+    fun identityProofRemove(accountId: String, callbackId: String) = identityJob(callbackId) {
+        host.identity.removeProof(accountId.toLong())
+        buildJsonObject { put("state", identityStateJson()) }
+    }
+
+    @JavascriptInterface
+    fun identityCreate(nickname: String, callbackId: String) = identityJob(callbackId) {
+        host.identity.create(nickname)
+        buildJsonObject { put("state", identityStateJson()) }
+    }
+
+    /** The identity from a key file's text ([passphrase] empty when it has none). */
+    @JavascriptInterface
+    fun identityImport(keyFile: String, passphrase: String, nickname: String, callbackId: String) = identityJob(callbackId) {
+        host.identity.import(keyFile, passphrase.ifEmpty { null }, nickname)
+        buildJsonObject { put("state", identityStateJson()) }
+    }
+
+    @JavascriptInterface
+    fun identityRename(nickname: String, callbackId: String) = identityJob(callbackId) {
+        host.identity.rename(nickname)
+        buildJsonObject { put("state", identityStateJson()) }
+    }
+
+    /** Saves the key file where the user picks ([passphrase] empty for none): {saved, name}. */
+    @JavascriptInterface
+    fun identityExport(passphrase: String, callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法保存文件", "Cannot save the file")) }))
+            return
+        }
+        identityJob(callbackId) {
+            val text = host.identity.exportKey(passphrase.ifEmpty { null })
+            val name = "identity-" + (host.identity.nickname ?: "key").replace(Regex("[^\\p{L}\\p{N}_-]+"), "_").take(30) + ".pem"
+            val uri = kotlinx.coroutines.suspendCancellableCoroutine<android.net.Uri?> { cont ->
+                Handler(Looper.getMainLooper()).post { activity.saveKeyFile(name) { if (cont.isActive) cont.resumeWith(Result.success(it)) } }
+            }
+            if (uri != null) {
+                appContext.contentResolver.openOutputStream(uri)?.use { it.write(text.toByteArray()) }
+                    ?: error(tr("写入文件失败", "Writing the file failed"))
+            }
+            buildJsonObject {
+                put("saved", uri != null)
+                put("name", name)
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun identityRemove(callbackId: String) = identityJob(callbackId) {
+        host.trust.forgetMine() // before the id is gone
+        host.relay.forgetAll()
+        host.identity.remove()
+        buildJsonObject { put("state", identityStateJson()) }
+    }
+
+    /*
+     * Contacts (ledger/plans/user-identity-trust.md §4). On the bridge only,
+     * like the identity: who you know and whom you marked verified is not for
+     * the HTTP runtime, device-link or the agents to read or change.
+     */
+    @JavascriptInterface
+    fun contactList(callbackId: String) = identityJob(callbackId) {
+        buildJsonObject { put("contacts", JsonArray(host.contacts.list().map { contactJson(it, false) })) }
+    }
+
+    @JavascriptInterface
+    fun contactGet(id: String, callbackId: String) = identityJob(callbackId) {
+        val contact = host.contacts.get(id) ?: throw IllegalArgumentException(tr("没有这个联系人", "No such contact"))
+        buildJsonObject { put("contact", contactJson(contact, true)) }
+    }
+
+    /** Signs my trust in contact [id] (§6): level -1, 0 (withdraw), 1 or 2. */
+    @JavascriptInterface
+    fun contactRely(id: String, level: Int, callbackId: String) = identityJob(callbackId) {
+        if (level !in -1..2) throw IllegalArgumentException("level: $level")
+        host.contacts.get(id) ?: throw IllegalArgumentException(tr("没有这个联系人", "No such contact"))
+        host.trust.sign("rely", id, level)
+        buildJsonObject { put("contact", contactJson(host.contacts.get(id)!!, true)) }
+    }
+
+    /** My own note about why I trust contact [id]; only on this phone. */
+    @JavascriptInterface
+    fun contactTrustNote(id: String, note: String, callbackId: String) = identityJob(callbackId) {
+        host.trust.setNote("rely", id, note) ?: throw IllegalArgumentException(tr("先选择信赖程度", "Choose a trust level first"))
+        buildJsonObject { put("contact", contactJson(host.contacts.get(id)!!, true)) }
+    }
+
+    /** A card's or a statement bundle's text, pasted: the sender is taken as not verified. */
+    @JavascriptInterface
+    fun contactAdd(cardText: String, callbackId: String) = identityJob(callbackId) {
+        when {
+            host.relay.isSealed(cardText) -> host.relay.accept(cardText).let { accepted ->
+                contactAdded(accepted.added).let { JsonObject(it + ("connected" to JsonPrimitive(true)) + ("replied" to JsonPrimitive(accepted.replied))) }
+            }
+            com.wing.mobileagent.trust.Bundle.isBundle(cardText) -> bundleImported(host.exchange.import(cardText))
+            else -> contactAdded(host.contacts.add(cardText, "none"))
+        }
+    }
+
+    /*
+     * Relay (ledger/plans/relay.md). On the bridge only: queue keys and who
+     * is connected are not for the HTTP runtime, device-link or the agents.
+     */
+    @JavascriptInterface
+    fun relayGet(): String = buildJsonObject { host.relayPrefs.getString("url", null)?.let { put("url", it) } }.toString()
+
+    /** Checks [url] answers as a relay, then keeps it ("" clears it): {url, info}. */
+    @JavascriptInterface
+    fun relaySet(url: String, callbackId: String) = identityJob(callbackId) {
+        if (url.isBlank()) {
+            host.relayPrefs.edit().remove("url").commit()
+            return@identityJob buildJsonObject { }
+        }
+        val base = com.wing.mobileagent.trust.RelayClient.base(url)
+        val info = com.wing.mobileagent.trust.RelayClient().info(base)
+        if (info["version"] == null) throw IllegalArgumentException(tr("这个地址不像中继", "That address does not look like a relay"))
+        host.relayPrefs.edit().putString("url", base).commit()
+        buildJsonObject {
+            put("url", base)
+            put("info", info)
+        }
+    }
+
+    /** A sealed connection offer for contact [id]: {text}. */
+    @JavascriptInterface
+    fun contactConnect(id: String, callbackId: String) = identityJob(callbackId) {
+        val text = host.relay.offer(id)
+        buildJsonObject {
+            put("text", text)
+            put("contact", contactJson(host.contacts.get(id)!!, true))
+        }
+    }
+
+    /** Fetches from the relay and sends my bundle where it changed: {received, sent, failed, errors}. */
+    @JavascriptInterface
+    fun relaySync(callbackId: String) = identityJob(callbackId) {
+        val r = host.relay.sync()
+        buildJsonObject {
+            put("received", r.received)
+            put("sent", r.sent)
+            put("failed", r.failed)
+            put("errors", JsonArray(r.errors.take(5).map { JsonPrimitive(it) }))
+        }
+    }
+
+    /** My statement bundle: {text, count}; sharing needs no private key, the statements are signed already. */
+    @JavascriptInterface
+    fun contactBundle(callbackId: String) = identityJob(callbackId) {
+        val card = host.identity.card ?: throw IllegalStateException(tr("这台手机还没有身份", "This phone has no identity yet"))
+        val (text, count) = host.exchange.bundle(card)
+        buildJsonObject {
+            put("text", text)
+            put("count", count)
+        }
+    }
+
+    /** Whether my statements about contact [id] go in my bundle: self or contacts. */
+    @JavascriptInterface
+    fun contactShare(id: String, share: String, callbackId: String) = identityJob(callbackId) {
+        host.trust.setShare(id, share)
+        buildJsonObject { put("contact", contactJson(host.contacts.get(id)!!, true)) }
+    }
+
+    private suspend fun bundleImported(imported: com.wing.mobileagent.trust.Exchange.Imported) = buildJsonObject {
+        put("result", imported.added.result)
+        put("kept", imported.kept)
+        put("skipped", imported.skipped)
+        put("contact", contactJson(imported.added.contact, true))
+    }
+
+    /** Opens the system share sheet with [text]. */
+    @JavascriptInterface
+    fun shareText(text: String, title: String, callbackId: String) {
+        val activity = context as? Activity
+        val ok = activity != null && runCatching {
+            val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+            Handler(Looper.getMainLooper()).post { activity.startActivity(Intent.createChooser(send, title)) }
+        }.isSuccess
+        emit(callbackId, RpcEvent("result", buildJsonObject { put("result", buildJsonObject { put("ok", ok) }) }))
+    }
+
+    /** Scans a card's QR code face to face: taken as verified in person. {cancelled} when the scan was. */
+    @JavascriptInterface
+    fun contactScan(callbackId: String) {
+        val activity = context as? com.wing.mobileagent.MainActivity
+        if (activity == null) {
+            emit(callbackId, RpcEvent("error", buildJsonObject { put("error", tr("无法打开相机", "Cannot open the camera")) }))
+            return
+        }
+        Handler(Looper.getMainLooper()).post {
+            activity.scanQr(tr("扫描对方的名片二维码", "Scan the other person's card QR code")) { text ->
+                identityJob(callbackId) {
+                    if (text.isNullOrEmpty()) buildJsonObject { put("cancelled", true) }
+                    else host.contacts.add(text, "inperson").also { signVerify(it.contact) }.let { contactAdded(it) }
+                }
+            }
+        }
+    }
+
+    /** Finds [account]'s proof on GitHub and takes its card as a contact (not verified; the proof shows on its own). */
+    @JavascriptInterface
+    fun contactFindGithub(account: String, callbackId: String) = identityJob(callbackId) {
+        contactAdded(host.contacts.addProven(github.find(account)))
+    }
+
+    /** Re-checks contact [id]'s GitHub proof by its account's numeric id. */
+    @JavascriptInterface
+    fun contactProofRefresh(id: String, callbackId: String) = identityJob(callbackId) {
+        val contact = host.contacts.get(id) ?: throw IllegalArgumentException(tr("没有这个联系人", "No such contact"))
+        val accountId = contact.proofAccountId ?: throw IllegalArgumentException(tr("这个联系人没有账户证明", "This contact has no account proof"))
+        val found = try {
+            github.findById(accountId)
+        } catch (e: com.wing.mobileagent.trust.GithubProof.NoProof) {
+            null
+        }
+        buildJsonObject { put("contact", contactJson(host.contacts.proofChecked(id, found), true)) }
+    }
+
+    @JavascriptInterface
+    fun contactPetname(id: String, petname: String, callbackId: String) = identityJob(callbackId) {
+        buildJsonObject { put("contact", contactJson(host.contacts.setPetname(id, petname), true)) }
+    }
+
+    /** [verified]: none, fingerprint or inperson. */
+    @JavascriptInterface
+    fun contactVerify(id: String, verified: String, callbackId: String) = identityJob(callbackId) {
+        val contact = host.contacts.setVerified(id, verified)
+        signVerify(contact)
+        buildJsonObject { put("contact", contactJson(contact, true)) }
+    }
+
+    /**
+     * Keeps my signed verify statement (§6) in step with how I verified
+     * [contact]: level 1 when verified, 0 when not. Nothing without an identity.
+     */
+    private suspend fun signVerify(contact: com.wing.mobileagent.data.ContactEntity) {
+        if (!host.identity.canSign) return
+        val level = if (contact.verified == "none") 0 else 1
+        val old = host.trust.mine("verify", contact.id)
+        if ((old?.level ?: 0) == level) return
+        host.trust.sign("verify", contact.id, level, note = contact.verified)
+    }
+
+    @JavascriptInterface
+    fun contactRemove(id: String, callbackId: String) = identityJob(callbackId) {
+        host.relay.forget(id)
+        host.contacts.remove(id)
+        host.trust.forgetFrom(id)
+        buildJsonObject { put("removed", true) }
+    }
+
+    private suspend fun contactAdded(added: com.wing.mobileagent.trust.ContactStore.Added) = buildJsonObject {
+        put("result", added.result)
+        put("contact", contactJson(added.contact, true))
+    }
+
+    /** Trust in [id] as JSON, with names for everyone on the path. */
+    private suspend fun trustJson(id: String): JsonObject? {
+        val result = host.trust.explain(id) ?: return null
+        val names = host.contacts.list().associate { it.id to (it.petname ?: it.nickname) }
+        fun person(pid: String) = buildJsonObject {
+            put("id", pid)
+            names[pid]?.let { put("name", it) }
+        }
+        return buildJsonObject {
+            result.direct?.let { put("direct", it) }
+            put("value", result.value)
+            put("tier", result.tier)
+            put("path", JsonArray(result.path.map { step ->
+                buildJsonObject {
+                    put("id", step.id)
+                    names[step.id]?.let { put("name", it) }
+                    put("level", step.level)
+                }
+            }))
+            put("distrustedBy", JsonArray(result.distrustedBy.map { person(it) }))
+            put("vouchedBy", JsonArray(result.vouchedBy.map { person(it) }))
+            host.trust.mine("rely", id)?.note?.let { put("note", it) }
+            put("share", host.trust.shareFor(id))
+            put("hasStatements", host.trust.mine("rely", id) != null || host.trust.mine("verify", id) != null)
+            put("received", host.trust.countFrom(id))
+        }
+    }
+
+    private suspend fun contactJson(c: com.wing.mobileagent.data.ContactEntity, full: Boolean) = buildJsonObject {
+        put("id", c.id)
+        put("nickname", c.nickname)
+        c.petname?.let { put("petname", it) }
+        put("verified", c.verified)
+        put("cardAt", c.cardAt)
+        put("addedAt", c.addedAt)
+        c.proofAccount?.let { put("proofAccount", it) }
+        c.proofUrl?.let { put("proofUrl", it) }
+        c.proofState?.let { put("proofState", it) }
+        c.proofCheckedAt?.let { put("proofCheckedAt", it) }
+        if (full) {
+            put("card", c.cardJson)
+            put("canSign", host.identity.canSign)
+            put("relay", host.relay.state(c.id))
+            put("hasRelay", host.relayPrefs.getString("url", null) != null)
+            trustJson(c.id)?.let { put("trust", it) }
+        }
+    }
+
+    /**
+     * Runs [block]; when the sealing key wants a fresh screen-lock
+     * confirmation, asks for it once and runs [block] again.
+     */
+    private fun identityJob(callbackId: String, block: suspend () -> JsonObject) {
+        host.scope.launch {
+            val event = runCatching {
+                withContext(Dispatchers.IO) {
+                    try {
+                        block()
+                    } catch (e: Exception) {
+                        if (!needsUser(e)) throw e
+                        if (!confirmUser(tr("确认是你本人", "Confirm it's you"))) throw IllegalStateException(tr("已取消", "Cancelled"))
+                        block()
+                    }
+                }
+            }.fold(
+                onSuccess = { RpcEvent("result", buildJsonObject { put("result", it) }) },
+                onFailure = { RpcEvent("error", buildJsonObject { put("error", it.message ?: it::class.java.simpleName) }) },
+            )
+            emit(callbackId, event)
+        }
+    }
+
+    private fun needsUser(e: Throwable?): Boolean =
+        e != null && (e is android.security.keystore.UserNotAuthenticatedException || needsUser(e.cause))
+
+    private suspend fun confirmUser(title: String): Boolean {
+        val activity = context as? com.wing.mobileagent.MainActivity ?: return false
+        return kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+            Handler(Looper.getMainLooper()).post {
+                activity.confirmUser(title) { ok -> if (cont.isActive) cont.resumeWith(Result.success(ok)) }
+            }
         }
     }
 

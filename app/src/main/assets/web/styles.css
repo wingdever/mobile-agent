@@ -245,8 +245,13 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #cloud-content { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 12px; white-space: pre-wrap; word-break: break-all; font: 13px/1.5 ui-monospace, monospace; }
 #cloud-storage-actions { padding: 12px; border-top: 1px solid var(--line); }
 #cloud-import-btn { display: inline-flex; align-items: center; gap: 6px; width: 100%; justify-content: center; }
-#profile-header { display: flex; align-items: center; gap: 12px; padding: 16px; border-bottom: 1px solid var(--line); }
-#profile-name { font-weight: 600; font-size: 17px; }
+#profile-header {
+  display: flex; align-items: center; gap: 12px; padding: 16px; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--text); text-align: left; font: inherit; cursor: pointer; width: 100%;
+}
+#profile-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+#profile-name { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#profile-id { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
 #profile-menu { padding: 8px 0; }
 .profile-menu-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--line); }
 
@@ -897,3 +902,68 @@ body.remote #runtime-switch { border-color: var(--accent); color: var(--accent);
   border-radius: 50%; animation: remote-spin 0.8s linear infinite;
 }
 @keyframes remote-spin { to { transform: rotate(360deg); } }
+
+/* Settings › Identity */
+.identity-page { display: flex; flex-direction: column; gap: 10px; }
+.identity-lead { margin: 0; line-height: 1.5; }
+.identity-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.identity-warn { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.5; }
+.identity-form { display: flex; flex-direction: column; gap: 8px; }
+.identity-form.hidden { display: none; }
+.identity-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px 0; }
+.identity-qr { width: min(72vw, 280px); aspect-ratio: 1; }
+.identity-qr svg { width: 100%; height: 100%; display: block; border-radius: 8px; }
+.identity-who { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; max-width: 100%; }
+.identity-name-line { display: flex; align-items: center; gap: 8px; }
+.identity-nickname { font-size: 20px; font-weight: 600; }
+.identity-short { font-family: ui-monospace, monospace; font-size: 15px; letter-spacing: 1px; }
+.identity-id { color: var(--muted); font-size: 11px; word-break: break-all; text-align: center; }
+.identity-actions { margin-top: 0; justify-content: stretch; }
+.identity-actions button { flex: 1; }
+.identity-file { color: var(--muted); font-size: 13px; }
+.identity-remove { width: 100%; }
+
+/* Contacts (settings-item "contacts" and "contact:<id>") */
+.contacts-page { display: flex; flex-direction: column; gap: 10px; }
+.contacts-list { display: flex; flex-direction: column; }
+.contact-row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 2px;
+  background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; text-align: left;
+}
+.contact-avatar {
+  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: var(--accent); color: #fff; font-weight: 600;
+}
+.identity-card .contact-avatar { width: 64px; height: 64px; font-size: 26px; }
+.contact-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.contact-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-sub { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.contact-badge { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
+.identity-who .contact-badge { margin-top: 6px; }
+.contact-badge-inperson, .contact-badge-fingerprint { color: var(--accent); border-color: var(--accent); }
+.contact-badge-proof { color: var(--ok); border-color: var(--ok); }
+.contacts-github { margin-top: 0; gap: 8px; }
+.trust-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.trust-choice { padding: 8px 4px; font-size: 13px; border-radius: 8px; border: 1px solid var(--line); background: none; color: inherit; }
+.trust-choice.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+.trust-choice[data-ui="contact-rely-distrust"].active { background: var(--danger); border-color: var(--danger); }
+.trust-result { display: flex; flex-direction: column; gap: 4px; }
+.trust-share { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: none; color: inherit; text-align: left; }
+.trust-share.active { border-color: var(--accent); color: var(--accent); }
+.contacts-share { width: 100%; }
+.trust-tier { font-size: 14px; font-weight: 600; }
+.trust-tier-high { color: var(--ok); }
+.trust-tier-some { color: var(--accent); }
+.trust-tier-unknown { color: var(--muted); font-weight: 400; }
+.trust-path { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.contacts-github .field { flex: 1; min-width: 0; }
+.proof-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.proof-account { background: none; border: 0; padding: 4px 0; color: var(--accent); font-family: ui-monospace, monospace; font-size: 14px; }
+.proof-state { font-size: 12px; color: var(--muted); }
+.proof-state-ok { color: var(--ok); }
+.proof-state-gone, .proof-state-changed { color: var(--danger); }
+.contact-grouped-id {
+  font-family: ui-monospace, monospace; font-size: 16px; line-height: 1.7; letter-spacing: 1px;
+  word-spacing: 6px; text-align: center; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+}
+.identity-page textarea[data-ui="identity-proof-text"] { font-family: ui-monospace, monospace; font-size: 11px; line-height: 1.4; }

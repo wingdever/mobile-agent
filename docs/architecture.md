@@ -33,6 +33,7 @@
 - device-link 的手机能力（`device.phone.notify` / `clipboard.set` / `location` / `calendar`，agent-specs v2 `device-link/commands.md`「手机能力」）：`PhoneCommands` 管开关、系统权限与参数，`AndroidPhoneDevice` 调 Android 接口。每项在 设置 › ADB › 手机能力 各有开关，默认关闭，受保护（device-link 与界面助手都不能拨）；打开时向 Android 申请所需权限。关闭的命令不列入 `device.info`，调用回失败响应。
 - 工具名一律 snake_case（`group_verb`，如 `fs_read`、`app_sessions_rename`），只用 `[a-zA-Z0-9_-]`、不超过 64 字符：OpenAI、Anthropic 等拒收含点号的工具名（agent-specs v1 `tools/README.md`）。RPC 命令（`note.list`、`chat.send`）不进模型，仍用点号。应用里不写旧数据的兼容转换：改名或改格式时，设备上已有的数据由 agent 一次性转换（Room 的表结构迁移除外）。
 - SSH（设置 › SSH，一台主机）：`SshSettings` 存在私有 SharedPreferences（不在 filesDir 下，文件页与 device-link 都看不到），密码与私钥用 Android Keystore 里的 AES-GCM 密钥加密；`SshClient`（JSch）复用一个会话，命令走 exec 通道（输出各保留头 4 KB + 尾 12 KB，超时即停，轮次被停止时随之取消），文件走 SFTP；主机密钥首次使用即信任，之后变化拒绝连接。手机生成的密钥为 ECDSA P-256，也可导入已有私钥（OpenSSH/PEM，无口令）；BouncyCastle 在类路径上，JSch 借它支持 Ed25519 与 curve25519（Android 自身没有）。SSH 对话的终端是同一会话上的一个常驻 shell 通道（xterm-256color PTY），输出保留最近 100K 字符供重新进入时回放，经 `H5UiBridge.emit("__sshShellOutput")` 推给页面。`ssh_exec`/`ssh_list`/`ssh_read`/`ssh_write` 由 `SshTools` 执行，`ssh_exec`、`ssh_write` 在权限模板里为 ask，审批框显示 user@host 与完整命令；内置智能体 `ssh` 只列这四个工具。设置页操作只在 JS bridge 上，不进 RPC：HTTP 对外服务与 device-link 不能读配置或绕过审批直接运行命令。
+- 联系人与信赖（只读）：`contact_list`（联系人、核验方式、GitHub 证明、信赖档位）与 `contact_trust`（按 id、备注名、昵称或 GitHub 账户解释直接信赖或推导值、最强路径、谁不信任、谁核验过）由 `ContactTools` 执行，组 `contact`，权限默认 allow。没有内置智能体列它们，由用户在智能体编辑里勾选（联系人名字与 id 会发给模型）；用户写的信赖备注不经工具给出；签发、改动、分享声明都只在界面上（`data-ui-protected`），工具做不到。设计见 `ledger/plans/user-identity-trust.md` §9。
 
 ## 存储层
 

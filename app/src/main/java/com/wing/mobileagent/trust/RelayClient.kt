@@ -1,0 +1,137 @@
+package com.wing.mobileagent.trust
+
+import com.wing.mobileagent.config.tr
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.math.BigInteger
+import java.net.URI
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
+
+/**
+ * The relay API (network-relay; ledger/plans/relay.md §5). Fetches and
+ * deletes carry a receiver signature, deliveries a sender credential; see
+ * network-relay internal/relay/server.go for the exact strings signed.
+ */
+class RelayClient(
+    private val http: Http = OkHttp(),
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    /** One HTTP exchange: status and body. Throws IOException without an answer. */
+    fun interface Http {
+        fun send(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, String>
+    }
+
+    data class Message(val ref: Long, val at: Long, val body: ByteArray)
+
+    /** The relay's policy (GET /v1/info). */
+    fun info(relay: String): JsonObject = json(call("GET", base(relay) + "/v1/info", emptyMap(), null))
+
+    /** A new queue that [recvKey] reads and whoever holds [sendKey] can deliver to; its id. */
+    fun create(relay: String, recvKey: BigInteger, sendKey: ByteArray): String {
+        val body = buildJsonObject {
+            put("recvKey", Signed.encode(IdentityKeys.publicSpki(recvKey)))
+            put("sendKey", Signed.encode(sendKey))
+        }.toString().toByteArray()
+        val out = json(call("POST", base(relay) + "/v1/queues", JSON, body))
+        return (out["queueId"] as? JsonPrimitive)?.content ?: throw IOException("relay: no queueId")
+    }
+
+    fun deliver(relay: String, queueId: String, sendKey: ByteArray, body: ByteArray): Long {
+        val t = clock().toString()
+        val sum = MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
+        val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(sendKey, "HmacSHA256")) }
+            .doFinal("$queueId\n$t\n$sum".toByteArray())
+        val headers = JSON + mapOf("X-Relay-Time" to t, "X-Relay-Auth" to Signed.encode(mac))
+        val out = json(call("POST", base(relay) + "/v1/queues/$queueId/messages", headers, body))
+        return (out["msgRef"] as? JsonPrimitive)?.content?.toLongOrNull() ?: throw IOException("relay: no msgRef")
+    }
+
+    /** Messages after [after], oldest first. */
+    fun fetch(relay: String, queueId: String, recvKey: BigInteger, after: Long): List<Message> {
+        val path = "/v1/queues/$queueId/messages" + if (after > 0) "?after=$after" else ""
+        val out = json(call("GET", base(relay) + path, signed("GET", path, recvKey), null))
+        return (out["messages"] as? JsonArray).orEmpty().mapNotNull { e ->
+            val m = e as? JsonObject ?: return@mapNotNull null
+            val ref = (m["msgRef"] as? JsonPrimitive)?.content?.toLongOrNull() ?: return@mapNotNull null
+            val body = (m["body"] as? JsonPrimitive)?.content?.let { runCatching { Signed.decode(it) }.getOrNull() } ?: return@mapNotNull null
+            Message(ref, (m["at"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0, body)
+        }
+    }
+
+    fun deleteQueue(relay: String, queueId: String, recvKey: BigInteger) {
+        val path = "/v1/queues/$queueId"
+        call("DELETE", base(relay) + path, signed("DELETE", path, recvKey), null)
+    }
+
+    private fun signed(method: String, path: String, recvKey: BigInteger): Map<String, String> {
+        val t = clock().toString()
+        val sig = IdentityKeys.sign(recvKey, "$method\n$path\n$t".toByteArray())
+        return mapOf("X-Relay-Time" to t, "X-Relay-Sig" to Signed.encode(sig))
+    }
+
+    private fun call(method: String, url: String, headers: Map<String, String>, body: ByteArray?): String {
+        val (status, text) = http.send(method, url, headers, body)
+        if (status in 200..299) return text
+        val reason = runCatching { (Json.parseToJsonElement(text).jsonObject["error"] as JsonPrimitive).content }.getOrNull()
+        throw RelayError(status, reason ?: "HTTP $status")
+    }
+
+    private fun json(text: String): JsonObject =
+        if (text.isBlank()) JsonObject(emptyMap()) else runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull()
+            ?: throw IOException("relay: unexpected answer")
+
+    /** The relay answered with an error. */
+    class RelayError(val status: Int, reason: String) : IOException(tr("中继拒绝：", "The relay refused: ") + reason)
+
+    companion object {
+        private val JSON = mapOf("Content-Type" to "application/json")
+
+        /**
+         * The relay's base URL, checked: https, or http only to this phone
+         * itself (a relay reached through `adb reverse` or a local tunnel).
+         */
+        fun base(relay: String): String {
+            val url = relay.trim().trimEnd('/')
+            val uri = runCatching { URI(url) }.getOrNull()
+            val ok = uri != null && uri.host != null && uri.rawQuery == null && uri.rawFragment == null && when (uri.scheme) {
+                "https" -> true
+                "http" -> uri.host == "127.0.0.1" || uri.host == "localhost"
+                else -> false
+            }
+            if (!ok) throw IllegalArgumentException(tr("中继地址须为 https://…（http 只限本机 127.0.0.1）", "A relay address must be https://… (http only for this phone, 127.0.0.1)"))
+            return url
+        }
+    }
+
+    /** The real thing. */
+    class OkHttp : Http {
+        private val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+
+        override fun send(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, String> {
+            val builder = Request.Builder().url(url)
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            val requestBody = body?.toRequestBody("application/json".toMediaType())
+                ?: if (method == "POST" || method == "PUT") ByteArray(0).toRequestBody(null) else null
+            builder.method(method, requestBody)
+            client.newCall(builder.build()).execute().use { response ->
+                return response.code to (response.body?.string() ?: "")
+            }
+        }
+    }
+}

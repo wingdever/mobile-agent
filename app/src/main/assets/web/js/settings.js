@@ -377,7 +377,10 @@
     state.currentItem = name;
     // Rows keyed by an id (provider/serving/...) show their label, not the key.
     var row = document.querySelector('.settings-row[data-item="' + name + '"]');
-    $("settings-item-title").textContent = row ? row.firstChild.textContent.trim() : name;
+    // Contacts are settings-item pages without a row: "contacts" and "contact:<id>".
+    var contactId = name.indexOf("contact:") === 0 ? name.slice(8) : null;
+    $("settings-item-title").textContent = row ? row.firstChild.textContent.trim()
+      : name === "contacts" || contactId ? App.t("联系人") : name;
     var body = $("settings-item-body");
     body.textContent = "";
     var note = document.createElement("p");
@@ -403,6 +406,22 @@
       return;
     } else if (name === "remote") {
       App.renderRemoteSettings(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "relay") {
+      App.renderRelaySettings(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "contacts") {
+      App.renderContacts(body);
+      App.openPage("settings-item");
+      return;
+    } else if (contactId) {
+      App.renderContact(body, contactId);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "identity") {
+      App.renderIdentitySettings(body);
       App.openPage("settings-item");
       return;
     } else if (name === "ssh") {
@@ -881,6 +900,7 @@
   App.backFromSettingsItem = backFromSettingsItem;
   App.fillProviderJson = fillProviderJson;
   App.openSettingsItem = openSettingsItem;
+  App.openUrl = openUrl;
   App.openSettingsPage = openSettingsPage;
   App.saveConfig = saveConfig;
   App.showAppVersion = showAppVersion;

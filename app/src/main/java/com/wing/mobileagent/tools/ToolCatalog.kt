@@ -24,6 +24,7 @@ class ToolCatalog(
     private val web: WebTools,
     private val memory: MemoryTools? = null,
     private val ssh: SshTools? = null,
+    private val contacts: ContactTools? = null,
 ) {
     /**
      * [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists.
@@ -62,6 +63,7 @@ class ToolCatalog(
             call.name in WebTools.TOOLS -> web.execute(call, emit)
             call.name.startsWith("memory_") && memory != null -> memory.execute(call, emit)
             call.name.startsWith("ssh_") -> ssh?.execute(call, emit) ?: "unknown tool: ${call.name}"
+            call.name.startsWith("contact_") -> contacts?.execute(call, emit) ?: "unknown tool: ${call.name}"
             else -> files.execute(call, root, emit)
         }
     }

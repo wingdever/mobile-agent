@@ -184,7 +184,7 @@
   // Tool groups as the backend sends them (the first part of a tool name).
   var TOOL_GROUPS = {
     fs: App.t("文件工具"), note: App.t("灵感记忆"), record: App.t("日常记录"), ui: App.t("界面操作"),
-    app: App.t("应用管理"), web: App.t("联网搜索"), memory: App.t("记忆"),
+    app: App.t("应用管理"), web: App.t("联网搜索"), memory: App.t("记忆"), contact: App.t("联系人与信赖"),
   };
 
   function loadAgentTools() {

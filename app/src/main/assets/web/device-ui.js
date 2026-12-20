@@ -186,7 +186,8 @@
       }
       var node = makeNode(c, name, rect, offscreen, protectedHere, inherited.covered, ctx);
       parent.children.push(node);
-      if (node.type !== "edit") {
+      // A secret keeps its children's text too (e.g. a pasted key file).
+      if (node.type !== "edit" && !node.secret) {
         walk(c, node, ctx, { clip: childClip, protected: protectedHere, covered: inherited.covered });
       }
     }

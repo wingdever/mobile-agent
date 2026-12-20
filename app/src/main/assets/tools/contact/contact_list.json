@@ -1,0 +1,12 @@
+{
+  "name": "contact_list",
+  "description": "List the user's contacts: id, name, nickname on their card, how the key was verified, GitHub account proof, and the user's trust in them (direct or derived). Read-only; trust is advice, never permission.",
+  "description_zh": "列出用户的联系人：id、名字、名片昵称、钥匙的核验方式、GitHub 账户证明，以及用户对其的信赖（直接或推导）。只读；信赖只是参考，不代表放行。",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "mode": "read",
+  "group": "contact"
+}

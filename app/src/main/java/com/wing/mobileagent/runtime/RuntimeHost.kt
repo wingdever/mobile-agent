@@ -110,11 +110,23 @@ class RuntimeHost(context: Context) {
     /** Paired computers and the connection to them (Settings › Connect › Computers). */
     val remoteHosts = com.wing.mobileagent.remote.RemoteHosts(java.io.File(context.filesDir, "remote/hosts.json"))
     val remote = com.wing.mobileagent.remote.RemoteClient(remoteHosts)
+    /** The user's identity on this phone (Settings › Identity); on the bridge only, never RPC. */
+    val identity = com.wing.mobileagent.trust.IdentityStore(context)
+    val contacts = com.wing.mobileagent.trust.ContactStore(db.contactDao(), { identity.id })
+    val trust = com.wing.mobileagent.trust.TrustStore(db.attestationDao(), { identity.id }, { identity.sign(it) })
+    val exchange = com.wing.mobileagent.trust.Exchange(contacts, trust)
+    /** My relay's address (Settings › Relay). */
+    val relayPrefs: android.content.SharedPreferences = context.getSharedPreferences("relay", android.content.Context.MODE_PRIVATE)
+    val relay = com.wing.mobileagent.trust.RelayLink(
+        db.relayDao(), contacts, exchange, com.wing.mobileagent.trust.RelayClient(),
+        { identity.card }, { identity.sign(it) }, { identity.encKey() }, { relayPrefs.getString("url", null) },
+    )
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
         MemoryTools(memory, permissions),
         SshTools(ssh, permissions),
+        com.wing.mobileagent.tools.ContactTools(contacts, trust, permissions),
     )
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }

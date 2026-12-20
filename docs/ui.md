@@ -105,12 +105,13 @@
 | **cloud-adb-status** | 设置 › ADB 项内的服务状态区：监听中/已停止、是否已连接对端、对端能力集 |
 | **cloud-adb-toggle** | 启动/停止 device-link 监听按钮（调 `setDeviceLink`） |
 | **profile-tab?** | 我的标签页：个人中心 |
-| **profile-header** | 个人信息头部：头像、昵称 |
-| **profile-avatar** | 个人头像 |
-| **profile-name** | 昵称 |
+| **profile-header** | 个人信息头部（按钮）：头像、昵称、短 id，点击打开 设置 › 身份；没有身份时昵称为「用户」、短 id 处为「创建身份」。侧栏 `account-name` / `account-avatar` 同步显示（`identity.js refreshHeader`） |
+| **profile-avatar** | 个人头像：昵称首字 |
+| **profile-name** | 昵称（身份名片中的） |
+| **profile-id** | 短 id：id 去掉 `SHA256:` 后前 8 位，4 位一组 |
 | **settings-btn** | 设置入口：侧栏底边栏最右按钮与个人中心入口；打开设置页并收起侧栏 |
 | **profile-menu** | 个人中心功能列表 |
-| **profile-menu-item*** | 单条功能：智能体（带 `data-ui="nav"`，即全局动作 `nav:agents`）、灵感记忆、日常记录、语音转写、界面助手、设置 |
+| **profile-menu-item*** | 单条功能：智能体（带 `data-ui="nav"`，即全局动作 `nav:agents`）、联系人、灵感记忆、日常记录、语音转写、界面助手、设置 |
 | **my-voice-menu-item** | 「我的」页的「语音转写」入口，打开语音转写页 `voice-page` |
 | **notes-page?** | 灵感记忆页：逐条展示笔记，全屏无底部导航 |
 | **notes-topbar** | 灵感记忆页顶栏：返回按钮与标题 |
@@ -226,7 +227,7 @@
 | **settings-title** | 设置页顶栏标题「设置」 |
 | **back-btn** | 返回按钮；设置项子页、通话页与智能体创建页顶栏左角使用，回到来源页 |
 | **settings-group*** | 设置分组 |
-| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（文件：打开文件页，带 `data-ui="nav"` 即全局动作 `nav:files`；电脑：`remote.js` 渲染——本机名称与指纹，已配对电脑（地址、主机指纹、在线状态、设为当前 / 重命名 / 忘记），「扫码添加」与「手动输入地址」，配对的各步（连接中、核对指纹、等待电脑允许、成功、失败）在同一子页内切换；SSH：`ssh.js` 渲染为紧凑几行——用户 @ 主机 : 端口；密钥/密码切换（密码框只在密码方式显示）；公钥一行带复制/导入/新建（导入展开粘贴私钥框）；主机密钥指纹带「忘记」；「保存并测试」「终端与对话」。全部走 JS bridge（`sshConfig`/`saveSsh`/`sshImportKey`/`sshGenerateKey`/`sshTest`/`sshForgetHostKey`），控件带 `data-ui-protected`；ADB：device-link 服务状态与手机能力开关；对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
+| **settings-row*** | 设置项，分四个区（`settings-section-title` + 圆角 `settings-group`）：个人（身份：`identity.js` 渲染——没有身份时为说明、昵称与「创建身份」，下方「已有身份」导入密钥文件（选择文件或粘贴内容、口令、昵称）；有身份时为名片二维码、昵称（带「改昵称」）、短 id 与完整 id、「复制名片」「复制 id」、「账户证明」（已绑定的 `github:<login>` 行，点开 gist，「移除」只忘掉本地记录；「绑定 GitHub」展开：用户名与「生成证明」→ 步骤说明、只读的证明文本、「复制」「打开 gist.github.com」、gist 链接与「检查并保存」）、「密钥文件」（口令两次、「导出密钥文件」经系统另存为）、「从这台手机移除」（确认框）；私钥被清除时顶部提示并给导入表单；手机没有屏幕锁时红字提示。全部走 JS bridge（`identityState`/`identityCreate`/`identityImport`/`identityRename`/`identityExport`/`identityRemove`），会签名、导入导出或移除身份的控件带 `data-ui-protected`，粘贴密钥的输入框带 `data-ui-secret`；Provider 配置、数据＝记忆与回收站）、应用（语言、背景、字号、个性化＝对话显示项与新对话路由）、连接（文件：打开文件页，带 `data-ui="nav"` 即全局动作 `nav:files`；电脑：`remote.js` 渲染——本机名称与指纹，已配对电脑（地址、主机指纹、在线状态、设为当前 / 重命名 / 忘记），「扫码添加」与「手动输入地址」，配对的各步（连接中、核对指纹、等待电脑允许、成功、失败）在同一子页内切换；SSH：`ssh.js` 渲染为紧凑几行——用户 @ 主机 : 端口；密钥/密码切换（密码框只在密码方式显示）；公钥一行带复制/导入/新建（导入展开粘贴私钥框）；主机密钥指纹带「忘记」；「保存并测试」「终端与对话」。全部走 JS bridge（`sshConfig`/`saveSsh`/`sshImportKey`/`sshGenerateKey`/`sshTest`/`sshForgetHostKey`），控件带 `data-ui-protected`；ADB：device-link 服务状态与手机能力开关；对外服务）、关于（检查更新：置灰未开放，显示版本号；源代码：浏览器打开 GitHub 仓库；使用指南）。设置页与使用指南页底部显示 `composer`，消息交给应用管家 |
 | **toast** | 全局弹出提示：任意页面的操作结果与错误（`App.setStatus` / `App.placeholder`）浮在输入框上方，约 2 秒后淡出，错误为红底、停留更久；不在 UI 层内，界面助手看不到 |
 | **settings-item-page?** | 设置项子页，渲染被点击设置项的内容；顶栏左角是返回按钮，右角是三个点按钮 |
 | **settings-item-title** | 设置项子页顶栏标题，取所点击设置项的名称 |
@@ -406,7 +407,8 @@ app-shell
 │  │  │  │  └─ topbar-title
 │  │  │  ├─ profile-header
 │  │  │  │  ├─ profile-avatar
-│  │  │  │  └─ profile-name
+│  │  │  │  ├─ profile-name
+│  │  │  │  └─ profile-id
 │  │  │  └─ profile-menu
 │  │  │     └─ profile-menu-item*
 │  │  ├─ notes-page?
@@ -630,6 +632,7 @@ app-shell
 **灵感记忆**
 
 - **灵感记忆会话**（智能体卡片或输入 @ 指定）：新建 `agent_kind` 为 `note` 的会话，聊天页标题显示「灵感记忆」；该会话持有 `note_list` / `note_read` / `note_create` / `note_update` / `note_delete` 五个工具，由 agent 按用户意图记录或整理笔记。
+- **contacts-menu-item**：「我的」页的联系人入口，打开 settings-item 页 `contacts`（`contacts.js`）：「扫码添加」（相机扫对方身份页的二维码，标「已核验 · 当面」）、「粘贴名片」（展开文本框与「添加」，可贴名片或声明包，标「未核验」；声明包收下后提示收下几条、跳过几条并打开发送者）、「我的名片」（打开设置 › 身份），一行 GitHub 用户名输入与「按 GitHub 查找」（找到对方的账户证明即收下其名片），「分享我的名片与声明」（系统分享面板发出声明包），设了中继时「经中继同步」（`contacts-sync`：取件并发送，toast 报收到与发出条数与问题），说明，下面按备注名或昵称排序的联系人行（头像首字、名字、有备注名时附名片昵称、短 id、核验标记）。点行打开 `contact:<id>`：头像、名字、名片昵称、短 id 与完整 id、核验标记；「备注名」输入与「保存」；「核验」——未核验时显示四字一组的完整 id 与「一致，标为已核验」，已核验时显示来源与「取消核验」；「信赖」——有身份时为说明与四个单选（完全信赖 / 有限信赖 / 未表态 / 不信任，`role=radiogroup`，点选即以私钥签名）、没有直接表态时的推导结果（较可信 / 有些可信 / 未知与数值，「因为：你 → A（完全信赖）→ …」）、「有人不信任这个人：…」红字、未核验时的「经担保：A 核验过这把钥匙」，收到此人声明时「收到这个人的声明 N 条」，有我对此人的声明时「分享给联系人：开 / 关」（`role=switch`，决定是否进我的声明包），以及已表态时的备注输入与「保存」（只在本地）；没有身份时只有一句提示；有身份时「中继」——状态一句（`contact-relay-state`：未连接 / 已发出邀请等对方收下 / 已连接），没设中继时「设置中继」，设了且未连接时说明与「发送连接邀请」（`contact-relay-invite`，生成后打开系统分享面板）；粘贴框贴入连接邀请时收下对方名片并连接，toast 说明是否已回复；有账户证明时「账户证明」：`github:<login>`（点开 gist）与状态（证明有效 / 证明已撤回 / 指向另一把密钥，后者附红字提醒）、「重新检查」；「复制名片」「复制 id」；「移除联系人」（确认框，完成后返回列表）。核验标记在未核验但证明有效时显示「已核验 · 账户证明」。设置项「中继」（`relay.js`）：说明、中继地址输入（`relay-url`）与「检查并保存」（`relay-save`，先查中继的 `/v1/info`，空值即清除），下面一行中继版本、单条上限与保留天数（`relay-info`）。全部走 JS bridge（`contact*`、`relay*`），扫码、添加、核验与移除的控件带 `data-ui-protected`，标题栏为「联系人」。
 - **notes-menu-item**：「我的」页的灵感记忆入口，打开 `notes-page` 并以 `note.list` 拉取笔记，按 `updatedAt` 倒序逐条渲染，标题、完整描述、记录与修改时间默认展开显示，空结果显示 `notes-empty`。
 - **notes-new-btn**：打开空白 `note-editor-page` 新建笔记。
 - **notes-edit**：常显的 SVG 编辑图标，打开 `note-editor-page`，以 `note.get` 回显该条标题与内容。

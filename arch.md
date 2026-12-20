@@ -253,6 +253,21 @@ flowchart LR
 - **分流**：H5 决定哪些命令发往电脑（`core.js` 的 `App.runsRemotely`）：会话、消息、轮次、确认、`chat.send`、智能体读取、工作区列表与 catalog；设置、文件、笔记、记录、语音、SSH 等始终在本机。
 - **桥接方法**（不经 RPC）：`remoteState`、`remoteCall`、`remoteCancel`、`remoteProbe`、`remotePair`、`remoteUse`、`remoteForget`、`remoteRename`、`remoteSetDeviceName`、`remotePing`、`remoteScan`（zxing 扫码）。
 
+## 5.2 用户身份（U0）
+
+设计见 `ledger/plans/user-identity-trust.md` §2–3：身份是一对 P-256 密钥，和 SSH 密钥一样；id 是公钥指纹，密钥文件是备份，也是在别的设备上用同一个身份的方式。U0 只做本机的身份与名片，联系人在 U1。
+
+- **密码学**（`trust/`，纯 Kotlin，可在 JVM 单测）：`IdentityKeys` 生成 P-256 私钥，ECDSA-SHA256 签名（RFC 6979 确定性 k、低 S、DER），公钥为 SPKI DER；加密密钥由私钥经 HKDF-SHA256 派生（`mobile-agent/enc/vN`），因此密钥文件一份就够。`KeyFile` 读写 PEM：导出为 PKCS#8，设口令时为 PKCS#8 PBES2（PBKDF2-HMAC-SHA256 20 万次、AES-256-CBC），openssl 可读；导入另认 SEC1（`ssh-keygen -m PEM`、`openssl ecparam -genkey` 的输出），只收 P-256。`CanonicalJson` 为签名对象的 RFC 8785 序列化（只允许整数）；`Signed` 组装并校验名片（`sig` 为 base64 DER，签去掉 `sig` 后的规范 JSON）；`QrSvg` 把名片画成内联 SVG 二维码（zxing core）。
+- **存储**（`IdentityStore`）：私有 SharedPreferences `identity`，不在 filesDir 下（文件页与 device-link 都看不到）：私钥密文与名片。私钥用 Keystore AES-GCM 密钥（`user_identity_key`）加密，手机有屏幕锁时该密钥要求 30 秒内确认过屏幕锁或强生物识别，没有屏幕锁则不绑定并在页面提示；移除屏幕锁后 Android 清除该密钥，页面提示导入密钥文件恢复。
+- **确认本人**：需要私钥的操作抛 `UserNotAuthenticatedException` 时，`AgentBridge.identityJob` 调 `MainActivity.confirmUser`（API 30+ 为系统 `BiometricPrompt`，允许强生物识别或锁屏凭据；更低版本为锁屏确认页），通过后重试一次。导出经系统「另存为」（`MainActivity.saveKeyFile`），导入由页面的文件选择或粘贴读入文本。
+- **只在 bridge 上**：`identityState`/`identityCreate`/`identityImport`/`identityRename`/`identityExport`/`identityRemove`，不进 RPC：HTTP 对外服务、device-link 与智能体都不能创建身份、以它签名、导出私钥或移除它。界面见 `docs/ui.md`（设置 › 身份、我的页头部）。
+- **联系人（U1）**：`ContactStore` 收下别人的名片，Room 表 `contacts`（库版本 13）存名片原文、从中取出的昵称与公钥、备注名与核验状态（`none` / `fingerprint` / `inperson`）。名片须通过 `Signed.checkCard`、`at` 格式正确、昵称不超过 40 字且不含控制与双向文字覆盖字符（`ContactStore.plainText`，本人昵称同规则）；不收自己的名片。同一 id 再收到名片时取 `at` 较新者，备注名保留，核验取较强者。扫码（`MainActivity.scanQr`）收下的标 `inperson`，粘贴的标 `none`，用户逐组核对 id 后可标 `fingerprint`。同样只在 bridge 上：`contactList`/`contactGet`/`contactAdd`/`contactScan`/`contactPetname`/`contactVerify`/`contactRemove`。
+- **账户证明（U1P）**：`GithubProof` 以匿名 GET（OkHttp，`api.github.com`，可注入 `Http` 以便单测）读公开 gist 中的 `mobile-agent-proof.json`（`{proof, card}`）：gist 须公开、主人数字 id 等于 `proof.accountId`、名片通过 `ContactStore.parseCard`、`Signed.checkProof`（`proof.id` 等于名片 id，签名能被名片公钥验过）。GitHub 答了但没有有效证明抛 `NoProof`，没答（断网、限流）抛 `IOException`。本人证明：`IdentityStore.draftProof` 按 `GET /users/{name}` 得到的 login 与数字 id 签证明，用户自建 gist 后 `identityProofCheck` 校验其链接，通过才记入 prefs `proofs`。他人证明：`contactFindGithub` 按用户名找最新的证明 gist 并收下名片（核验状态不变），`contactProofRefresh` 按数字 id 重查——`ContactStore.proofChecked` 记 `ok` / `gone`（撤回）/ `changed`（账户改指另一把密钥，不替换 id）。只在用户操作时联网。
+- **信赖（U2）**：`Signed.attestation`/`checkAttestation` 为 §6 声明（`verify` 0..1、`rely` −1..2，`scope` 第一期为 `*`）。`TrustStore` 用身份私钥签我的声明（同一毫秒内连签也保证 `at` 递增），对他人声明（U3 起）用签名者名片公钥验过且更新才收；Room 表 `attestations` 以 (type, from, to, scope) 为主键只存生效的一条，`note` 只在本地不签名。`TrustGraph`（纯 Kotlin）按 §7 计算：我直接的 `rely` 即结论；否则沿 `rely ≥ 1` 的边最多 3 跳，只经过我直接信赖或推导 ≥ 0.3 的人，路径值为边权乘积 × 0.8^(跳数−1) 取最大，并给出最强路径、我信赖的人中谁不信任对方（`distrustedBy`）、谁核验过对方（`vouchedBy`）。bridge：`contactRely`/`contactTrustNote`，`contactGet` 带 `trust`；`contactVerify` 与 `contactScan` 顺带签 `verify` 声明（没有身份时跳过）。
+- **互换（U3）**：`Bundle`（`{v, type:"bundle", card, statements}`，不签名，最大 256 KiB / 1000 条）与 `Exchange`：`bundle` 取我 `share = contacts` 的声明（`attestations.share`，默认 `self`，`TrustStore.setShare` 对某人的 rely 与 verify 一起设），`import` 把名片按未核验收为联系人，再逐条 `TrustStore.accept`（只收名片主人签的）。bridge：`contactBundle`、`contactShare`、`shareText`（系统分享面板），`contactAdd` 自动识别声明包；`contactRemove` 连带 `forgetFrom`，`identityRemove` 先 `forgetMine`。`IdentityStore` 的写入用 `commit()`，创建或移除私钥后立刻被杀也不会丢失或复活。
+- **中继（N1/N2 首版）**：设计见 `ledger/plans/relay.md`，参考中继在独立仓库 network-relay。`Envelope` 为 ECIES 式加密（一次性 P-256 ECDH → HKDF-SHA256，`info` 含 context 与一次性公钥 → AES-256-GCM，`aad` 为 context；context 为 `queueId`，连接邀请为 `"offer"`），收件方用名片 `encKey` 对应的私钥打开。`IdentityStore.encKey()` 读另一把不要求屏幕锁的 Keystore 密封里的加密私钥，收件不打扰用户；签名仍要身份私钥。`RelayClient`（OkHttp，可替换 `Http`）实现 network-relay 的建队列、投递（`X-Relay-Auth` 为发件密钥对 queueId、时间与消息体哈希的 HMAC）、取件与删队列（`X-Relay-Sig` 为收件私钥对方法、路径与时间的签名），`base()` 只放行 https 与本机 http。`RelayLink`：`offer` 在我的中继为某联系人建队列（表 `relay_queues`：收件私钥、发件密钥、游标），把我的名片与地址签名后加密给对方；`accept` 解开邀请、收下名片、验内层签名、存地址（表 `relay_routes`），我设了中继就经对方队列投回我的地址；`sync` 从每条队列取件，解密、验 `from` 是该队列的联系人且签名对、按 `msgId` 去重（表 `relay_seen`，60 天），收下 `address` 或 `bundle`（交给 `Exchange.import`，名片须是该联系人的），再把我的声明包发给每个已连通的联系人（`sentHash` 相同不重发）。中继地址存在 prefs `relay`。bridge：`relayGet`、`relaySet`（先查 `/v1/info`）、`contactConnect`、`relaySync`，`contactAdd` 识别连接邀请，`contactGet` 带 `relay`（none / invited / connected）；`contactRemove` 连带 `relay.forget`（中继上也删队列），`identityRemove` 连带 `forgetAll`。
+- **用途（U4，第一部分）**：智能体只读工具 `contact_list` / `contact_trust`（`tools/ContactTools.kt`，定义在 `assets/tools/contact/`），内置智能体都不带，用户在智能体编辑里勾选；不给出用户的信赖备注，没有写入工具。信任只作提示，不放行任何操作。导入别人分享的智能体或技能时的信任提醒，要等应用有了分享智能体的功能再做。
+
 ## 6. RPC 命令面
 
 | 命令 | 职责 |
@@ -312,7 +327,7 @@ flowchart LR
 - `data-ui-layer`：可见层（`page`、`sidebar`、`modal:<name>`…）；非顶层标 `covered`，不可操作。
 - `data-ui-protected`：可见不可操作，只有用户本人能点。用于：工具审批弹窗、所有确认框的确认键（都是删除或覆盖密钥）、device-link 开关、对外服务开关、provider 配置的保存、智能体编辑页里 `app.*` / `ui.*` 工具的勾选框（勾了它们时保存与删除键也随之受保护）、API Key 复制。原则：让应用对外开放、改动密钥与端点、授予控制应用的能力、彻底删除数据，都必须由用户亲手完成；界面助手与桌面 device-link 只能走到这一步，不能替用户按下去。
 - `data-ui-actions`：应用额外声明的动作（如会话的 `longPress` 打开操作单），处理函数由渲染代码挂在元素上：`el.__uiActions[action](value)`。
-- `data-ui-secret`：值永不回传，仍可写；`type=password` 输入框自动视为机密（API Key、高级 JSON 配置）。
+- `data-ui-secret`：值永不回传，仍可写；标在容器上时其子项文字也不进树。`type=password` 输入框自动视为机密（API Key、高级 JSON 配置）。
 
 长文本在树里被缩短并标 `cut`；`device.ui.text {nodeId}` 只读返回该节点完整文本（保留换行，机密拒绝），模型侧即 `ui.view` / `phone_ui_view` 的 `node_id` 参数。
 

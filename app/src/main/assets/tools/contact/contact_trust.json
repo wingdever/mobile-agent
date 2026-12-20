@@ -1,0 +1,20 @@
+{
+  "name": "contact_trust",
+  "description": "Explain how much the user trusts one person and why: their direct trust, or the derived value with the strongest path, who among the people the user trusts distrusts them, and who verified their key. Read-only; it cannot sign or change anything.",
+  "description_zh": "解释用户对某个人的信赖及原因：用户的直接信赖，或推导值与最强路径、用户信赖的人中谁不信任此人、谁核验过此人的钥匙。只读，不能签发或改动任何东西。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "The person's id (SHA256:…), or a contact's name, nickname or GitHub account",
+        "description_zh": "此人的 id（SHA256:…），或联系人的名字、昵称、GitHub 账户"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "read",
+  "group": "contact"
+}

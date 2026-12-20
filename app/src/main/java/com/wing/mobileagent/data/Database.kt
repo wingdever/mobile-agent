@@ -42,6 +42,103 @@ data class NoteEntity(
     val updatedAt: Long,
 )
 
+/**
+ * People whose card this phone has (ledger/plans/user-identity-trust.md §4).
+ * The card is stored as received, signature included; nickname and key are
+ * copied out of it for listing.
+ */
+@Entity(tableName = "contacts")
+data class ContactEntity(
+    /** The contact's id: their public key's fingerprint. */
+    @PrimaryKey val id: String,
+    val key: String,
+    /** From their card. */
+    val nickname: String,
+    /** The name I give them; only here. */
+    val petname: String?,
+    /** none / fingerprint / inperson. */
+    val verified: String,
+    val cardJson: String,
+    /** The card's own `at`, to keep the newest. */
+    val cardAt: String,
+    val addedAt: Long,
+    val updatedAt: Long,
+    /** Their GitHub account proof (§5), when found: the owner's login and numeric id. */
+    val proofAccount: String? = null,
+    val proofAccountId: Long? = null,
+    /** The gist's page. */
+    val proofUrl: String? = null,
+    /** ok / gone (withdrawn) / changed (the account now names another key). */
+    val proofState: String? = null,
+    val proofCheckedAt: Long? = null,
+)
+
+/**
+ * Signed statements (ledger/plans/user-identity-trust.md §6): only the
+ * effective one per type, from → to and scope is kept (the newest `at`).
+ */
+@Entity(
+    tableName = "attestations",
+    primaryKeys = ["type", "fromId", "toId", "scope"],
+    indices = [Index("toId")],
+)
+data class AttestationEntity(
+    /** verify / rely. */
+    val type: String,
+    val fromId: String,
+    val toId: String,
+    val scope: String,
+    val level: Int,
+    val at: String,
+    /** The statement as signed. */
+    val json: String,
+    /** My own words about it; only on this phone, never signed or shared. */
+    val note: String?,
+    /** Who passed it on, when it came from someone else (U3); null for mine. */
+    val via: String?,
+    val receivedAt: Long,
+    /** Mine only: self (default, never leaves this phone) or contacts (goes in my statement bundle). */
+    val share: String = "self",
+)
+
+/**
+ * My receiving queue for one contact (ledger/plans/relay.md §3): on my relay,
+ * only that contact can deliver to it. The receive key signs fetches; the
+ * send key is what I gave the contact.
+ */
+@Entity(tableName = "relay_queues")
+data class RelayQueueEntity(
+    @PrimaryKey val contactId: String,
+    val relay: String,
+    val queueId: String,
+    /** P-256 private key, 32 bytes base64: signs fetch and delete requests. */
+    val recvKey: String,
+    /** 32 bytes base64. */
+    val sendKey: String,
+    /** The last msgRef read. */
+    val cursor: Long,
+    val createdAt: Long,
+)
+
+/** Where to deliver to one contact: the address they gave me. */
+@Entity(tableName = "relay_routes")
+data class RelayRouteEntity(
+    @PrimaryKey val contactId: String,
+    val relay: String,
+    val queueId: String,
+    val sendKey: String,
+    /** SHA-256 of the last bundle sent, to send again only when it changed. */
+    val sentHash: String?,
+    val updatedAt: Long,
+)
+
+/** Message ids already taken, so a message delivered twice counts once. */
+@Entity(tableName = "relay_seen")
+data class RelaySeenEntity(
+    @PrimaryKey val msgId: String,
+    val at: Long,
+)
+
 @Entity(
     tableName = "records",
     indices = [Index("time")],
@@ -354,9 +451,87 @@ interface VoiceDao {
     suspend fun deleteVoiceRecord(id: Long)
 }
 
+/** Relay queues, routes and seen message ids. */
+@Dao
+interface RelayDao {
+    @Query("SELECT * FROM relay_queues")
+    suspend fun listQueues(): List<RelayQueueEntity>
+
+    @Query("SELECT * FROM relay_queues WHERE contactId = :contactId")
+    suspend fun getQueue(contactId: String): RelayQueueEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putQueue(queue: RelayQueueEntity)
+
+    @Query("DELETE FROM relay_queues WHERE contactId = :contactId")
+    suspend fun deleteQueue(contactId: String)
+
+    @Query("SELECT * FROM relay_routes")
+    suspend fun listRoutes(): List<RelayRouteEntity>
+
+    @Query("SELECT * FROM relay_routes WHERE contactId = :contactId")
+    suspend fun getRoute(contactId: String): RelayRouteEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putRoute(route: RelayRouteEntity)
+
+    @Query("DELETE FROM relay_routes WHERE contactId = :contactId")
+    suspend fun deleteRoute(contactId: String)
+
+    @Query("SELECT COUNT(*) FROM relay_seen WHERE msgId = :msgId")
+    suspend fun seen(msgId: String): Int
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun markSeen(seen: RelaySeenEntity)
+
+    @Query("DELETE FROM relay_seen WHERE at < :before")
+    suspend fun pruneSeen(before: Long)
+
+    @Query("DELETE FROM relay_seen")
+    suspend fun clearSeen()
+
+    @Query("DELETE FROM relay_queues")
+    suspend fun clearQueues()
+
+    @Query("DELETE FROM relay_routes")
+    suspend fun clearRoutes()
+}
+
+/** Statements (the attestations table). */
+@Dao
+interface AttestationDao {
+    @Query("SELECT * FROM attestations")
+    suspend fun listAttestations(): List<AttestationEntity>
+
+    @Query("SELECT * FROM attestations WHERE type = :type AND fromId = :fromId AND toId = :toId AND scope = :scope")
+    suspend fun getAttestation(type: String, fromId: String, toId: String, scope: String): AttestationEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putAttestation(attestation: AttestationEntity)
+
+    @Query("DELETE FROM attestations WHERE fromId = :fromId")
+    suspend fun deleteFrom(fromId: String)
+}
+
+/** Contacts (the contacts table). */
+@Dao
+interface ContactDao {
+    @Query("SELECT * FROM contacts ORDER BY COALESCE(petname, nickname) COLLATE NOCASE")
+    suspend fun listContacts(): List<ContactEntity>
+
+    @Query("SELECT * FROM contacts WHERE id = :id")
+    suspend fun getContact(id: String): ContactEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putContact(contact: ContactEntity)
+
+    @Query("DELETE FROM contacts WHERE id = :id")
+    suspend fun deleteContact(id: String)
+}
+
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class],
-    version = 12,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class],
+    version = 13,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -364,6 +539,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun recordDao(): RecordDao
     abstract fun voiceDao(): VoiceDao
+    abstract fun contactDao(): ContactDao
+    abstract fun attestationDao(): AttestationDao
+    abstract fun relayDao(): RelayDao
 
     companion object {
         @Volatile
@@ -462,13 +640,40 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** The relay tables, as Room creates them (schema 13). */
+        val RELAY_TABLES = listOf(
+            "CREATE TABLE IF NOT EXISTS `relay_queues` (`contactId` TEXT NOT NULL, `relay` TEXT NOT NULL, `queueId` TEXT NOT NULL, " +
+                "`recvKey` TEXT NOT NULL, `sendKey` TEXT NOT NULL, `cursor` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`contactId`))",
+            "CREATE TABLE IF NOT EXISTS `relay_routes` (`contactId` TEXT NOT NULL, `relay` TEXT NOT NULL, `queueId` TEXT NOT NULL, " +
+                "`sendKey` TEXT NOT NULL, `sentHash` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`contactId`))",
+            "CREATE TABLE IF NOT EXISTS `relay_seen` (`msgId` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`msgId`))",
+        )
+
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `contacts` (`id` TEXT NOT NULL, `key` TEXT NOT NULL, `nickname` TEXT NOT NULL, " +
+                        "`petname` TEXT, `verified` TEXT NOT NULL, `cardJson` TEXT NOT NULL, `cardAt` TEXT NOT NULL, " +
+                        "`addedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `proofAccount` TEXT, `proofAccountId` INTEGER, " +
+                        "`proofUrl` TEXT, `proofState` TEXT, `proofCheckedAt` INTEGER, PRIMARY KEY(`id`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `attestations` (`type` TEXT NOT NULL, `fromId` TEXT NOT NULL, `toId` TEXT NOT NULL, " +
+                        "`scope` TEXT NOT NULL, `level` INTEGER NOT NULL, `at` TEXT NOT NULL, `json` TEXT NOT NULL, `note` TEXT, " +
+                        "`via` TEXT, `receivedAt` INTEGER NOT NULL, `share` TEXT NOT NULL, PRIMARY KEY(`type`, `fromId`, `toId`, `scope`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_attestations_toId` ON `attestations` (`toId`)")
+                RELAY_TABLES.forEach { db.execSQL(it) }
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

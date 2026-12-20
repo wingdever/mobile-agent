@@ -208,12 +208,14 @@
           <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
           <span class="topbar-title">我的</span>
         </header>
-        <div id="profile-header">
+        <button id="profile-header" aria-label="身份">
           <span id="profile-avatar">A</span>
-          <span id="profile-name">用户</span>
-        </div>
+          <span id="profile-who"><span id="profile-name">用户</span><span id="profile-id"></span></span>
+          <svg class="icon small"><use href="#i-chevron"/></svg>
+        </button>
         <div id="profile-menu">
           <button class="profile-menu-item nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents">智能体</button>
+          <button id="contacts-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="联系人">联系人</button>
           <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆">灵感记忆</button>
           <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录">日常记录</button>
           <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="语音转写">语音转写</button>
@@ -360,6 +362,7 @@
         <div id="settings-groups">
           <div class="settings-section-title">个人</div>
           <div class="settings-group">
+            <button class="settings-row" data-item="identity" data-ui="item" data-ui-key="identity"><span>身份</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="provider" data-ui="item" data-ui-key="provider"><span>Provider 配置</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="data" data-ui="item" data-ui-key="data"><span>数据</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
@@ -375,6 +378,7 @@
             <button class="settings-row" data-item="cloud" data-ui="nav" data-ui-key="files"><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="remote" data-ui="item" data-ui-key="remote"><span>电脑</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="ssh" data-ui="item" data-ui-key="ssh"><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="relay" data-ui="item" data-ui-key="relay"><span>中继</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="adb" data-ui="item" data-ui-key="adb"><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
@@ -653,6 +657,9 @@
 <script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/ssh.js"></script>
+<script src="js/identity.js"></script>
+<script src="js/relay.js"></script>
+<script src="js/contacts.js"></script>
 <script src="js/remote.js"></script>
 <script src="js/terminal.js"></script>
 <script src="js/main.js"></script>
