@@ -108,14 +108,14 @@
   function lockWarning(root, state) {
     if (state.secureLock && (!state.exists || state.protected)) return;
     root.appendChild(el("p", "identity-warn", state.exists
-      ? App.t("创建身份时这台手机没有屏幕锁，签名不需要确认：拿到手机的人就能以你的身份签名。")
-      : App.t("这台手机没有屏幕锁：拿到手机的人就能以你的身份签名。建议先在系统设置里设置屏幕锁。")));
+      ? App.t("创建身份时没有屏幕锁，签名不需确认：拿到手机就能以你的身份签名。")
+      : App.t("没有屏幕锁：拿到手机就能以你的身份签名。请先设置屏幕锁。")));
   }
 
   // No identity yet: create one, or import a key file.
   function renderStart(root, state) {
     root.appendChild(el("p", "identity-lead",
-      App.t("身份是一对密钥，和 SSH 密钥一样：公钥写在你的名片里给别人，私钥只在你手里。你的 id 由公钥算出，别人用它确认消息与名片出自你。不需要账号，也不经过服务器。")));
+      App.t("你的身份是一对密钥：公钥在名片里给别人，私钥只在你手里。不需要账号。")));
     lockWarning(root, state);
 
     var form = el("div", "identity-form");
@@ -131,7 +131,7 @@
     root.appendChild(form);
 
     root.appendChild(el("div", "settings-sub-title", App.t("已有身份")));
-    root.appendChild(el("p", "identity-hint", App.t("导入之前导出的密钥文件，在这台设备上使用同一个身份。也可以导入 P-256 的 PEM 私钥。")));
+    root.appendChild(el("p", "identity-hint", App.t("导入之前导出的密钥文件（或 P-256 PEM 私钥），使用同一身份。")));
     renderImportForm(root);
   }
 
@@ -171,7 +171,7 @@
   function renderIdentity(root, state) {
     if (state.keyLost) {
       root.appendChild(el("p", "identity-warn",
-        App.t("屏幕锁被移除后，Android 已清除这台手机上的私钥。名片还能显示，但不能再签名。导入你的密钥文件即可恢复。")));
+        App.t("屏幕锁被移除，Android 已清除私钥，现在不能签名。导入密钥文件即可恢复。")));
       renderImportForm(root);
     }
     lockWarning(root, state);
@@ -211,7 +211,7 @@
     root.appendChild(renameBox);
 
     root.appendChild(el("p", "identity-hint",
-      App.t("二维码是你的名片：昵称与公钥，由你的私钥签名。别人扫码收下后，就能确认之后的消息出自你。")));
+      App.t("二维码是你的名片，由私钥签名。别人扫码收下后，就能确认消息出自你。")));
     var actions = el("div", "row identity-actions");
     actions.appendChild(button(App.t("复制名片"), "ghost", "identity-copy-card", function () { App.copyText(state.card); }, true));
     actions.appendChild(button(App.t("复制 id"), "ghost", "identity-copy-id", function () { App.copyText(state.id); }, true));
@@ -223,7 +223,7 @@
     if (!state.keyLost) {
       root.appendChild(el("div", "settings-sub-title", App.t("密钥文件")));
       root.appendChild(el("p", "identity-hint",
-        App.t("私钥只存在这台手机里。导出密钥文件备份；在别的设备上导入它，就能用同一个身份。设了口令，文件被别人拿到也打不开。")));
+        App.t("私钥只在这台手机里。导出密钥文件备份，在别的设备导入即可用同一身份；设口令更安全。")));
       var exportForm = el("div", "identity-form");
       var pass = field("input", "identity-export-passphrase", App.t("口令（建议设置）"));
       pass.type = "password";
@@ -244,7 +244,7 @@
     root.appendChild(el("div", "settings-sub-title", App.t("移除")));
     var remove = button(App.t("从这台手机移除"), "ghost danger identity-remove", "identity-remove", function () {
       App.confirmAction(
-        App.t("这台手机将忘记你的身份、私钥与你签过的声明。没有导出密钥文件的话，这个身份就再也找不回来了。"),
+        App.t("这台手机将忘记你的身份、私钥与签过的声明。没导出密钥文件的话，再也找不回来。"),
         function () {
           busy(remove, bridge("identityRemove")).then(function (r) {
             show(root, r.state);
@@ -263,7 +263,7 @@
   function renderProofs(root, state) {
     root.appendChild(el("div", "settings-sub-title", App.t("账户证明")));
     root.appendChild(el("p", "identity-hint",
-      App.t("在你的 GitHub 账户下发布一条由私钥签名的证明，别人就能按 GitHub 用户名找到你的名片，并确认这个账户与你的 id 属于同一个人。证明是公开的。")));
+      App.t("在你的 GitHub 发布一条签名证明，别人就能按用户名找到并确认你的名片。证明是公开的。")));
     (state.proofs || []).forEach(function (p) {
       var row = el("div", "proof-row");
       row.dataset.ui = "identity-proof";
@@ -273,7 +273,7 @@
       link.onclick = function () { App.openUrl(p.url); };
       row.appendChild(link);
       var drop = button(App.t("移除"), "ssh-mini", "identity-proof-remove", function () {
-        App.confirmAction(App.t("这台手机将不再列出这条证明。gist 仍在 GitHub 上，要撤回请到 GitHub 删除它。"), function () {
+        App.confirmAction(App.t("本机不再列出这条证明。要撤回，请到 GitHub 删除 gist。"), function () {
           busy(drop, bridge("identityProofRemove", [String(p.accountId)])).then(function (r) { show(root, r.state); }).catch(showError);
         }, App.t("移除证明？"), App.t("移除"));
       });

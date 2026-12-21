@@ -332,7 +332,7 @@
       body.appendChild(row);
     });
     renderNewChatSettings(addPart(body, App.t("新对话"),
-      App.t("从智能体卡片进入、或在空对话里点标题选定的智能体不受此影响；绑定了设备目录的对话直接交给「对话」。")));
+      App.t("从卡片或标题选定的智能体不受影响；绑定设备目录的对话直接交给「对话」。")));
   }
 
   /* 关于 */
@@ -381,7 +381,7 @@
     var contactId = name.indexOf("contact:") === 0 ? name.slice(8) : null;
     // Groups likewise: "groups" and "group:<slotId>".
     var groupId = name.indexOf("group:") === 0 ? name.slice(6) : null;
-    $("settings-item-title").textContent = row ? row.firstChild.textContent.trim()
+    $("settings-item-title").textContent = row ? row.querySelector("span").textContent.trim()
       : name === "contacts" || contactId ? App.t("联系人")
         : name === "groups" || groupId ? App.t("群组") : name;
     var body = $("settings-item-body");
@@ -449,9 +449,9 @@
       return;
     } else if (name === "data") {
       renderMemorySettings(addPart(body, App.t("记忆"),
-        App.t("开启后，每个智能体在每次回答时都能看到这些内容，并会在你透露称呼、偏好等信息或说「记住…」时自动记下。关闭后不再读写，已记住的内容保留。")));
+        App.t("开启后，智能体会看到这些内容，并在你说「记住…」或提到称呼、偏好时记下。关闭后不读不写，已记的保留。")));
       renderTrash(addPart(body, App.t("回收站"),
-        App.t("应用管家删除的对话会先放进回收站，到期自动清除；你在对话菜单里直接删除的对话不经过回收站。")));
+        App.t("应用管家删除的对话先进回收站，到期清除；你自己删的不进回收站。")));
       App.openPage("settings-item");
       return;
     } else if (name === "personalize") {

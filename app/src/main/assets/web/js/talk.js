@@ -84,7 +84,7 @@
     box.textContent = "";
     setBadge(r.unread);
     if (!r.canSign || !r.hasRelay) {
-      box.appendChild(el("p", "placeholder-note", !r.canSign ? App.t("先创建身份，才能和别人交流。") : App.t("和不在身边的人交流要经过中继。先填一个中继地址。")));
+      box.appendChild(el("p", "placeholder-note", !r.canSign ? App.t("先创建身份，才能和别人交流。") : App.t("要和不在身边的人交流，先填一个中继地址。")));
       box.appendChild(button(!r.canSign ? App.t("创建身份") : App.t("设置中继"), "ghost small", "sidebar-people-setup", function () {
         App.toggleSidebar(false);
         App.openSettingsItem(!r.canSign ? "identity" : "relay");
@@ -152,7 +152,7 @@
       return;
     }
     if (!r.hasRelay) {
-      body.appendChild(el("p", "identity-hint talk-hint", App.t("和不在身边的人交流要经过中继。先填一个中继地址。")));
+      body.appendChild(el("p", "identity-hint talk-hint", App.t("要和不在身边的人交流，先填一个中继地址。")));
       body.appendChild(button(App.t("设置中继"), "ghost", "talk-relay", function () { App.openSettingsItem("relay"); }, true));
     }
     // The relay's default group, offered but never joined without asking (§6.2.1).
@@ -175,7 +175,7 @@
     list.dataset.ui = "talk-list";
     var items = r.conversations || [];
     if (!items.length) {
-      list.appendChild(el("p", "placeholder-note", App.t("还没有会话。点右上角「＋」和联系人私聊，或新建、加入群组。")));
+      list.appendChild(el("p", "placeholder-note", App.t("还没有会话。点「＋」开始私聊或加入群组。")));
     }
     items.forEach(function (c) { list.appendChild(convRow(c)); });
     body.appendChild(list);
@@ -207,7 +207,7 @@
     bridge("contactList").then(function (r) {
       var body = $("talk-body");
       body.textContent = "";
-      body.appendChild(el("p", "identity-hint talk-hint", App.t("选一个联系人。只有经中继连通的联系人能私聊；还没连通的，先在联系人页「发送连接邀请」。")));
+      body.appendChild(el("p", "identity-hint talk-hint", App.t("选一个联系人。只有经中继连通的才能私聊。")));
       var list = el("div", "talk-list");
       (r.contacts || []).forEach(function (c) {
         var row = el("button", "talk-row");
@@ -271,7 +271,7 @@
       canSend = r.connected;
       hint = App.t("端到端加密，只有对方能读");
       if (!r.connected) {
-        showNotice(r.hasRelay ? App.t("还没有经中继与对方连通：先在联系人页发送连接邀请。")
+        showNotice(r.hasRelay ? App.t("还没和对方连通：先在联系人页发送连接邀请。")
           : App.t("先在设置 › 中继填写你的中继地址。"),
         r.hasRelay ? App.t("打开联系人") : App.t("设置中继"), function () {
           App.openSettingsItem(r.hasRelay ? "contact:" + r.contact.id : "relay");
@@ -286,9 +286,9 @@
       canSend = g.canPost;
       hint = App.t("公开：任何人都能看到");
       if (!g.canPost) {
-        showNotice(App.t("你在这个群组只读。申请发帖要求群主是你经中继连通的联系人。"), App.t("申请发帖"), function (btn) {
+        showNotice(App.t("你在这个群组只读。要发帖，群主需是你经中继连通的联系人。"), App.t("申请发帖"), function (btn) {
           busy(btn, bridge("groupJoin", [g.id, ""])).then(function () {
-            setStatus(App.t("已经中继向群主申请；群主同意后同步一次即可发帖"), true);
+            setStatus(App.t("已向群主申请，同意后同步一次即可发帖"), true);
           }).catch(showError);
         });
       }
@@ -395,7 +395,7 @@
       return;
     }
     root.appendChild(el("p", "identity-lead",
-      App.t("应用开着时，交流里的新消息实时出现；应用关着时，大约每 15 分钟在后台取一次，有新消息就发通知。后台只收不发，不需要解锁。")));
+      App.t("应用开着时实时收消息；关着时约每 15 分钟在后台查一次并通知，只收不发。")));
     var box = el("div", "notify-list");
     root.appendChild(box);
     var rows = [
@@ -409,7 +409,7 @@
     function draw(s) {
       box.textContent = "";
       if (s.enabled && !s.permitted) {
-        box.appendChild(el("p", "identity-warn", App.t("系统还没允许本应用发通知：在系统设置里打开，或关掉再打开上面的开关重新请求。")));
+        box.appendChild(el("p", "identity-warn", App.t("系统未允许通知：去系统设置打开，或把上面的开关关了再开。")));
       }
       rows.forEach(function (r) {
         var row = el("label", "row notify-row");

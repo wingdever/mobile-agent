@@ -108,16 +108,20 @@
     auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings",
     workspace: "i-folder", operator: "i-desktop", translator: "i-globe", ssh: "i-code",
   };
-  var AUTO_AGENT = { id: "auto", name: App.t("自动选择"), description: App.t("说什么都行，自动交给合适的智能体") };
+  var AUTO_AGENT = { id: "auto", name: App.t("自动选择"), description: App.t("自动交给合适的智能体") };
   // Hidden from agent.list (it never owns a conversation), but addressable:
   // a message to it runs as a UI command instead of starting a chat.
-  var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("操作本应用界面：打开页面、回到某个会话、切换开关") };
+  var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("打开页面、切换开关") };
   // Auto routing and the UI assistant are this phone's: not offered for a computer.
   function pickableAgents() {
     if (!App.offers("route.list")) return state.agents.slice();
     return [AUTO_AGENT].concat(state.agents, [UI_AGENT]);
   }
   var LONG_PRESS_EDIT_MS = 550;
+
+  // Agent descriptions go on to say what the agent is for and not for (the
+  // router reads that); the UI shows only the first sentence.
+  function firstSentence(text) { return String(text).split(/(?<=[。.])\s*/)[0]; }
 
   function renderAgentGrid() {
     var grid = $("agent-grid");
@@ -149,22 +153,17 @@
       var desc = document.createElement("span");
       desc.className = "agent-card-desc";
       desc.dataset.ui = "description";
-      desc.textContent = App.t(agent.description) || "";
-      var tag = document.createElement("span");
-      tag.className = "agent-card-tag";
-      tag.dataset.ui = "id";
-      tag.textContent = agent.id;
+      desc.textContent = firstSentence(App.t(agent.description) || "");
       card.appendChild(icon);
       card.appendChild(name);
       card.appendChild(desc);
-      card.appendChild(tag);
       card.onclick = function () { App.newAgentSession(agent.id); };
       if (agent.id !== "auto" && agent.id !== "operator" && !App.isRemote()) bindLongPress(card, function () { openAgentEditor(agent.id); });
       grid.appendChild(card);
     });
     var hint = document.createElement("p");
     hint.className = "placeholder-note agent-grid-hint";
-    hint.textContent = App.t("长按卡片可编辑；「创建智能体」可新建");
+    hint.textContent = App.t("长按卡片编辑");
     grid.appendChild(hint);
   }
 
@@ -337,6 +336,8 @@
   App.openAgentEditor = openAgentEditor;
   App.openRouterPage = openRouterPage;
   App.pickableAgents = pickableAgents;
+  App.firstSentence = firstSentence;
+  App.agentIcon = function (id) { return AGENT_ICONS[id] || "i-sparkle"; };
   App.saveAgent = saveAgent;
   App.sendFromRouter = sendFromRouter;
 })(window.App = window.App || {});

@@ -407,7 +407,7 @@
     var box = page(App.t("没有配对成功"));
     var text = error.message;
     if (error.code === "unpaired") text = withCode ? App.t("配对码已过期或不对，请在电脑上重新生成") : App.t("电脑没有允许这次连接");
-    else if (error.code === "offline") text = App.t("连不上电脑：请确认手机和电脑在同一网络，且电脑开启了远程访问");
+    else if (error.code === "offline") text = App.t("连不上电脑：确认在同一网络，且电脑开了远程访问");
     box.appendChild(el("p", "remote-pair-text", text));
     if (withCode) box.appendChild(button(App.t("重新扫码"), "primary", "remote-scan", scan));
     box.appendChild(button(App.t("返回"), "ghost", "remote-back", function () { renderSettings(); }));

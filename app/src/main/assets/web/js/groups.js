@@ -31,7 +31,7 @@
       return;
     }
     root.appendChild(el("p", "identity-lead",
-      App.t("公开群组放在中继上：任何人凭地址能读，群主允许的成员能发。帖子由作者签名、不加密，别在这里写私密内容。")));
+      App.t("公开群组在中继上，凭地址谁都能读。帖子不加密，别写私密内容。")));
 
     var actions = el("div", "row identity-actions");
     var refresh = button(App.t("刷新"), "ghost", "groups-refresh", function () {
@@ -78,7 +78,7 @@
     });
     [name, about, openRow, create].forEach(function (n) { createBox.appendChild(n); });
     createBox.appendChild(el("p", "identity-hint",
-      App.t("想作为中继的默认群组：把群组页上的群组 id 填进中继的 -default-group 参数，名称建议叫 default。")));
+      App.t("要设为中继默认群组：把群组 id 填进中继的 -default-group 参数。")));
     root.appendChild(createBox);
 
     var followBox = el("div", "identity-form hidden");
@@ -170,7 +170,7 @@
     if (g.role === "reader") {
       var join = button(App.t("申请发帖"), "ghost", "group-join", function () {
         busy(join, bridge("groupJoin", [g.id, ""])).then(function () {
-          setStatus(App.t("已经中继向群主申请；群主同意后同步一次即可发帖"), true);
+          setStatus(App.t("已向群主申请，同意后同步一次即可发帖"), true);
         }).catch(showError);
       });
       actions.appendChild(join);
@@ -196,7 +196,7 @@
       root.appendChild(form);
     } else if (g.role === "reader") {
       root.appendChild(el("p", "identity-hint",
-        App.t("你在只读。申请发帖要求群主是你经中继连通的联系人。")));
+        App.t("只读。要发帖，群主需是你经中继连通的联系人。")));
     }
 
     // Posts, newest last
@@ -248,7 +248,7 @@
     root.appendChild(toggle);
     var people = r.people || [];
     if (!people.length) {
-      root.appendChild(el("p", "identity-hint", App.t("还没有人申请。联系人在群组页点「申请发帖」后，经中继同步就会出现在这里。")));
+      root.appendChild(el("p", "identity-hint", App.t("还没有人申请发帖。")));
       return;
     }
     people.forEach(function (m) {

@@ -116,7 +116,7 @@
     keyLine.appendChild(copyKey);
     keyLine.appendChild(importKey);
     keyLine.appendChild(genKey);
-    var keyHint = el("p", "ssh-hint", App.t("把公钥加到服务器的 ~/.ssh/authorized_keys；私钥只在手机里，已加密。"));
+    var keyHint = el("p", "ssh-hint", App.t("把公钥加到服务器的 ~/.ssh/authorized_keys。"));
     form.appendChild(keyHint);
 
     var importBox = el("div", "ssh-import hidden");

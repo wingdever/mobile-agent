@@ -90,6 +90,25 @@ scripts/device-ui.py act <relay-save id> click --wait 10000   # protected: needs
 scripts/device-ui.py screen nav:talk
 ```
 
+## UI style: clear and simple
+
+The user wants a clear, simple UI with short text.
+
+- **Short text.** A label is a few words; a description is one short
+  sentence. Cut what the user doesn't need to choose or act. Long
+  explanations belong in docs or a help page, not on the screen.
+- **Title and description apart.** Never join them in one string
+  (`name — description`). Put the title on its own line (bold) and the
+  description under it (small, muted, one line, cut with "…").
+- **Icons are SVG** from the app's sprite (`#i-…`), never emoji.
+- **List rows** look alike: icon left, text in the middle, state
+  (check, switch, chevron) right, a thin divider between rows.
+- **Text written for the model stays out of the UI.** Agent descriptions
+  and tool texts tell the router what an agent is for; show only their
+  first sentence.
+- **Few hints.** Leave out a hint the control already makes plain; keep
+  any you need to one line.
+
 ## Other conventions
 
 - Commit directly on `main`; no feature branches.

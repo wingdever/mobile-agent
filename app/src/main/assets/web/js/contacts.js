@@ -125,7 +125,7 @@
     }
 
     root.appendChild(el("p", "identity-hint",
-      App.t("当面扫对方身份页上的二维码，收下的名片标为「已核验 · 当面」。别人发来的名片标为未核验，打电话逐字核对 id 后再标为已核验。")));
+      App.t("当面扫码收下的名片标为已核验；别人发来的，要电话核对 id 后再标。")));
 
     var list = el("div", "contacts-list");
     list.dataset.ui = "contacts-list";
@@ -232,7 +232,7 @@
     root.appendChild(el("div", "settings-sub-title", App.t("核验")));
     if (c.verified === "none") {
       root.appendChild(el("p", "identity-hint",
-        App.t("这张名片不是当面扫的。打电话或用其它你信得过的渠道，请对方读出身份页上的完整 id，与下面逐组核对，全部一致再标为已核验。")));
+        App.t("这张名片不是当面扫的。请对方电话里读出完整 id，与下面逐组核对，全部一致再标为已核验。")));
       var grouped = el("code", "contact-grouped-id", groupedId(c.id));
       grouped.dataset.ui = "contact-grouped-id";
       root.appendChild(grouped);
@@ -302,7 +302,7 @@
       return;
     }
     root.appendChild(el("p", "identity-hint",
-      App.t("信赖是你对这个人判断力的态度，和核验（这把钥匙是不是这个人的）分开。你的选择会以你的私钥签名，默认只存在这台手机。")));
+      App.t("信赖是你对这个人判断力的看法，和核验是两回事。你的选择会签名，默认只存在本机。")));
 
     var direct = t.direct == null ? 0 : t.direct;
     var choices = el("div", "trust-choices");
@@ -337,7 +337,7 @@
         result.appendChild(el("div", "trust-path", App.t("因为：") + parts.join(" → ")));
       } else {
         result.appendChild(el("div", "trust-path",
-          App.t("你信赖的人里，还没有人对这个人表过态。互换声明之后，这里会显示推导结果。")));
+          App.t("你信赖的人还没对这个人表态。互换声明后这里会显示结果。")));
       }
     }
     if (t.distrustedBy && t.distrustedBy.length) {
@@ -368,8 +368,8 @@
       toggle.setAttribute("aria-checked", shared ? "true" : "false");
       root.appendChild(toggle);
       root.appendChild(el("p", "identity-hint", shared
-        ? App.t("你对这个人的信赖与核验会放进你分享的声明包，收到的人能用它推导。")
-        : App.t("你对这个人的信赖与核验只在这台手机。打开后，它们会放进你分享的声明包。")));
+        ? App.t("你的信赖与核验会放进分享的声明包。")
+        : App.t("你的信赖与核验只在本机。打开后会放进分享的声明包。")));
     }
 
     if (t.direct != null) {
@@ -393,8 +393,8 @@
   function renderRelay(root, c) {
     if (!c.canSign) return;
     root.appendChild(el("div", "settings-sub-title", App.t("中继")));
-    var state = c.relay === "connected" ? App.t("已连接：名片与你分享的声明会经中继自动送达。")
-      : c.relay === "invited" ? App.t("已发出连接邀请，等对方收下。对方收下后同步一次即连接。")
+    var state = c.relay === "connected" ? App.t("已连接：名片与声明会经中继自动送达。")
+      : c.relay === "invited" ? App.t("已发出连接邀请，对方收下后同步一次即可。")
         : App.t("还没有经中继连接。");
     var line = el("p", "identity-hint", state);
     line.dataset.ui = "contact-relay-state";
@@ -412,7 +412,7 @@
       return;
     }
     root.appendChild(el("p", "identity-hint",
-      App.t("连接邀请用对方名片里的公钥加密，并由你签名，只有对方打得开；可以经任何聊天软件发给对方，对方贴进「粘贴名片」即可。")));
+      App.t("连接邀请已签名并加密，只有对方能打开。经任意聊天软件发给对方，让对方贴进「粘贴名片」。")));
     var invite = button(c.relay === "invited" ? App.t("再次发送连接邀请") : App.t("发送连接邀请"), "primary", "contact-relay-invite", function () {
       busy(invite, bridge("contactConnect", [c.id])).then(function (r) {
         show(root, r.contact);
@@ -436,10 +436,10 @@
     root.appendChild(row);
     if (c.proofState === "changed") {
       root.appendChild(el("p", "identity-warn",
-        App.t("这个 GitHub 账户现在发布的证明指向另一把密钥。可能是对方换了身份，也可能是账户被盗。联系人仍是原来的 id；向对方当面或电话确认之前，不要当作同一个人。")));
+        App.t("这个 GitHub 账户现在指向另一把密钥：对方可能换了身份，也可能账户被盗。当面或电话确认前，别当作同一个人。")));
     } else {
       root.appendChild(el("p", "identity-hint",
-        App.t("账户证明说明这个 GitHub 账户的主人认领了这把钥匙。账户可能被盗，所以它弱于当面核验与 id 比对。")));
+        App.t("账户证明表示这个 GitHub 账户认领了这把钥匙。账户可能被盗，不如当面核验可靠。")));
     }
     var refresh = button(App.t("重新检查"), "ghost", "contact-proof-refresh", function () {
       busy(refresh, bridge("contactProofRefresh", [c.id])).then(function (r) {

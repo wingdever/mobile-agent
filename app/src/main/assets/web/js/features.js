@@ -30,12 +30,12 @@
 
   function rows() {
     return [
-      ["people", App.t("人与群"), App.t("身份、联系人、群组、中继、交流与通知；关掉后不再连中继、不在后台取件")],
-      ["remote", App.t("电脑"), App.t("让配对的电脑运行智能体；关掉后侧栏不再有「本机 / 添加电脑」，对话回到本机")],
+      ["people", App.t("人与群"), App.t("身份、联系人、群组、中继、交流与通知")],
+      ["remote", App.t("电脑"), App.t("让配对的电脑运行智能体")],
       ["ssh", "SSH", App.t("连到服务器的终端与 SSH 智能体")],
       ["files", App.t("文件"), App.t("应用内存储、专用目录与设备目录")],
-      ["adb", "ADB", App.t("电脑经 adb 读取和操作本应用（开发用）；关掉后停止监听")],
-      ["serving", App.t("对外服务"), App.t("本机其他应用经 HTTP 调用智能体；关掉后停止服务")],
+      ["adb", "ADB", App.t("电脑经 adb 操作本应用（开发用）")],
+      ["serving", App.t("对外服务"), App.t("本机其他应用经 HTTP 调用智能体")],
     ];
   }
 
@@ -44,7 +44,7 @@
     var root = el("div", "identity-page");
     body.appendChild(root);
     root.appendChild(el("p", "identity-lead",
-      App.t("用不到的功能可以关掉，界面会更清爽。关掉只是隐藏并停止运行，数据和设置都还在，再打开就回来。")));
+      App.t("不用的功能可以关掉。关掉只是隐藏，数据和设置都保留。")));
     var box = el("div", "features-list");
     root.appendChild(box);
     function draw(f) {

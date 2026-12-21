@@ -29,7 +29,11 @@
         button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "cloud-file-name";
-        name.textContent = entry.name + (entry.isDirectory ? "/" : "");
+        name.textContent = entry.name;
+        var kindIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        kindIcon.setAttribute("class", "icon row-icon");
+        kindIcon.innerHTML = '<use href="#' + (entry.isDirectory ? "i-folder" : "i-file") + '"/>';
+        button.appendChild(kindIcon);
         var size = document.createElement("span");
         size.className = "cloud-file-size";
         size.textContent = entry.isDirectory ? "" : formatSize(entry.size);
@@ -106,7 +110,11 @@
         button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "dir-file-name";
-        name.textContent = entry.name + (entry.isDirectory ? "/" : "");
+        name.textContent = entry.name;
+        var kindIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        kindIcon.setAttribute("class", "icon row-icon");
+        kindIcon.innerHTML = '<use href="#' + (entry.isDirectory ? "i-folder" : "i-file") + '"/>';
+        button.appendChild(kindIcon);
         button.appendChild(name);
         if (!entry.isDirectory) {
           var importBtn = document.createElement("button");
@@ -395,7 +403,11 @@
         button.dataset.uiKey = entry.name;
         var name = document.createElement("span");
         name.className = "dir-file-name";
-        name.textContent = entry.name + "/";
+        name.textContent = entry.name;
+        var kindIcon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        kindIcon.setAttribute("class", "icon row-icon");
+        kindIcon.innerHTML = '<use href="#' + (true ? "i-folder" : "i-file") + '"/>';
+        button.appendChild(kindIcon);
         button.appendChild(name);
         button.onclick = function () { loadDevicePicker(entry.path); };
         list.appendChild(button);
@@ -482,7 +494,7 @@
     var note = document.createElement("p");
     note.className = "placeholder-note";
     note.textContent = result.pressProtected
-      ? App.t("默认开：连着的桌面可以替你发帖、签名、改设置（仍需屏幕锁确认的照旧要你确认）。只有开着监听、经 adb 连入的桌面才行。")
+      ? App.t("默认开：连着的桌面可以替你发帖、签名、改设置；需屏幕锁的仍要你确认。")
       : App.t("已关：桌面只能看、能按普通控件。");
     row.appendChild(note);
   }
@@ -565,9 +577,9 @@
     link.appendChild(press);
     var hint = document.createElement("p");
     hint.className = "placeholder-note";
-    hint.textContent = App.t("手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。");
+    hint.textContent = App.t("桌面经 adb 连入后，可查看本机界面、配置 provider、读写 workspace 文件。");
     link.appendChild(hint);
-    var access = panel(App.t("手机能力"), App.t("桌面智能体经 device-link 可以用的手机能力，默认全部关闭。"));
+    var access = panel(App.t("手机能力"), App.t("桌面智能体可用的手机能力，默认全关。"));
     var list = document.createElement("div");
     list.id = "phone-access-list";
     access.appendChild(list);

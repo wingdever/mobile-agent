@@ -20,9 +20,9 @@
       return;
     }
     root.appendChild(el("p", "identity-lead",
-      App.t("中继替不在同一网络的联系人转交消息。消息由你签名后加密，中继读不到内容，也认不出你是谁。")));
+      App.t("中继帮不在同一网络的联系人转消息。消息加密，中继读不到也认不出你。")));
     root.appendChild(el("p", "identity-hint",
-      App.t("填你自己运行的 network-relay，或朋友的中继。须为 https 地址；http 只限本机（127.0.0.1，如经 adb reverse）。")));
+      App.t("填你自己或朋友的中继，须为 https；http 只限 127.0.0.1。")));
     var form = el("div", "identity-form");
     var url = field("input", "relay-url", App.t("中继地址，如 https://relay.example.com"), current());
     url.removeAttribute("data-ui-protected");
@@ -59,7 +59,7 @@
     var box = el("div", "identity-form");
     root.appendChild(el("div", "settings-sub-title", App.t("公开资料")));
     root.appendChild(el("p", "identity-hint",
-      App.t("开启后，你的名片与你选择分享的声明放在中继的公开槽里，任何拿到地址的人都能读取并验签；变化时经中继同步自动更新。中继能看到这些内容，也能把它和你的 IP 对上。")));
+      App.t("开启后，你的名片与分享的声明公开放在中继上，拿到地址的人都能读。中继能看到内容和你的 IP。")));
     root.appendChild(box);
     function draw(r) {
       box.textContent = "";

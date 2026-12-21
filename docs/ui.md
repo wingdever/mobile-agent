@@ -54,10 +54,9 @@
 | **agent-category-tabs** | 智能体分类标签：工作、学习、生活、情感 |
 | **agent-category*** | 单个分类标签 |
 | **agent-grid** | 智能体卡片列表 |
-| **agent-card*** | 智能体卡片：图标、名称、简介与能力标签；当前展示 workspace-agent、note-agent 与 record-agent，前两者点击提示未开放，record-agent 进入日常记录会话 |
+| **agent-card*** | 智能体卡片：图标、名称与简介（只显示简介的第一句，最多两行）；点击开新对话，长按编辑 |
 | **agent-card-name** | 智能体名称 |
 | **agent-card-desc** | 智能体简介 |
-| **agent-card-tag** | 智能体能力标签：文件管理、灵感记忆 |
 | **cloud-tab?** | 文件页（从「设置 › 连接 › 文件」进入）：三个子页——应用内存储、专用目录、设备目录 |
 | **cloud-subtabs** | 文件页子页切换栏 |
 | **cloud-subtab*** | 单个子页标签；选中项高亮 |
@@ -359,8 +358,7 @@ app-shell
 │  │  │     └─ agent-card*
 │  │  │        ├─ agent-card-icon
 │  │  │        ├─ agent-card-name
-│  │  │        ├─ agent-card-desc
-│  │  │        └─ agent-card-tag
+│  │  │        └─ agent-card-desc
 │  │  ├─ cloud-tab?
 │  │  │  ├─ page-topbar
 │  │  │  │  ├─ fold-btn

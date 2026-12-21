@@ -141,7 +141,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   border: 0; border-bottom: 1px solid var(--line); background: transparent;
   color: var(--text); padding: 10px 12px; cursor: pointer; min-height: 56px;
 }
-.conversation-title { font-size: 15px; }
+.conversation-title { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .conversation-time { color: var(--muted); font-size: 12px; }
 .conversation-wrap { position: relative; overflow: hidden; touch-action: pan-y; }
 .conversation-item-inner {
@@ -167,15 +167,14 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .agent-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
 .agent-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
-  min-height: 150px; padding: 16px 12px; text-align: left;
+  min-height: 120px; padding: 14px 12px; text-align: left;
   border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
   color: var(--text); cursor: pointer;
 }
 .agent-card:hover { border-color: var(--accent); }
 .agent-card-icon { width: 28px; height: 28px; color: var(--accent); }
 .agent-card-name { font-size: 14px; font-weight: 600; word-break: break-all; }
-.agent-card-desc { color: var(--muted); font-size: 12px; line-height: 1.5; }
-.agent-card-tag { margin-top: auto; color: var(--accent); font-size: 11px; }
+.agent-card-desc { color: var(--muted); font-size: 12px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 #cloud-subtabs { display: flex; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 .cloud-subtab { white-space: nowrap; }
 .dir-auth-bar { display: flex; align-items: center; gap: 12px; padding: 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
@@ -186,7 +185,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .dir-path-bar span { color: var(--muted); font-size: 13px; word-break: break-all; flex: 1; }
 .dir-file-list { flex: 1; min-height: 0; overflow-y: auto; }
 .dir-file-item {
-  display: flex; align-items: center; gap: 6px; width: 100%;
+  display: flex; align-items: center; gap: 12px; width: 100%;
   border: 0; border-bottom: 1px solid var(--line); background: transparent;
   color: var(--text); padding: 10px 12px; cursor: pointer; min-height: 44px; text-align: left;
 }
@@ -234,11 +233,11 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #cloud-path-label { color: var(--muted); font-size: 13px; word-break: break-all; }
 #cloud-file-list { flex: 1; min-height: 0; overflow-y: auto; }
 .cloud-file-item {
-  display: flex; justify-content: space-between; align-items: center; width: 100%;
+  display: flex; align-items: center; gap: 12px; width: 100%;
   text-align: left; border: 0; border-bottom: 1px solid var(--line);
   background: transparent; color: var(--text); padding: 12px; cursor: pointer; min-height: 48px;
 }
-.cloud-file-name { display: inline-flex; align-items: center; gap: 8px; }
+.cloud-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cloud-file-size { color: var(--muted); font-size: 12px; }
 #cloud-content-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
 #cloud-content-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--line); }
@@ -253,7 +252,8 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #profile-name { font-weight: 600; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #profile-id { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
 #profile-menu { padding: 8px 0; }
-.profile-menu-item { display: block; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.profile-menu-item > span { flex: 1; }
+.profile-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--line); }
 
 /* 灵感记忆 */
 #notes-empty { margin: 16px; }
@@ -586,12 +586,14 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .settings-section-title { padding: 14px 4px 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .settings-group { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .settings-row {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: 12px;
   width: 100%; text-align: left;
   border: 0; background: transparent; color: var(--text);
   padding: 14px 16px; cursor: pointer; min-height: 48px; border-bottom: 1px solid var(--line);
 }
-.settings-row > span:first-child { flex: 1; }
+.settings-row > span:first-of-type { flex: 1; }
+.row-icon { width: 20px; height: 20px; flex: none; color: var(--muted); }
+.row-chevron { flex: none; color: var(--muted); }
 .settings-group .settings-row:last-child { border-bottom: 0; }
 .settings-value { color: var(--muted); font-size: 13px; }
 .settings-row[disabled] { color: var(--muted); cursor: default; }
@@ -789,6 +791,19 @@ body.hide-deep-think #composer #deep-think-toggle { display: none; }
 .router-item-meta { color: var(--muted); font-size: 12px; }
 .router-item-meta b { color: var(--accent); font-weight: 600; }
 #agent-picker-list { max-height: 60vh; overflow-y: auto; }
+.agent-option {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  border: 0; border-bottom: 1px solid var(--line); background: transparent;
+  color: var(--text); padding: 12px 4px; cursor: pointer; min-height: 56px;
+}
+.agent-option:last-child { border-bottom: 0; }
+.agent-option-icon { width: 22px; height: 22px; flex: none; color: var(--muted); }
+.agent-option-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.agent-option-name { font-size: 15px; font-weight: 600; }
+.agent-option-desc { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agent-option-check { flex: none; color: var(--accent); visibility: hidden; }
+.agent-option.active .agent-option-name, .agent-option.active .agent-option-icon { color: var(--accent); }
+.agent-option.active .agent-option-check { visibility: visible; }
 .trash-item { border-bottom: 1px solid var(--line); padding: 10px 0; }
 .trash-actions { margin-top: 8px; }
 /* 已停止的回复 */
@@ -905,7 +920,7 @@ body.remote #runtime-switch { border-color: var(--accent); color: var(--accent);
 
 /* Settings › Identity */
 .identity-page { display: flex; flex-direction: column; gap: 10px; }
-.identity-lead { margin: 0; line-height: 1.5; }
+.identity-lead { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .identity-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .identity-warn { margin: 0; color: var(--danger); font-size: 13px; line-height: 1.5; }
 .identity-form { display: flex; flex-direction: column; gap: 8px; }

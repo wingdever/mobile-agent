@@ -14,11 +14,17 @@
     App.pickableAgents().forEach(function (agent) {
       var kind = agent.id === "main" ? "chat" : agent.id;
       var button = document.createElement("button");
-      button.className = "theme-option" + (state.agentKind === kind ? " active" : "");
+      button.className = "agent-option" + (state.agentKind === kind ? " active" : "");
       button.dataset.ui = "agent";
       button.dataset.uiKey = agent.id;
-      button.innerHTML = '<span></span><svg class="icon small theme-check"><use href="#i-check"/></svg>';
-      button.firstChild.textContent = (App.t(agent.name) || agent.id) + (agent.description ? " — " + App.t(agent.description) : "");
+      button.innerHTML = '<svg class="icon agent-option-icon"><use/></svg>' +
+        '<span class="agent-option-text"><span class="agent-option-name"></span><span class="agent-option-desc"></span></span>' +
+        '<svg class="icon small agent-option-check"><use href="#i-check"/></svg>';
+      button.querySelector(".agent-option-icon use").setAttribute("href", "#" + App.agentIcon(agent.id));
+      button.querySelector(".agent-option-name").textContent = App.t(agent.name) || agent.id;
+      var desc = button.querySelector(".agent-option-desc");
+      if (agent.description) desc.textContent = App.firstSentence(App.t(agent.description));
+      else desc.remove();
       button.onclick = function () {
         $("agent-picker").classList.add("hidden");
         setNewChatAgent(kind);
