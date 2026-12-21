@@ -70,19 +70,33 @@
 <div id="app-shell">
 
   <aside id="sidebar" data-ui-layer="sidebar">
-    <button id="runtime-switch" data-ui="runtime-switch" aria-label="运行端"><svg class="icon small"><use href="#i-phone"/></svg><span id="runtime-switch-name">本机</span><svg class="icon small runtime-switch-chevron"><use href="#i-chevron"/></svg></button>
-    <div id="sidebar-search">
-      <svg class="icon small"><use href="#i-search"/></svg>
-      <input id="sidebar-search-input" type="search" placeholder="搜索对话" autocomplete="off">
+    <!-- Agents | People (talk.js): which list the sidebar shows; remembered. -->
+    <div id="sidebar-mode" class="sidebar-mode" data-feature="people" role="tablist">
+      <button id="sidebar-mode-agents" class="sidebar-mode-btn active" role="tab" data-ui="sidebar-mode" data-ui-key="agents">智能体</button>
+      <button id="sidebar-mode-people" class="sidebar-mode-btn" role="tab" data-ui="sidebar-mode" data-ui-key="people">人与群<span id="talk-badge" class="talk-badge hidden"></span></button>
     </div>
-    <div id="sidebar-sections">
-      <div id="sidebar-conversation-list" class="conversation-list"></div>
-      <p id="sidebar-search-empty" class="placeholder-note hidden">没有匹配的对话</p>
+    <div id="sidebar-agents" class="sidebar-pane">
+      <button id="runtime-switch" data-feature="remote" data-ui="runtime-switch" aria-label="运行端"><svg class="icon small"><use href="#i-phone"/></svg><span id="runtime-switch-name">本机</span><svg class="icon small runtime-switch-chevron"><use href="#i-chevron"/></svg></button>
+      <div id="sidebar-search">
+        <svg class="icon small"><use href="#i-search"/></svg>
+        <input id="sidebar-search-input" type="search" placeholder="搜索对话" autocomplete="off">
+      </div>
+      <div id="sidebar-sections">
+        <div id="sidebar-conversation-list" class="conversation-list"></div>
+        <p id="sidebar-search-empty" class="placeholder-note hidden">没有匹配的对话</p>
+      </div>
+    </div>
+    <div id="sidebar-people" class="sidebar-pane hidden">
+      <div class="sidebar-people-bar">
+        <button id="sidebar-people-all" class="ghost small" data-ui="sidebar-people-all">全部会话与新建</button>
+        <button id="sidebar-people-refresh" class="icon-btn" aria-label="刷新" data-ui="sidebar-people-refresh"><svg class="icon small"><use href="#i-regenerate"/></svg></button>
+      </div>
+      <div id="sidebar-people-list" class="sidebar-people-list" data-ui="sidebar-people-list"></div>
     </div>
     <div id="sidebar-footer">
       <button id="account-btn" class="nav-item" data-tab="profile" data-ui="nav" data-ui-key="profile"><span id="account-avatar">A</span><span id="account-name">用户</span></button>
       <button id="footer-scan-btn" class="scan-btn icon-btn" aria-label="扫码"><svg class="icon"><use href="#i-scan"/></svg></button>
-      <button id="notification-btn" class="icon-btn" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
+      <button id="notification-btn" data-feature="people" class="icon-btn" aria-label="通知"><svg class="icon"><use href="#i-bell"/></svg></button>
       <button id="sidebar-settings-btn" class="settings-btn icon-btn" aria-label="设置"><svg class="icon"><use href="#i-settings"/></svg></button>
     </div>
   </aside>
@@ -203,6 +217,35 @@
         </div>
       </section>
 
+      <section id="talk-tab" data-feature="people" class="tab-page hidden">
+        <header class="page-topbar">
+          <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
+          <span class="topbar-title">交流</span>
+          <button id="talk-refresh-btn" class="icon-btn" aria-label="刷新" data-ui="talk-refresh"><svg class="icon"><use href="#i-regenerate"/></svg></button>
+          <button id="talk-new-btn" class="more-btn icon-btn" aria-label="新建" data-ui="talk-new"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <div id="talk-new-menu" class="dropdown-menu hidden">
+            <button id="talk-new-dm" class="dropdown-item" data-ui="menu-item" data-ui-key="和联系人私聊">和联系人私聊</button>
+            <button id="talk-new-group" class="dropdown-item" data-ui="menu-item" data-ui-key="新建群组">新建群组</button>
+            <button id="talk-join-group" class="dropdown-item" data-ui="menu-item" data-ui-key="按地址加入群组">按地址加入群组</button>
+          </div>
+        </header>
+        <div id="talk-body" class="talk-body"></div>
+      </section>
+
+      <section id="talk-chat-page" data-feature="people" class="down-page hidden">
+        <header class="page-topbar">
+          <button id="talk-chat-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="talk-chat-title" class="topbar-title"></span>
+          <button id="talk-chat-info-btn" class="icon-btn" aria-label="详情" data-ui="talk-chat-info"><svg class="icon"><use href="#i-more"/></svg></button>
+        </header>
+        <div id="talk-messages" class="talk-messages" data-ui="talk-messages"></div>
+        <div id="talk-notice" class="talk-notice hidden"></div>
+        <div id="talk-composer" class="talk-composer">
+          <textarea id="talk-input" class="field" rows="1" placeholder="说点什么" aria-label="消息" data-ui="talk-input" data-ui-protected></textarea>
+          <button id="talk-send-btn" class="icon-btn" aria-label="发送" data-ui="talk-send" data-ui-protected><svg class="icon"><use href="#i-send"/></svg></button>
+        </div>
+      </section>
+
       <section id="profile-tab" class="tab-page hidden">
         <header class="page-topbar">
           <button class="fold-btn icon-btn" aria-label="展开侧栏" data-ui="fold-btn"><svg class="icon"><use href="#i-menu"/></svg></button>
@@ -215,7 +258,9 @@
         </button>
         <div id="profile-menu">
           <button class="profile-menu-item nav-item" data-tab="agents" data-ui="nav" data-ui-key="agents">智能体</button>
-          <button id="contacts-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="联系人">联系人</button>
+          <button class="profile-menu-item nav-item" data-tab="talk" data-feature="people" data-ui="nav" data-ui-key="talk">交流</button>
+          <button id="contacts-menu-item" data-feature="people" class="profile-menu-item" data-ui="menu-item" data-ui-key="联系人">联系人</button>
+          <button id="groups-menu-item" data-feature="people" class="profile-menu-item" data-ui="menu-item" data-ui-key="群组">群组</button>
           <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆">灵感记忆</button>
           <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录">日常记录</button>
           <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="语音转写">语音转写</button>
@@ -311,7 +356,7 @@
           <div class="chat-heading">
             <span id="chat-title">Mobile Agent</span>
             <span id="chat-workspace" class="hidden"></span>
-            <button id="remote-chip" class="hidden" data-ui="remote-chip"><svg class="icon small"><use href="#i-desktop"/></svg><span id="remote-chip-text"></span></button>
+            <button id="remote-chip" data-feature="remote" class="hidden" data-ui="remote-chip"><svg class="icon small"><use href="#i-desktop"/></svg><span id="remote-chip-text"></span></button>
             <div id="session-menu" class="hidden">
               <button class="session-menu-item" data-action="rename" data-ui="menu-item" data-ui-key="重命名">重命名</button>
               <button class="session-menu-item" data-ui="menu-item" data-ui-key="复制">复制</button>
@@ -362,9 +407,16 @@
         <div id="settings-groups">
           <div class="settings-section-title">个人</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="identity" data-ui="item" data-ui-key="identity"><span>身份</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="provider" data-ui="item" data-ui-key="provider"><span>Provider 配置</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="data" data-ui="item" data-ui-key="data"><span>数据</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+          </div>
+          <div class="settings-section-title" data-feature="people">社交</div>
+          <div class="settings-group" data-feature="people">
+            <button class="settings-row" data-item="identity" data-ui="item" data-ui-key="identity"><span>身份</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="contacts" data-ui="item" data-ui-key="contacts"><span>联系人</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="groups" data-ui="item" data-ui-key="groups"><span>群组</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="relay" data-ui="item" data-ui-key="relay"><span>中继</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="notify" data-ui="item" data-ui-key="notify"><span>通知</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-section-title">应用</div>
           <div class="settings-group">
@@ -372,15 +424,15 @@
             <button class="settings-row" data-item="背景" data-ui="item" data-ui-key="背景"><span>背景</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="字号" data-ui="item" data-ui-key="字号"><span>字号</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="personalize" data-ui="item" data-ui-key="personalize"><span>个性化</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="features" data-ui="item" data-ui-key="features"><span>功能</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-section-title">连接</div>
           <div class="settings-group">
-            <button class="settings-row" data-item="cloud" data-ui="nav" data-ui-key="files"><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="remote" data-ui="item" data-ui-key="remote"><span>电脑</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="ssh" data-ui="item" data-ui-key="ssh"><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="relay" data-ui="item" data-ui-key="relay"><span>中继</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="adb" data-ui="item" data-ui-key="adb"><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
-            <button class="settings-row" data-item="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="cloud" data-feature="files" data-ui="nav" data-ui-key="files"><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="remote" data-feature="remote" data-ui="item" data-ui-key="remote"><span>电脑</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="ssh" data-feature="ssh" data-ui="item" data-ui-key="ssh"><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="adb" data-feature="adb" data-ui="item" data-ui-key="adb"><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="serving" data-feature="serving" data-ui="item" data-ui-key="serving"><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
           <div class="settings-section-title">关于</div>
           <div class="settings-group">
@@ -514,7 +566,7 @@
     </div>
   </div>
 
-  <div id="runtime-sheet" class="hidden" data-ui-layer="sheet:runtime">
+  <div id="runtime-sheet" data-feature="remote" class="hidden" data-ui-layer="sheet:runtime">
     <div id="runtime-sheet-panel">
       <div class="sheet-header">
         <span id="runtime-sheet-title">选择运行端</span>
@@ -646,6 +698,7 @@
      They share one namespace, window.App; see js/core.js. -->
 <script src="js/i18n.js"></script>
 <script src="js/core.js"></script>
+<script src="js/features.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/render.js"></script>
 <script src="js/sessions.js"></script>
@@ -660,6 +713,8 @@
 <script src="js/identity.js"></script>
 <script src="js/relay.js"></script>
 <script src="js/contacts.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/talk.js"></script>
 <script src="js/remote.js"></script>
 <script src="js/terminal.js"></script>
 <script src="js/main.js"></script>

@@ -463,6 +463,10 @@
 
   App.loadRuntime = loadRuntime;
   App.switchRuntime = switchRuntime;
+  // Computers turned off (Settings › Features): back to this phone.
+  App.featureListeners.push(function () {
+    if (!App.featureOn("remote") && App.runtime && App.isRemote()) switchRuntime("").catch(showError);
+  });
   App.renderRemoteSettings = renderSettings;
   App.loadRemoteWorkspaces = loadWorkspaces;
   App.bindRemote = bind;

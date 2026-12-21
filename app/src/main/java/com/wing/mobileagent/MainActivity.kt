@@ -94,8 +94,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         runtime = (application as MobileAgentApp).runtime
+        takeTalkIntent(intent)
         val servingSettings = ServingSettings(this)
-        if (servingSettings.enabled) {
+        if (servingSettings.enabled && runtime.features.on(com.wing.mobileagent.config.Features.SERVING)) {
             startForegroundService(Intent(this, AgentService::class.java))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -157,7 +158,7 @@ class MainActivity : AppCompatActivity() {
 
     // device-link: 仅当用户在 ADB 面板打开过开关时，启动即在 loopback 监听，等待桌面经 adb forward 连入。
     private fun startDeviceLinkServer() {
-        if (!DeviceLinkSettings(this).enabled) return
+        if (!DeviceLinkSettings(this).enabled || !runtime.features.on(com.wing.mobileagent.config.Features.ADB)) return
         deviceLinkServer = DeviceLinkTcpServer.ensureStarted(runtime, runtime.scope)
     }
 
@@ -235,7 +236,33 @@ class MainActivity : AppCompatActivity() {
         exportLauncher.launch(name)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // In front: Talk in real time, no notifications (ledger/plans/relay.md §7.3).
+        runtime.foreground = true
+        if (runtime.features.on(com.wing.mobileagent.config.Features.PEOPLE)) runtime.relayWatch.start()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (takeTalkIntent(intent) && ::webView.isInitialized) {
+            webView.evaluateJavascript("window.__talkOpenPending && window.__talkOpenPending()", null)
+        }
+    }
+
+    /** A tapped Talk notification: the conversation to open once the page asks. */
+    private fun takeTalkIntent(intent: Intent?): Boolean {
+        if (intent?.action != com.wing.mobileagent.notify.TalkNotifier.ACTION_OPEN) return false
+        val key = intent.getStringExtra(com.wing.mobileagent.notify.TalkNotifier.EXTRA_TALK) ?: return false
+        val manage = intent.getBooleanExtra(com.wing.mobileagent.notify.TalkNotifier.EXTRA_MANAGE, false)
+        runtime.pendingTalk = if (manage) "manage:$key" else key
+        return true
+    }
+
     override fun onStop() {
+        runtime.foreground = false
+        runtime.relayWatch.stop()
         if (runtime.audioRecorder.isRecording()) runtime.audioRecorder.cancel()
         runtime.audioPlayer.stop()
         super.onStop()

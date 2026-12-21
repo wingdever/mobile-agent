@@ -139,6 +139,110 @@ data class RelaySeenEntity(
     val at: Long,
 )
 
+/**
+ * A public slot of mine (ledger/plans/relay.md §6.1): my public profile, or
+ * the document of a group I own. The write key signs writes to the slot.
+ */
+@Entity(tableName = "public_slots")
+data class PublicSlotEntity(
+    @PrimaryKey val slotId: String,
+    val relay: String,
+    /** profile or group. */
+    val kind: String,
+    /** P-256 private key, 32 bytes base64. */
+    val writeKey: String,
+    /** The last seq written. */
+    val seq: Long,
+    /** SHA-256 of the last content written, to write again only when it changed. */
+    val sentHash: String?,
+    val updatedAt: Long,
+)
+
+/** Someone's public profile I read (§6.1): where, and the highest seq seen (no rollback). */
+@Entity(tableName = "public_follows")
+data class PublicFollowEntity(
+    @PrimaryKey val contactId: String,
+    val relay: String,
+    val slotId: String,
+    val seq: Long,
+    val checkedAt: Long,
+)
+
+/**
+ * A public group I own, post to or read (§6.2), named by the public slot
+ * holding its document.
+ */
+@Entity(tableName = "relay_groups")
+data class GroupEntity(
+    @PrimaryKey val slotId: String,
+    val relay: String,
+    val ownerId: String,
+    val name: String,
+    /** The latest checked group document. */
+    val docJson: String,
+    val docSeq: Long,
+    val queueRelay: String,
+    val queueId: String,
+    /** owner, member or reader. */
+    val role: String,
+    /** My send key for posting, and which sender it is on the relay ("0" for the queue's own). */
+    val senderId: String?,
+    val sendKey: String?,
+    /** Owner only: the queue's receive key (manages senders, deletes posts). */
+    val recvKey: String?,
+    /** The last msgRef read. */
+    val cursor: Long,
+    val unread: Int,
+    val addedAt: Long,
+    val updatedAt: Long,
+)
+
+/** One checked post of a group. */
+@Entity(tableName = "group_posts", indices = [Index("groupId")])
+data class GroupPostEntity(
+    @PrimaryKey val msgId: String,
+    val groupId: String,
+    val ref: Long,
+    val fromId: String,
+    val authorName: String,
+    /** The author's public key (SPKI base64), for posts that come without a card. */
+    val authorKey: String,
+    val text: String,
+    val replyTo: String?,
+    val at: String,
+    val receivedAt: Long,
+    /** The author's card says it is a bot (relay plan §6.4). */
+    @ColumnInfo(defaultValue = "0") val authorBot: Boolean = false,
+)
+
+/** Owner side: someone who asked to post in my group, or was let in (with the sender id to revoke). */
+@Entity(tableName = "group_members", primaryKeys = ["groupId", "memberId"])
+data class GroupMemberEntity(
+    val groupId: String,
+    val memberId: String,
+    /** requested or member. */
+    val state: String,
+    val senderId: String?,
+    val note: String,
+    val at: Long,
+)
+
+/** One message of a direct chat with a contact (ledger/plans/relay.md §6.3), sent or received. */
+@Entity(tableName = "direct_messages", indices = [Index("contactId")])
+data class DirectMessageEntity(
+    @PrimaryKey val msgId: String,
+    val contactId: String,
+    /** Sent by me (kept here: their queue is on their relay, I cannot fetch it back). */
+    val mine: Boolean,
+    val text: String,
+    val replyTo: String?,
+    /** The sender's time, as signed. */
+    val at: String,
+    /** When this phone sent or took it: the order shown. */
+    val receivedAt: Long,
+    val read: Boolean,
+)
+
 @Entity(
     tableName = "records",
     indices = [Index("time")],
@@ -497,6 +601,113 @@ interface RelayDao {
     suspend fun clearRoutes()
 }
 
+/** Public slots, followed profiles and public groups (ledger/plans/relay.md §6.1–6.2). */
+@Dao
+interface PublicDao {
+    @Query("SELECT * FROM public_slots WHERE kind = :kind")
+    suspend fun slotsOf(kind: String): List<PublicSlotEntity>
+
+    @Query("SELECT * FROM public_slots WHERE slotId = :slotId")
+    suspend fun getSlot(slotId: String): PublicSlotEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putSlot(slot: PublicSlotEntity)
+
+    @Query("DELETE FROM public_slots WHERE slotId = :slotId")
+    suspend fun deleteSlot(slotId: String)
+
+    @Query("SELECT * FROM public_follows")
+    suspend fun listFollows(): List<PublicFollowEntity>
+
+    @Query("SELECT * FROM public_follows WHERE contactId = :contactId")
+    suspend fun getFollow(contactId: String): PublicFollowEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putFollow(follow: PublicFollowEntity)
+
+    @Query("DELETE FROM public_follows WHERE contactId = :contactId")
+    suspend fun deleteFollow(contactId: String)
+
+    @Query("SELECT * FROM relay_groups ORDER BY updatedAt DESC")
+    suspend fun listGroups(): List<GroupEntity>
+
+    @Query("SELECT * FROM relay_groups WHERE slotId = :slotId")
+    suspend fun getGroup(slotId: String): GroupEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putGroup(group: GroupEntity)
+
+    @Query("DELETE FROM relay_groups WHERE slotId = :slotId")
+    suspend fun deleteGroup(slotId: String)
+
+    @Query("SELECT * FROM group_posts WHERE groupId = :groupId ORDER BY ref DESC LIMIT :limit")
+    suspend fun latestPosts(groupId: String, limit: Int): List<GroupPostEntity>
+
+    @Query("SELECT COUNT(*) FROM group_posts WHERE msgId = :msgId")
+    suspend fun hasPost(msgId: String): Int
+
+    @Query("SELECT authorKey FROM group_posts WHERE fromId = :fromId LIMIT 1")
+    suspend fun authorKey(fromId: String): String?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun putPost(post: GroupPostEntity)
+
+    @Query("DELETE FROM group_posts WHERE groupId = :groupId AND fromId = :fromId")
+    suspend fun deletePostsFrom(groupId: String, fromId: String)
+
+    @Query("DELETE FROM group_posts WHERE groupId = :groupId AND ref = :ref")
+    suspend fun deletePost(groupId: String, ref: Long)
+
+    @Query("DELETE FROM group_posts WHERE groupId = :groupId")
+    suspend fun deletePosts(groupId: String)
+
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId ORDER BY at")
+    suspend fun members(groupId: String): List<GroupMemberEntity>
+
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId AND memberId = :memberId")
+    suspend fun getMember(groupId: String, memberId: String): GroupMemberEntity?
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE)
+    suspend fun putMember(member: GroupMemberEntity)
+
+    @Query("DELETE FROM group_members WHERE groupId = :groupId AND memberId = :memberId")
+    suspend fun deleteMember(groupId: String, memberId: String)
+
+    @Query("DELETE FROM group_members WHERE groupId = :groupId")
+    suspend fun deleteMembers(groupId: String)
+
+    @Query("DELETE FROM public_slots")
+    suspend fun clearSlots()
+
+    @Query("DELETE FROM public_follows")
+    suspend fun clearFollows()
+}
+
+/** Direct chats with contacts (ledger/plans/relay.md §6.3). */
+@Dao
+interface DirectDao {
+    @Query("SELECT * FROM direct_messages WHERE contactId = :contactId ORDER BY receivedAt DESC LIMIT :limit")
+    suspend fun latest(contactId: String, limit: Int): List<DirectMessageEntity>
+
+    @Query("SELECT COUNT(*) FROM direct_messages WHERE contactId = :contactId AND mine = 0 AND read = 0")
+    suspend fun unread(contactId: String): Int
+
+    @Query("SELECT DISTINCT contactId FROM direct_messages")
+    suspend fun contactIds(): List<String>
+
+    @Insert(onConflict = androidx.room.OnConflictStrategy.IGNORE)
+    suspend fun put(message: DirectMessageEntity)
+
+    @Query("UPDATE direct_messages SET read = 1 WHERE contactId = :contactId AND read = 0")
+    suspend fun markRead(contactId: String)
+
+    @Query("DELETE FROM direct_messages WHERE contactId = :contactId")
+    suspend fun deleteFor(contactId: String)
+
+    @Query("DELETE FROM direct_messages")
+    suspend fun clear()
+}
+
 /** Statements (the attestations table). */
 @Dao
 interface AttestationDao {
@@ -530,8 +741,8 @@ interface ContactDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class],
-    version = 13,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
+    version = 16,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -542,6 +753,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun contactDao(): ContactDao
     abstract fun attestationDao(): AttestationDao
     abstract fun relayDao(): RelayDao
+    abstract fun publicDao(): PublicDao
+    abstract fun directDao(): DirectDao
 
     companion object {
         @Volatile
@@ -667,13 +880,60 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Public slots and groups (schema 14), as Room creates them. */
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `public_slots` (`slotId` TEXT NOT NULL, `relay` TEXT NOT NULL, `kind` TEXT NOT NULL, " +
+                        "`writeKey` TEXT NOT NULL, `seq` INTEGER NOT NULL, `sentHash` TEXT, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`slotId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `public_follows` (`contactId` TEXT NOT NULL, `relay` TEXT NOT NULL, `slotId` TEXT NOT NULL, " +
+                        "`seq` INTEGER NOT NULL, `checkedAt` INTEGER NOT NULL, PRIMARY KEY(`contactId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `relay_groups` (`slotId` TEXT NOT NULL, `relay` TEXT NOT NULL, `ownerId` TEXT NOT NULL, " +
+                        "`name` TEXT NOT NULL, `docJson` TEXT NOT NULL, `docSeq` INTEGER NOT NULL, `queueRelay` TEXT NOT NULL, " +
+                        "`queueId` TEXT NOT NULL, `role` TEXT NOT NULL, `senderId` TEXT, `sendKey` TEXT, `recvKey` TEXT, " +
+                        "`cursor` INTEGER NOT NULL, `unread` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`slotId`))",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `group_posts` (`msgId` TEXT NOT NULL, `groupId` TEXT NOT NULL, `ref` INTEGER NOT NULL, " +
+                        "`fromId` TEXT NOT NULL, `authorName` TEXT NOT NULL, `authorKey` TEXT NOT NULL, `text` TEXT NOT NULL, " +
+                        "`replyTo` TEXT, `at` TEXT NOT NULL, `receivedAt` INTEGER NOT NULL, PRIMARY KEY(`msgId`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_group_posts_groupId` ON `group_posts` (`groupId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `group_members` (`groupId` TEXT NOT NULL, `memberId` TEXT NOT NULL, `state` TEXT NOT NULL, " +
+                        "`senderId` TEXT, `note` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`groupId`, `memberId`))",
+                )
+            }
+        }
+
+        /** Direct chats (schema 15), as Room creates them. */
+        private val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `group_posts` ADD COLUMN `authorBot` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `direct_messages` (`msgId` TEXT NOT NULL, `contactId` TEXT NOT NULL, `mine` INTEGER NOT NULL, " +
+                        "`text` TEXT NOT NULL, `replyTo` TEXT, `at` TEXT NOT NULL, `receivedAt` INTEGER NOT NULL, `read` INTEGER NOT NULL, PRIMARY KEY(`msgId`))",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_direct_messages_contactId` ON `direct_messages` (`contactId`)")
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

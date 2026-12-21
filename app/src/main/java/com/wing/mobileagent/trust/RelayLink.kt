@@ -43,6 +43,13 @@ class RelayLink(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     data class Accepted(val added: ContactStore.Added, val replied: Boolean)
+
+    /**
+     * Other message types, by type (group-join and group-key from [Groups],
+     * chat from [DirectChat]): called with the checked sender, the payload
+     * and the whole signed message (for its msgId and time).
+     */
+    val handlers = HashMap<String, suspend (contact: ContactEntity, payload: JsonObject, inner: JsonObject) -> Unit>()
     data class Synced(val received: Int, val sent: Int, val failed: Int, val errors: List<String>)
 
     /** none, invited (my queue exists, no address from them yet) or connected (I can deliver to them). */
@@ -96,11 +103,24 @@ class RelayLink(
 
     /** Fetches from all my queues, takes what checks out, then sends my bundle where it changed. */
     suspend fun sync(): Synced {
+        val r = receive()
+        val errors = r.errors.toMutableList()
+        val sent = sendBundles(errors)
+        return Synced(r.received, sent, r.failed, errors)
+    }
+
+    /**
+     * Fetches and takes what checks out, sending nothing: needs no signature,
+     * so it runs with the screen locked (the background check, a watch push).
+     * [queueIds]: only these of my queues (null: all).
+     */
+    suspend fun receive(queueIds: Set<String>? = null): Synced {
         var received = 0
         var failed = 0
         val errors = mutableListOf<String>()
         val enc by lazy { encKey() }
         for (queue in dao.listQueues()) {
+            if (queueIds != null && queue.queueId !in queueIds) continue
             val contact = contacts.get(queue.contactId) ?: continue
             var cursor = queue.cursor
             try {
@@ -121,9 +141,28 @@ class RelayLink(
             if (cursor != queue.cursor) dao.putQueue(queue.copy(cursor = cursor))
         }
         dao.pruneSeen(clock() - SEEN_DAYS * 86_400_000L)
-        val sent = sendBundles(errors)
-        return Synced(received, sent, failed, errors)
+        return Synced(received, 0, failed, errors)
     }
+
+    /** My receiving queues (to watch them). */
+    suspend fun queues(): List<RelayQueueEntity> = dao.listQueues()
+
+    /** Sends a signed [type] message with [payload] to [contactId], who must be connected; the message as sent. */
+    suspend fun send(contactId: String, type: String, payload: JsonObject): JsonObject {
+        val card = myCard() ?: throw IllegalStateException(tr("这台手机还没有身份", "This phone has no identity yet"))
+        val contact = contacts.get(contactId) ?: throw IllegalArgumentException(tr("对方不是你的联系人", "They are not one of your contacts"))
+        val route = dao.getRoute(contactId)
+            ?: throw IllegalStateException(tr("还没有经中继与对方连通：先发送连接邀请", "Not connected through a relay yet: send a connection offer first"))
+        val message = inner(card, type, payload)
+        deliver(contact, route, message)
+        return message
+    }
+
+    /** Whether I can deliver to [contactId] (they gave me their address). */
+    suspend fun connected(contactId: String): Boolean = dao.getRoute(contactId) != null
+
+    /** Contacts I can deliver to. */
+    suspend fun connectedIds(): List<String> = dao.listRoutes().map { it.contactId }
 
     /** Forgets the relay link to [contactId]: my queue (also on the relay, if it answers) and their address. */
     suspend fun forget(contactId: String) {
@@ -155,7 +194,7 @@ class RelayLink(
                 if (card == null || str(card, "id") != contact.id) throw IllegalArgumentException("bundle: not their card")
                 exchange.import(CanonicalJson.encode(payload))
             }
-            else -> throw IllegalArgumentException("unknown message type: $type")
+            else -> handlers[type]?.invoke(contact, payload, inner) ?: throw IllegalArgumentException("unknown message type: $type")
         }
         dao.markSeen(RelaySeenEntity(msgId, clock()))
         return true

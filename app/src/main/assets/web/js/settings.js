@@ -377,10 +377,13 @@
     state.currentItem = name;
     // Rows keyed by an id (provider/serving/...) show their label, not the key.
     var row = document.querySelector('.settings-row[data-item="' + name + '"]');
-    // Contacts are settings-item pages without a row: "contacts" and "contact:<id>".
+    // One contact ("contact:<id>") and one group ("group:<id>") are settings-item pages without a row.
     var contactId = name.indexOf("contact:") === 0 ? name.slice(8) : null;
+    // Groups likewise: "groups" and "group:<slotId>".
+    var groupId = name.indexOf("group:") === 0 ? name.slice(6) : null;
     $("settings-item-title").textContent = row ? row.firstChild.textContent.trim()
-      : name === "contacts" || contactId ? App.t("联系人") : name;
+      : name === "contacts" || contactId ? App.t("联系人")
+        : name === "groups" || groupId ? App.t("群组") : name;
     var body = $("settings-item-body");
     body.textContent = "";
     var note = document.createElement("p");
@@ -418,6 +421,22 @@
       return;
     } else if (contactId) {
       App.renderContact(body, contactId);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "features") {
+      App.renderFeatures(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "notify") {
+      App.renderNotify(body);
+      App.openPage("settings-item");
+      return;
+    } else if (name === "groups") {
+      App.renderGroups(body);
+      App.openPage("settings-item");
+      return;
+    } else if (groupId) {
+      App.renderGroup(body, groupId);
       App.openPage("settings-item");
       return;
     } else if (name === "identity") {

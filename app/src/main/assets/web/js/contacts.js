@@ -21,6 +21,13 @@
 
   function displayName(c) { return c.petname || c.nickname; }
 
+  // The "bot" label (relay plan §6.4): the card says so itself.
+  App.botTag = function () {
+    var tag = el("span", "bot-tag", App.t("机器人"));
+    tag.title = App.t("名片自称机器人");
+    return tag;
+  };
+
   function avatar(name) {
     var node = el("span", "contact-avatar", Array.from(name)[0] || "?");
     node.setAttribute("aria-hidden", "true");
@@ -71,7 +78,7 @@
     root.appendChild(actions);
 
     var pasteBox = el("div", "identity-form hidden");
-    var pasteText = field("textarea", "contacts-paste-text", App.t("粘贴对方发来的名片或声明包"));
+    var pasteText = field("textarea", "contacts-paste-text", App.t("粘贴对方发来的名片、声明包或公开资料地址"));
     pasteText.rows = 4;
     var pasteAdd = button(App.t("添加"), "primary", "contacts-paste-add", function () {
       busy(pasteAdd, bridge("contactAdd", [pasteText.value])).then(function (r) {
@@ -141,6 +148,7 @@
     row.appendChild(avatar(displayName(c)));
     var text = el("span", "contact-text");
     var line = el("span", "contact-name", displayName(c));
+    if (c.bot) line.appendChild(App.botTag());
     text.appendChild(line);
     var sub = (c.petname ? c.nickname + " · " : "") + shortId(c.id);
     text.appendChild(el("span", "contact-sub", sub));
@@ -151,6 +159,8 @@
   }
 
   function added(r) {
+    // A group's address pasted here opens the group.
+    if (r.group) { App.openSettingsItem("group:" + r.group.id); return; }
     var name = displayName(r.contact);
     if (r.connected) {
       setStatus(r.replied ? App.t("已经中继连接 ") + name
@@ -190,8 +200,11 @@
     head.dataset.ui = "contact-card";
     head.appendChild(avatar(displayName(c)));
     var who = el("div", "identity-who");
-    who.appendChild(el("div", "identity-nickname", displayName(c)));
+    var nick = el("div", "identity-nickname", displayName(c));
+    if (c.bot) nick.appendChild(App.botTag());
+    who.appendChild(nick);
     if (c.petname) who.appendChild(el("div", "contact-sub", App.t("名片昵称：") + c.nickname));
+    if (c.about) who.appendChild(el("div", "contact-sub", c.about));
     who.appendChild(el("div", "identity-short", shortId(c.id)));
     var full = el("code", "identity-id", c.id);
     full.dataset.ui = "contact-id";
@@ -392,7 +405,12 @@
       }, true));
       return;
     }
-    if (c.relay === "connected") return;
+    if (c.relay === "connected") {
+      root.appendChild(button(App.t("私聊"), "primary", "contact-chat", function () {
+        App.openTalkChat("dm:" + c.id);
+      }, true));
+      return;
+    }
     root.appendChild(el("p", "identity-hint",
       App.t("连接邀请用对方名片里的公钥加密，并由你签名，只有对方打得开；可以经任何聊天软件发给对方，对方贴进「粘贴名片」即可。")));
     var invite = button(c.relay === "invited" ? App.t("再次发送连接邀请") : App.t("发送连接邀请"), "primary", "contact-relay-invite", function () {

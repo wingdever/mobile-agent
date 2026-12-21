@@ -6,6 +6,7 @@ import com.wing.mobileagent.data.ContactEntity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonObject
 
 /**
@@ -127,6 +128,12 @@ class ContactStore(
             return level
         }
 
+        /** Whether [card] says it is a bot (§6.4 of the relay plan); the bot says so itself. */
+        fun isBot(card: JsonObject): Boolean = (card["bot"] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull == true
+
+        /** [cardJson]'s bot flag; false when it does not parse. */
+        fun isBot(cardJson: String): Boolean = runCatching { isBot(Json.parseToJsonElement(cardJson).jsonObject) }.getOrDefault(false)
+
         /** The card in [text], checked; throws with a reason the user can read. */
         fun parseCard(text: String): JsonObject {
             val trimmed = text.trim()
@@ -146,6 +153,12 @@ class ContactStore(
                 throw IllegalArgumentException(tr("名片的昵称含不允许的字符", "The card's nickname has characters that are not allowed"))
             }
             if (str(card, "at")?.matches(AT) != true) throw IllegalArgumentException(tr("这不是名片", "This is not a card") + " (at)")
+            // A bot's card (ledger/plans/relay.md §6.4): "bot" is a boolean, "about" a short plain text.
+            card["bot"]?.let { if (it !is JsonPrimitive || it.isString || it.booleanOrNull == null) throw IllegalArgumentException(tr("这不是名片", "This is not a card") + " (bot)") }
+            card["about"]?.let {
+                val about = (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content
+                if (about == null || about.length > 200 || !plainText(about)) throw IllegalArgumentException(tr("这不是名片", "This is not a card") + " (about)")
+            }
             return card
         }
 

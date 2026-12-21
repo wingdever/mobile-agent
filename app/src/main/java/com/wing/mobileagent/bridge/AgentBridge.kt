@@ -34,6 +34,7 @@ import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.errorCode
 import com.wing.mobileagent.remote.RemoteErrorCode
 import com.wing.mobileagent.remote.RemoteIdentity
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonElement
@@ -53,6 +54,14 @@ import kotlinx.serialization.json.put
 class AgentBridge(private val context: Context, private val host: RuntimeHost, private val webView: WebView) {
     private val json = JsonCodec.json
     private val appContext = context.applicationContext
+
+    init {
+        // Talk in real time (RelayWatch): tell the page which conversation changed.
+        host.talkListener = { key ->
+            val script = "window.__talkChanged && window.__talkChanged(${org.json.JSONObject.quote(key)})"
+            webView.post { webView.evaluateJavascript(script, null) }
+        }
+    }
 
     @JavascriptInterface
     fun call(requestJson: String, callbackId: String) {
@@ -76,15 +85,66 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun config(): String = buildJsonObject { put("mode", "local") }.toString()
 
     @JavascriptInterface
-    fun deviceLinkStatus(): String = DeviceLinkTcpServer.status().toString()
+    fun deviceLinkStatus(): String = deviceLinkStatusJson().toString()
+
+    /* Features (Settings › Features): what the user turned off is hidden and idle. */
+
+    /** {remote, people, ssh, adb, serving, files}: which optional features are on. */
+    @JavascriptInterface
+    fun featuresGet(): String = host.features.json().toString()
+
+    /**
+     * Turns features on or off ([json]: some of the names, as booleans) and
+     * starts or stops what runs for them; the new state.
+     */
+    @JavascriptInterface
+    fun featuresSet(json: String, callbackId: String) = identityJob(callbackId) {
+        val changed = host.features.update(Json.parseToJsonElement(json).jsonObject)
+        val f = com.wing.mobileagent.config.Features
+        for (name in changed) {
+            val on = host.features.on(name)
+            when (name) {
+                f.PEOPLE -> if (on) {
+                    if (host.foreground) host.relayWatch.start()
+                    if (host.notifySettings.enabled) com.wing.mobileagent.notify.TalkJobService.schedule(appContext)
+                } else {
+                    host.relayWatch.stop()
+                    com.wing.mobileagent.notify.TalkJobService.cancel(appContext)
+                }
+                f.ADB -> if (on) {
+                    if (host.deviceLinkSettings.enabled) DeviceLinkTcpServer.ensureStarted(host, host.scope)
+                } else {
+                    DeviceLinkTcpServer.current()?.stop()
+                }
+                f.SERVING -> {
+                    val intent = Intent(appContext, AgentService::class.java)
+                    if (on && ServingSettings(appContext).enabled) appContext.startForegroundService(intent)
+                    if (!on) appContext.stopService(intent)
+                }
+                // Back to this phone, so no chat keeps going to a computer the user hid.
+                f.REMOTE -> if (!on) host.remoteHosts.update { it.copy(current = null) }
+            }
+        }
+        host.features.json()
+    }
+
+    private fun deviceLinkStatusJson() =
+        JsonObject(DeviceLinkTcpServer.status() + ("pressProtected" to JsonPrimitive(host.deviceLinkSettings.pressProtected)))
+
+    /** Lets (or stops) a desktop on device-link press protected controls; only while device-link is on. */
+    @JavascriptInterface
+    fun setDeviceLinkPressProtected(enabled: Boolean, callbackId: String) {
+        host.deviceLinkSettings.setPressProtected(enabled)
+        emit(callbackId, RpcEvent("result", buildJsonObject { put("result", deviceLinkStatusJson()) }))
+    }
 
     @JavascriptInterface
     fun setDeviceLink(enabled: Boolean, callbackId: String) {
-        DeviceLinkSettings(appContext).setEnabled(enabled)
+        host.deviceLinkSettings.setEnabled(enabled)
         if (enabled) DeviceLinkTcpServer.ensureStarted(host, host.scope)
         else DeviceLinkTcpServer.current()?.stop()
         emit(callbackId, RpcEvent("result", buildJsonObject {
-            put("result", DeviceLinkTcpServer.status())
+            put("result", deviceLinkStatusJson())
         }))
     }
 
@@ -470,6 +530,10 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     @JavascriptInterface
     fun identityRemove(callbackId: String) = identityJob(callbackId) {
         host.trust.forgetMine() // before the id is gone
+        host.directChat.forgetAll()
+        host.groups.forgetAll()
+        host.publicProfile.forgetAll()
+        host.relayPrefs.edit().remove("public").commit()
         host.relay.forgetAll()
         host.identity.remove()
         buildJsonObject { put("state", identityStateJson()) }
@@ -515,6 +579,14 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
                 contactAdded(accepted.added).let { JsonObject(it + ("connected" to JsonPrimitive(true)) + ("replied" to JsonPrimitive(accepted.replied))) }
             }
             com.wing.mobileagent.trust.Bundle.isBundle(cardText) -> bundleImported(host.exchange.import(cardText))
+            com.wing.mobileagent.trust.PublicDoc.parseAddress(cardText) != null -> {
+                val address = com.wing.mobileagent.trust.PublicDoc.parseAddress(cardText)!!
+                if (address.type == com.wing.mobileagent.trust.PublicDoc.GROUP_ADDRESS) {
+                    buildJsonObject { put("group", groupJson(host.groups.follow(address))) }.also { watchChanged() }
+                } else {
+                    bundleImported(host.publicProfile.follow(address))
+                }
+            }
             else -> contactAdded(host.contacts.add(cardText, "none"))
         }
     }
@@ -525,6 +597,18 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
      */
     @JavascriptInterface
     fun relayGet(): String = buildJsonObject { host.relayPrefs.getString("url", null)?.let { put("url", it) } }.toString()
+
+    /** My relay's /v1/info now: {url, info}; {} without a relay. */
+    @JavascriptInterface
+    fun relayInfo(callbackId: String) = identityJob(callbackId) {
+        val base = host.relayPrefs.getString("url", null) ?: return@identityJob buildJsonObject { }
+        val info = com.wing.mobileagent.trust.RelayClient().info(base)
+        keepDefaultGroup(info)
+        buildJsonObject {
+            put("url", base)
+            put("info", info)
+        }
+    }
 
     /** Checks [url] answers as a relay, then keeps it ("" clears it): {url, info}. */
     @JavascriptInterface
@@ -537,6 +621,8 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         val info = com.wing.mobileagent.trust.RelayClient().info(base)
         if (info["version"] == null) throw IllegalArgumentException(tr("这个地址不像中继", "That address does not look like a relay"))
         host.relayPrefs.edit().putString("url", base).commit()
+        keepDefaultGroup(info)
+        watchChanged()
         buildJsonObject {
             put("url", base)
             put("info", info)
@@ -557,11 +643,361 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     @JavascriptInterface
     fun relaySync(callbackId: String) = identityJob(callbackId) {
         val r = host.relay.sync()
+        val errors = r.errors.toMutableList()
+        var sent = r.sent
+        if (host.relayPrefs.getBoolean("public", false)) {
+            runCatching { if (host.publicProfile.publish()) sent++ }.onFailure { errors += tr("公开资料：", "Public profile: ") + it.message }
+        }
+        val profiles = host.publicProfile.refresh(errors)
         buildJsonObject {
-            put("received", r.received)
-            put("sent", r.sent)
+            put("received", r.received + profiles)
+            put("sent", sent)
             put("failed", r.failed)
-            put("errors", JsonArray(r.errors.take(5).map { JsonPrimitive(it) }))
+            put("errors", JsonArray(errors.take(5).map { JsonPrimitive(it) }))
+        }
+    }
+
+    /* Public profile (ledger/plans/relay.md §6.1). */
+
+    /** {on, address?}: whether my profile is published, and the address to share. */
+    @JavascriptInterface
+    fun publicGet(callbackId: String) = identityJob(callbackId) {
+        buildJsonObject {
+            put("on", host.relayPrefs.getBoolean("public", false))
+            host.publicProfile.address()?.let { put("address", it.text()) }
+        }
+    }
+
+    /** Publishes my card and shared statements in a public slot on my relay, or takes them down. */
+    @JavascriptInterface
+    fun publicSet(on: Boolean, callbackId: String) = identityJob(callbackId) {
+        if (on) {
+            host.publicProfile.publish(force = true)
+            host.relayPrefs.edit().putBoolean("public", true).commit()
+        } else {
+            host.relayPrefs.edit().putBoolean("public", false).commit()
+            host.publicProfile.unpublish()
+        }
+        buildJsonObject {
+            put("on", on)
+            host.publicProfile.address()?.let { put("address", it.text()) }
+        }
+    }
+
+    /* Public groups (§6.2). */
+
+    @JavascriptInterface
+    fun groupList(callbackId: String) = identityJob(callbackId) {
+        buildJsonObject { put("groups", JsonArray(host.groups.list().map { groupJson(it) })) }
+    }
+
+    /** A group with its latest posts, and for the owner its members and requests; marks it read. */
+    @JavascriptInterface
+    fun groupGet(slotId: String, callbackId: String) = identityJob(callbackId) {
+        val g = host.groups.get(slotId)
+        host.groups.markRead(slotId)
+        host.talkNotifier.cancel("group:$slotId")
+        groupFull(g)
+    }
+
+    @JavascriptInterface
+    fun groupCreate(name: String, about: String, open: Boolean, callbackId: String) = identityJob(callbackId) {
+        groupFull(host.groups.create(name, about, open)).also { watchChanged() }
+    }
+
+    /** The relay's default group (§6.2.1), followed: {group}, or {} when my relay has none. */
+    @JavascriptInterface
+    fun groupDefault(callbackId: String) = identityJob(callbackId) {
+        val url = host.relayPrefs.getString("url", null) ?: throw IllegalStateException(tr("先在设置 › 中继填写你的中继地址", "Set your relay first in Settings › Relay"))
+        val info = com.wing.mobileagent.trust.RelayClient().info(url)
+        val slotId = ((info["defaultGroup"] as? JsonObject)?.get("slotId") as? JsonPrimitive)?.content
+            ?: return@identityJob buildJsonObject { }
+        val g = host.groups.follow(com.wing.mobileagent.trust.PublicDoc.Address(com.wing.mobileagent.trust.PublicDoc.GROUP_ADDRESS, url, slotId))
+        runCatching { host.groups.refresh(g.slotId) }
+        watchChanged()
+        buildJsonObject { put("group", groupJson(host.groups.get(g.slotId))) }
+    }
+
+    /** Fetches new posts ([slotId] empty: every group), after a relay sync so join answers arrive: {received, errors}. */
+    @JavascriptInterface
+    fun groupRefresh(slotId: String, callbackId: String) = identityJob(callbackId) {
+        val errors = mutableListOf<String>()
+        if (host.relayPrefs.getString("url", null) != null) runCatching { errors += host.relay.sync().errors }
+        val n = if (slotId.isEmpty()) host.groups.refreshAll(errors) else host.groups.refresh(slotId)
+        buildJsonObject {
+            put("received", n)
+            put("errors", JsonArray(errors.take(5).map { JsonPrimitive(it) }))
+        }
+    }
+
+    @JavascriptInterface
+    fun groupPost(slotId: String, text: String, callbackId: String) = identityJob(callbackId) {
+        host.groups.post(slotId, text)
+        runCatching { host.groups.refresh(slotId) }
+        groupFull(host.groups.get(slotId))
+    }
+
+    @JavascriptInterface
+    fun groupJoin(slotId: String, note: String, callbackId: String) = identityJob(callbackId) {
+        host.groups.requestJoin(slotId, note)
+        buildJsonObject { put("sent", true) }
+    }
+
+    /** Owner: [action] is approve, decline or remove, for [memberId]. */
+    @JavascriptInterface
+    fun groupMember(slotId: String, memberId: String, action: String, callbackId: String) = identityJob(callbackId) {
+        when (action) {
+            "approve" -> host.groups.approve(slotId, memberId)
+            "decline" -> host.groups.decline(slotId, memberId)
+            "remove" -> host.groups.remove(slotId, memberId)
+            else -> throw IllegalArgumentException("action: $action")
+        }
+        groupFull(host.groups.get(slotId))
+    }
+
+    @JavascriptInterface
+    fun groupSetOpen(slotId: String, open: Boolean, callbackId: String) = identityJob(callbackId) {
+        host.groups.setOpen(slotId, open)
+        groupFull(host.groups.get(slotId))
+    }
+
+    @JavascriptInterface
+    fun groupDeletePost(slotId: String, ref: Long, callbackId: String) = identityJob(callbackId) {
+        host.groups.deletePost(slotId, ref)
+        groupFull(host.groups.get(slotId))
+    }
+
+    /** Stops reading the group; my own group is deleted from the relay. */
+    @JavascriptInterface
+    fun groupLeave(slotId: String, callbackId: String) = identityJob(callbackId) {
+        host.groups.leave(slotId)
+        watchChanged()
+        buildJsonObject { put("left", true) }
+    }
+
+    /*
+     * Talk (ledger/plans/relay.md §7.2): groups and direct chats in one list.
+     * Conversations are "group:<slotId>" or "dm:<contactId>".
+     */
+
+    /** Remembers my relay's default group (§6.2.1) from its /v1/info, to suggest it in Talk. */
+    private fun keepDefaultGroup(info: JsonObject) {
+        val slotId = ((info["defaultGroup"] as? JsonObject)?.get("slotId") as? JsonPrimitive)?.content
+        host.relayPrefs.edit().apply { if (slotId != null) putString("defaultGroup", slotId) else remove("defaultGroup") }.commit()
+    }
+
+    /** {conversations, suggestDefault, unread, hasRelay, canSign}: newest first, my relay's default group pinned. */
+    @JavascriptInterface
+    fun talkList(callbackId: String) = identityJob(callbackId) { talkListJson() }
+
+    /** Fetches everything new (private queues, then groups, then the relay's default group); then the list. */
+    @JavascriptInterface
+    fun talkRefresh(callbackId: String) = identityJob(callbackId) {
+        val errors = mutableListOf<String>()
+        val url = host.relayPrefs.getString("url", null)
+        var received = 0
+        if (url != null) {
+            runCatching { host.relay.sync() }.onSuccess { received += it.received; errors += it.errors }.onFailure { errors += it.message.orEmpty() }
+            runCatching { keepDefaultGroup(com.wing.mobileagent.trust.RelayClient().info(url)) }
+        }
+        received += host.groups.refreshAll(errors)
+        JsonObject(talkListJson() + ("received" to JsonPrimitive(received)) + ("errors" to JsonArray(errors.take(5).map { JsonPrimitive(it) })))
+    }
+
+    /** Total unread, for the sidebar badge: {unread}. */
+    @JavascriptInterface
+    fun talkUnread(callbackId: String) = identityJob(callbackId) {
+        var n = host.groups.list().sumOf { it.unread }
+        for (id in host.directChat.contactIds()) n += host.directChat.unread(id)
+        buildJsonObject { put("unread", n) }
+    }
+
+    /** A direct chat with contact [id]: {contact, connected, messages}; marks it read. */
+    @JavascriptInterface
+    fun talkDirect(id: String, callbackId: String) = identityJob(callbackId) {
+        host.directChat.markRead(id)
+        host.talkNotifier.cancel("dm:$id")
+        directJson(id)
+    }
+
+    /** Sends [text] to contact [id]; the chat as it stands. */
+    @JavascriptInterface
+    fun talkDirectSend(id: String, text: String, callbackId: String) = identityJob(callbackId) {
+        host.directChat.send(id, text)
+        directJson(id)
+    }
+
+    /** Opens my relay's default group (follows it, read only): {group}. */
+    @JavascriptInterface
+    fun talkOpenDefault(callbackId: String) = identityJob(callbackId) {
+        val url = host.relayPrefs.getString("url", null) ?: throw IllegalStateException(tr("先在设置 › 中继填写你的中继地址", "Set your relay first in Settings › Relay"))
+        val slotId = host.relayPrefs.getString("defaultGroup", null)
+            ?: throw IllegalStateException(tr("你的中继没有默认群组", "Your relay has no default group"))
+        val g = host.groups.follow(com.wing.mobileagent.trust.PublicDoc.Address(com.wing.mobileagent.trust.PublicDoc.GROUP_ADDRESS, url, slotId))
+        runCatching { host.groups.refresh(g.slotId) }
+        watchChanged()
+        buildJsonObject { put("group", groupJson(host.groups.get(g.slotId))) }
+    }
+
+    private suspend fun directJson(id: String): JsonObject {
+        val contact = host.contacts.get(id) ?: throw IllegalArgumentException(tr("没有这个联系人", "No such contact"))
+        return buildJsonObject {
+            put("contact", buildJsonObject {
+                put("id", contact.id)
+                put("name", contact.petname ?: contact.nickname)
+            })
+            put("connected", host.relay.connected(id))
+            put("hasRelay", host.relayPrefs.getString("url", null) != null)
+            put("messages", JsonArray(host.directChat.messages(id).map { m ->
+                buildJsonObject {
+                    put("id", m.msgId)
+                    put("mine", m.mine)
+                    put("text", m.text)
+                    put("at", m.at)
+                }
+            }))
+        }
+    }
+
+    /** A conversation to open from a tapped notification ("" when none); taken once. */
+    @JavascriptInterface
+    fun talkPendingOpen(): String = (host.pendingTalk ?: "").also { host.pendingTalk = null }
+
+    /* Notifications (ledger/plans/relay.md §7.3). */
+
+    @JavascriptInterface
+    fun notifyGet(callbackId: String) = identityJob(callbackId) { notifyJson() }
+
+    /** Takes the switches in [json] ({enabled, direct, groups, readOnlyGroups, requests, hideText}); asks for the permission when turned on. */
+    @JavascriptInterface
+    fun notifySet(json: String, callbackId: String) = identityJob(callbackId) {
+        val o = Json.parseToJsonElement(json).jsonObject
+        host.notifySettings.update(o)
+        if (host.notifySettings.enabled) {
+            com.wing.mobileagent.notify.TalkJobService.schedule(appContext)
+            askNotificationPermission()
+        } else {
+            com.wing.mobileagent.notify.TalkJobService.cancel(appContext)
+        }
+        notifyJson()
+    }
+
+    /** Mutes or unmutes notifications of group [slotId]. */
+    @JavascriptInterface
+    fun groupMute(slotId: String, muted: Boolean, callbackId: String) = identityJob(callbackId) {
+        host.notifySettings.setMuted(slotId, muted)
+        groupFull(host.groups.get(slotId))
+    }
+
+    private fun notifyJson() = JsonObject(host.notifySettings.json() + ("permitted" to JsonPrimitive(host.talkNotifier.allowed())))
+
+    private fun askNotificationPermission() {
+        if (context is Activity && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Handler(Looper.getMainLooper()).post { context.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001) }
+        }
+    }
+
+    /** What to watch changed (a group joined or left, a relay set): subscribe now, not at the next check. */
+    private suspend fun watchChanged() {
+        runCatching { host.relayWatch.update() }
+    }
+
+    private suspend fun talkListJson(): JsonObject {
+        watchChanged() // a contact connected since: watch it too
+        val defaultSlot = host.relayPrefs.getString("defaultGroup", null)
+        val rows = mutableListOf<Pair<Long, JsonObject>>()
+        for (g in host.groups.list()) {
+            val last = host.groups.posts(g.slotId, 1).lastOrNull()
+            val pinned = g.slotId == defaultSlot
+            rows += (if (pinned) Long.MAX_VALUE else (last?.receivedAt ?: g.addedAt)) to buildJsonObject {
+                put("key", "group:" + g.slotId)
+                put("kind", "group")
+                put("id", g.slotId)
+                put("name", g.name)
+                put("unread", g.unread)
+                put("pinned", pinned)
+                put("role", g.role)
+                last?.let { put("last", it.authorName + ": " + it.text.take(80)); put("at", it.at) }
+            }
+        }
+        // Direct chats: contacts with messages, and connected contacts without any yet.
+        val ids = (host.directChat.contactIds() + host.relay.connectedIds()).distinct()
+        for (id in ids) {
+            val c = host.contacts.get(id) ?: continue
+            val last = host.directChat.last(id)
+            rows += (last?.receivedAt ?: 0L) to buildJsonObject {
+                put("key", "dm:" + id)
+                put("kind", "dm")
+                put("id", id)
+                put("name", c.petname ?: c.nickname)
+                put("bot", com.wing.mobileagent.trust.ContactStore.isBot(c.cardJson))
+                put("unread", host.directChat.unread(id))
+                put("pinned", false)
+                last?.let { put("last", (if (it.mine) tr("我：", "Me: ") else "") + it.text.take(80)); put("at", it.at) }
+            }
+        }
+        val list = rows.sortedByDescending { it.first }.map { it.second }
+        return buildJsonObject {
+            put("conversations", JsonArray(list))
+            put("unread", list.sumOf { (it["unread"] as JsonPrimitive).content.toInt() })
+            put("hasRelay", host.relayPrefs.getString("url", null) != null)
+            put("canSign", host.identity.canSign)
+            if (defaultSlot != null && host.groups.list().none { it.slotId == defaultSlot }) put("suggestDefault", true)
+        }
+    }
+
+    private suspend fun groupJson(g: com.wing.mobileagent.data.GroupEntity) = buildJsonObject {
+        val doc = com.wing.mobileagent.trust.Groups.Doc.of(
+            runCatching { Json.parseToJsonElement(g.docJson).jsonObject["payload"] as JsonObject }.getOrDefault(JsonObject(emptyMap())),
+        )
+        put("id", g.slotId)
+        put("name", g.name)
+        put("about", doc.about)
+        put("open", doc.open)
+        put("role", g.role)
+        put("unread", g.unread)
+        put("ownerId", g.ownerId)
+        put("ownerName", host.contacts.get(g.ownerId)?.let { it.petname ?: it.nickname }
+            ?: (Json.parseToJsonElement(g.docJson).jsonObject["payload"] as? JsonObject)?.let { (it["card"] as? JsonObject)?.get("nickname") as? JsonPrimitive }?.content
+            ?: g.ownerId.take(16))
+        put("ownerBot", (Json.parseToJsonElement(g.docJson).jsonObject["payload"] as? JsonObject)?.let { it["card"] as? JsonObject }
+            ?.let { com.wing.mobileagent.trust.ContactStore.isBot(it) } ?: false)
+        put("relay", g.relay)
+        put("address", host.groups.address(g).text())
+        put("canPost", g.sendKey != null || (doc.open && doc.openKey != null && host.identity.id !in doc.banned))
+        put("muted", host.notifySettings.isMuted(g.slotId))
+        put("members", doc.members.size)
+    }
+
+    private suspend fun groupFull(g: com.wing.mobileagent.data.GroupEntity): JsonObject {
+        val names = host.contacts.list().associate { it.id to (it.petname ?: it.nickname) }
+        return buildJsonObject {
+            put("group", groupJson(g))
+            put("posts", JsonArray(host.groups.posts(g.slotId).map { p ->
+                buildJsonObject {
+                    put("id", p.msgId)
+                    put("ref", p.ref)
+                    put("from", p.fromId)
+                    put("name", names[p.fromId] ?: p.authorName)
+                    put("contact", names.containsKey(p.fromId))
+                    put("mine", p.fromId == host.identity.id)
+                    put("bot", p.authorBot)
+                    put("text", p.text)
+                    put("at", p.at)
+                }
+            }))
+            if (g.role == com.wing.mobileagent.trust.Groups.OWNER) {
+                put("people", JsonArray(host.groups.members(g.slotId).map { m ->
+                    buildJsonObject {
+                        put("id", m.memberId)
+                        put("name", names[m.memberId] ?: m.memberId.take(16))
+                        put("state", m.state)
+                        put("note", m.note)
+                    }
+                }))
+            }
         }
     }
 
@@ -666,6 +1102,8 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     @JavascriptInterface
     fun contactRemove(id: String, callbackId: String) = identityJob(callbackId) {
         host.relay.forget(id)
+        host.publicProfile.unfollow(id)
+        host.directChat.forget(id)
         host.contacts.remove(id)
         host.trust.forgetFrom(id)
         buildJsonObject { put("removed", true) }
@@ -715,6 +1153,11 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
         c.proofUrl?.let { put("proofUrl", it) }
         c.proofState?.let { put("proofState", it) }
         c.proofCheckedAt?.let { put("proofCheckedAt", it) }
+        val card = runCatching { Json.parseToJsonElement(c.cardJson).jsonObject }.getOrNull()
+        if (card != null && com.wing.mobileagent.trust.ContactStore.isBot(card)) {
+            put("bot", true)
+            (card["about"] as? JsonPrimitive)?.takeIf { it.isString }?.let { put("about", it.content) }
+        }
         if (full) {
             put("card", c.cardJson)
             put("canSign", host.identity.canSign)

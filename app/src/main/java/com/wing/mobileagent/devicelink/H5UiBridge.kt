@@ -30,21 +30,24 @@ object H5UiBridge {
         }
     }
 
-    suspend fun tree(bounds: Boolean = false, audit: Boolean = false): String {
-        val opts = JSONObject.quote(JSONObject().put("bounds", bounds).put("audit", audit).toString())
+    /** [allowProtected]: list actions on protected nodes too (device-link with the user's switch on). */
+    suspend fun tree(bounds: Boolean = false, audit: Boolean = false, allowProtected: Boolean = false): String {
+        val opts = JSONObject.quote(JSONObject().put("bounds", bounds).put("audit", audit).put("allowProtected", allowProtected).toString())
         val script = "window.__deviceUiTree ? window.__deviceUiTree($opts) : JSON.stringify({ui:{},enabled:false})"
         return eval(script)
     }
 
-    suspend fun act(nodeId: String, action: String, value: String?): String {
+    /** [allowProtected]: device-link with the user's "press protected controls" switch on; never the in-app assistant. */
+    suspend fun act(nodeId: String, action: String, value: String?, allowProtected: Boolean = false): String {
         val args = JSONObject().apply {
             put("nodeId", nodeId)
             put("action", action)
             if (value != null) put("value", value)
+            put("allowProtected", allowProtected)
         }.toString()
         val script = "JSON.stringify((function(){try{" +
             "var a=${JSONObject.quote(args)}; var p=JSON.parse(a);" +
-            "return JSON.parse(window.__deviceUiAct(p.nodeId,p.action,p.value));" +
+            "return JSON.parse(window.__deviceUiAct(p.nodeId,p.action,p.value,p.allowProtected===true));" +
             "}catch(e){return {error:String(e.message||e)};}})())"
         return eval(script)
     }
@@ -71,15 +74,15 @@ object H5UiBridge {
      * consecutive samples identical, up to [waitMs]. Shared by device-link and
      * the in-app ui.* tools. A refused action throws with the page's message.
      */
-    suspend fun actAndSettle(nodeId: String, action: String, value: String?, waitMs: Long): Settled {
-        val parsed = JsonCodec.json.parseToJsonElement(act(nodeId, action, value)) as? JsonObject
+    suspend fun actAndSettle(nodeId: String, action: String, value: String?, waitMs: Long, allowProtected: Boolean = false): Settled {
+        val parsed = JsonCodec.json.parseToJsonElement(act(nodeId, action, value, allowProtected)) as? JsonObject
             ?: throw IllegalStateException("bad act reply")
         parsed["error"]?.let { throw IllegalStateException(it.jsonPrimitive.content) }
         val deadline = System.currentTimeMillis() + waitMs.coerceIn(0L, WAIT_MAX_MS)
         var previous: String? = null
         while (true) {
             delay(SAMPLE_MS)
-            val latest = tree(false)
+            val latest = tree(false, allowProtected = allowProtected)
             val busy = ((JsonCodec.json.parseToJsonElement(latest) as? JsonObject)
                 ?.get("screen") as? JsonObject)?.get("busy")?.jsonPrimitive?.booleanOrNull == true
             if (!busy && latest == previous) return Settled(true, latest)

@@ -21,8 +21,8 @@
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
     // Scan pairs this phone with a computer's agent (remote.js).
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
-    $("notification-btn").onclick = function () { placeholder(App.t("通知未开放")); };
     $("contacts-menu-item").onclick = function () { App.openSettingsItem("contacts"); };
+    $("groups-menu-item").onclick = function () { App.openSettingsItem("groups"); };
     $("notes-menu-item").onclick = App.openNotesPage;
     $("records-menu-item").onclick = App.openRecordsPage;
     $("my-voice-menu-item").onclick = App.openVoicePage;

@@ -136,6 +136,7 @@
       card.dataset.ui = "agent-card";
       card.dataset.uiKey = agent.id;
       card.dataset.agent = agent.id;
+      if (agent.id === "ssh") card.dataset.feature = "ssh";
       var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("class", "icon agent-card-icon");
       var use = document.createElementNS("http://www.w3.org/2000/svg", "use");

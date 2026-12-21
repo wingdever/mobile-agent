@@ -14,6 +14,16 @@ Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼�
 
 网络中继 N1/N2 首版已实现（`trust/Envelope`、`RelayClient`、`RelayLink`，表 `relay_queues` / `relay_routes` / `relay_seen`，库版本仍为 13）：设置 › 中继填一个中继地址；联系人页「发送连接邀请」（加密给对方、由我签名的文本，可经任何聊天软件发）；对方贴入后双向连通；联系人列表「经中继同步」取件、解密、验签、去重并收下对方的名片与声明，再把我的名片与分享的声明发给已连通的联系人（内容没变不重发）。真机端到端验证：电脑上跑 network-relay，经 `adb reverse` 连通；对端用独立的 Python 实现扮演 Alice，它打开了手机做的邀请并验过签名，经中继回投地址与声明包；手机同步后 Bob 显示「较可信 0.80，Alice → Bob，经担保：Alice」；手机把分享的信赖声明投回，Python 解密验签通过；中继存储里查不到任何昵称明文；删联系人时中继上的队列一并删除。尚未做：发件箱与重试、打开应用时与周期自动取件、多中继、介绍信箱、自同步。
 
+公开槽与公开群组首版已实现（`trust/PublicDoc`、`PublicProfile`、`Groups`；表 `public_slots` / `public_follows` / `relay_groups` / `group_posts` / `group_members`，库版本 14，迁移 13→14 只建表）。设置 › 中继 › 公开资料：开启后把名片与分享的声明写进我中继上的公开槽，经中继同步时内容变了才重写；别人贴入地址即收下名片与声明，`seq` 防回滚。我 › 群组：新建（可开放）、按地址只读加入、中继默认群组（`/v1/info` 的 `defaultGroup`）、发帖、经私密队列申请发帖与群主发放发件密钥、移除（中继上撤销密钥并写进 `banned`）、开放与关闭（开放用单独的发件密钥，关闭时撤销）。验证：单元测试 `PublicRelayTest` 用仿中继覆盖公开资料、成员 / 只读 / 移除、开放群组与伪造帖；设 `RELAY_LIVE` 时同样流程对真 network-relay 跑通（本机 127.0.0.1）。尚未做：真机界面上的端到端、介绍信箱、群主多设备同步（群主密钥只在建群的那台手机上）、群组的周期自动刷新。
+
+交流页与私聊（N7）首版已实现：侧栏底边栏与「我的」页进入「交流」，群组与私聊混排、默认群组置顶、未读角标；会话页为气泡与底部输入框，私聊经已有的私密队列（内层类型 `chat`，`trust/DirectChat`，表 `direct_messages`，库版本 15，迁移 14→15 只建表）。验证：单元测试 `PublicRelayTest.directChatGoesOnlyToTheContactAndCountsUnread`（未连通时拒发、送达与未读、重复投递只算一次、中继存储里查不到明文）；界面在无头 Chromium 中以假 bridge 截图核对列表、私聊与只读群组三种画面。尚未做：真机上的端到端、已读回执。
+
+机器人（N8）首版已实现（`plans/relay.md` §6.4）：名片的 `bot` 标记与校验，帖子、会话、联系人与群主旁的「机器人」标签（帖子表加列 `authorBot`，库版本 16），设置 › 中继列出中继自带的机器人并可加为联系人。机器人本身在 network-relay：Go SDK、中继进程内的欢迎机器人（`-bot welcome`，可当默认群组的群主）、在别处运行的 `relay-bot`。验证：`BotFromGoTest` 用 Go 签出的名片、帖子与群组文档校验两边规范 JSON 与签名逐字节一致；`PublicRelayTest.relayWelcomeBotAnswersAPhone` 设 `RELAY_LIVE` 时对开了 `-bot welcome` 的真实中继跑通（读默认群组、机器人回答 `/help`、按地址加机器人）。尚未做：私聊机器人（N9，要等介绍信箱）、真机上看标签。
+
+实时与通知（N3 的一部分）首版已实现（`plans/relay.md` §7.3）：应用在前台时 `trust/RelayWatch` 每个中继一条 WebSocket（中继 `/v1/watch`），推送后只取那一个队列，页面就地刷新会话或在状态栏提示；不在前台时 `notify/TalkJobService` 约 15 分钟取一次，只收不发（`RelayLink.receive`，不签名，锁屏可跑），`notify/TalkNotifier` 每个会话一条系统通知，点开进入会话；铃铛打开通知设置（`notify/NotifySettings`），群组页可静音。验证：`PublicRelayTest.watchPushesInRealTime` 设 `RELAY_LIVE` 时对真实中继跑通（私聊与群帖各在数秒内经推送到达）；全部单元测试通过。尚未做：真机上看系统通知与点开跳转、多中继发件箱。
+
+- 功能开关（设置 › 应用 › 功能）：人与群、电脑、SSH、文件、ADB、对外服务可分别关掉；关掉即隐藏并停止（中继连接与后台取件、device-link、对外服务），数据不动；默认看是否已在用。侧栏顶部「智能体 | 人与群」切换，人与群一侧直接列出群组与私聊。
+
 ## 未决问题
 
 - 目录树授权持久化与批量导出。

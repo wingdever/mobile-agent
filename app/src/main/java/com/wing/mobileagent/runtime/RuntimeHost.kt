@@ -62,6 +62,7 @@ import kotlin.coroutines.coroutineContext
 
 class RuntimeHost(context: Context) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val deviceLinkSettings = com.wing.mobileagent.config.DeviceLinkSettings(context)
     val approvals = ApprovalBus()
     val paths = AppPaths(context)
     val permissions = PermissionGate(paths.permissionsFile, approvals)
@@ -121,6 +122,62 @@ class RuntimeHost(context: Context) {
         db.relayDao(), contacts, exchange, com.wing.mobileagent.trust.RelayClient(),
         { identity.card }, { identity.sign(it) }, { identity.encKey() }, { relayPrefs.getString("url", null) },
     )
+    /** My public profile on the relay and the ones I read (ledger/plans/relay.md §6.1); on when relayPrefs "public" is set. */
+    val publicProfile = com.wing.mobileagent.trust.PublicProfile(
+        db.publicDao(), exchange, com.wing.mobileagent.trust.RelayClient(),
+        { identity.card }, { identity.sign(it) }, { relayPrefs.getString("url", null) },
+    )
+    /** Public groups (§6.2); joining goes through the private relay link. */
+    val groups = com.wing.mobileagent.trust.Groups(
+        db.publicDao(), com.wing.mobileagent.trust.RelayClient(),
+        { identity.card }, { identity.sign(it) }, { relayPrefs.getString("url", null) },
+        { id, type, payload -> relay.send(id, type, payload) },
+    ).also { g ->
+        relay.handlers[com.wing.mobileagent.trust.Groups.JOIN] = { c, p, _ -> g.onJoin(c, p) }
+        relay.handlers[com.wing.mobileagent.trust.Groups.KEY] = { c, p, _ -> g.onKey(c, p) }
+    }
+    /** Direct chats with connected contacts (§6.3), over the private relay queues. */
+    val directChat = com.wing.mobileagent.trust.DirectChat(db.directDao(), relay).also { chat ->
+        relay.handlers[com.wing.mobileagent.trust.DirectChat.TYPE] = { c, p, inner -> chat.onChat(c, p, inner) }
+    }
+    /** Which optional features are on (Settings › Features); defaults follow what is already in use. */
+    val features = com.wing.mobileagent.config.Features(context) { name ->
+        when (name) {
+            com.wing.mobileagent.config.Features.REMOTE -> remoteHosts.state().hosts.isNotEmpty()
+            com.wing.mobileagent.config.Features.PEOPLE -> identity.exists
+            com.wing.mobileagent.config.Features.SSH -> com.wing.mobileagent.config.SshSettings(context).configured
+            com.wing.mobileagent.config.Features.ADB -> deviceLinkSettings.enabled
+            com.wing.mobileagent.config.Features.SERVING -> com.wing.mobileagent.config.ServingSettings(context).enabled
+            else -> true // files
+        }
+    }
+
+    /** Talk notifications while the app is closed (§7.3). */
+    val notifySettings = com.wing.mobileagent.notify.NotifySettings(context)
+    val talkNotifier = com.wing.mobileagent.notify.TalkNotifier(context, notifySettings, directChat, groups, contacts) { identity.id }
+    /** Whether the app is in front: real time then, notifications otherwise. */
+    @Volatile var foreground = false
+    /** The page's handler for a conversation that changed in real time (set by the bridge). */
+    @Volatile var talkListener: ((String) -> Unit)? = null
+    /** A conversation to open, from a tapped notification, until the page takes it. */
+    @Volatile var pendingTalk: String? = null
+    /** Real time while the app is in front (§5 watch): one WebSocket per relay. */
+    val relayWatch = com.wing.mobileagent.trust.RelayWatch(relay, groups, scope).also { w ->
+        w.onChange = { key -> talkListener?.invoke(key) }
+    }
+
+    /**
+     * The periodic background check: fetch without sending or signing (works
+     * with the screen locked), then notify. Nothing while the app is in front.
+     */
+    suspend fun talkBackgroundCheck() {
+        if (foreground || !features.on(com.wing.mobileagent.config.Features.PEOPLE)) return
+        if (!identity.exists || relayPrefs.getString("url", null) == null) return
+        if (!notifySettings.enabled) return
+        relay.receive()
+        groups.refreshAll(mutableListOf())
+        talkNotifier.postNew()
+    }
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
         tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),

@@ -37,6 +37,8 @@ class DeviceCommandRouter(
     private val protocolVersion: String = "1",
     /** The phone's own capabilities (notify, clipboard, location, calendar), each behind a switch. */
     private val phone: PhoneCommands? = null,
+    /** Whether device.ui.act may press protected controls (Settings › ADB; off by default). */
+    private val pressProtected: () -> Boolean = { false },
 ) {
     companion object {
         private const val PLATFORM = "mobile"
@@ -429,7 +431,7 @@ class DeviceCommandRouter(
         require(H5UiBridge.isReady()) { "H5 webview not ready" }
         val bounds = params["bounds"]?.jsonPrimitive?.booleanOrNull == true
         val audit = params["audit"]?.jsonPrimitive?.booleanOrNull == true
-        return treeResult(H5UiBridge.tree(bounds, audit))
+        return treeResult(H5UiBridge.tree(bounds, audit, allowProtected = pressProtected()))
     }
 
     private fun treeResult(raw: String): JsonObject {
@@ -451,7 +453,7 @@ class DeviceCommandRouter(
         val action = params["action"]?.stringOrNull() ?: throw IllegalArgumentException("action required")
         val value = params["value"]?.stringOrNull()
         val waitMs = params["waitMs"]?.jsonPrimitive?.longOrNull ?: H5UiBridge.WAIT_DEFAULT_MS
-        val result = H5UiBridge.actAndSettle(nodeId, action, value, waitMs)
+        val result = H5UiBridge.actAndSettle(nodeId, action, value, waitMs, allowProtected = pressProtected())
         val settled = result.settled
         val latest = result.tree
         val tree = treeResult(latest)

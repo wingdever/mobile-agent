@@ -439,6 +439,7 @@
       App.t("对端能力：") + ((result.peerCapabilities || []).join(", ") || "—"),
     ];
     box.textContent = lines.join("\n");
+    renderPressProtected(result);
     if (btn) {
       btn.textContent = result.running ? App.t("停止监听") : App.t("启动监听");
       btn.onclick = function () {
@@ -450,6 +451,40 @@
         window.Agent.setDeviceLink(!result.running, id);
       };
     }
+  }
+
+  // Whether the desktop may press protected controls (post, sign, save):
+  // for a developer's agent driving the app. On by default; protected itself.
+  function renderPressProtected(result) {
+    var row = $("cloud-adb-press-protected");
+    if (!row || !window.Agent.setDeviceLinkPressProtected) return;
+    row.textContent = "";
+    var label = document.createElement("label");
+    label.className = "theme-option";
+    var input = document.createElement("input");
+    input.type = "checkbox";
+    input.checked = !!result.pressProtected;
+    input.setAttribute("data-ui", "cloud-adb-press-protected-toggle");
+    input.setAttribute("data-ui-protected", "");
+    input.onchange = function () {
+      var id = makeId();
+      pending[id] = function (event) {
+        var payload = event && event.result;
+        renderAdbStatus((payload && payload.result) || payload || result);
+      };
+      window.Agent.setDeviceLinkPressProtected(input.checked, id);
+    };
+    label.appendChild(input);
+    var text = document.createElement("span");
+    text.textContent = App.t("允许桌面按受保护的控件");
+    label.appendChild(text);
+    row.appendChild(label);
+    var note = document.createElement("p");
+    note.className = "placeholder-note";
+    note.textContent = result.pressProtected
+      ? App.t("默认开：连着的桌面可以替你发帖、签名、改设置（仍需屏幕锁确认的照旧要你确认）。只有开着监听、经 adb 连入的桌面才行。")
+      : App.t("已关：桌面只能看、能按普通控件。");
+    row.appendChild(note);
   }
 
   // Phone access: what a desktop agent may use of this phone. Only the user
@@ -525,6 +560,9 @@
     toggle.className = "primary";
     toggle.setAttribute("data-ui-protected", "");
     link.appendChild(toggle);
+    var press = document.createElement("div");
+    press.id = "cloud-adb-press-protected";
+    link.appendChild(press);
     var hint = document.createElement("p");
     hint.className = "placeholder-note";
     hint.textContent = App.t("手机为被动 responder：桌面经 adb forward 连入后，可查看本机界面、配置 provider 与读写 workspace 文件。");

@@ -214,7 +214,8 @@
     if (Object.keys(state).length) node.state = state;
     if (offscreen) node.offscreen = true;
     if (isProtected) node.protected = true;
-    if (!covered && !isProtected && state.enabled !== false) {
+    // Protected nodes list no actions, unless device-link may press them (the user's switch).
+    if (!covered && (!isProtected || ctx.allowProtected) && state.enabled !== false) {
       var acts = actionsOf(el, type, offscreen);
       if (acts.length) node.actions = acts;
     }
@@ -268,13 +269,17 @@
     if (top && top.name === "page") {
       // Nav lives in the sidebar; its targets stay reachable while it is closed.
       var items = document.querySelectorAll("[data-ui='nav'][data-ui-key]");
-      for (var i = 0; i < items.length; i++) acts.push("nav:" + items[i].dataset.uiKey);
+      for (var i = 0; i < items.length; i++) {
+        var off = items[i].closest("[data-feature]");
+        if (off && window.getComputedStyle(off).display === "none") continue; // a feature the user turned off
+        acts.push("nav:" + items[i].dataset.uiKey);
+      }
     }
     return acts;
   }
 
   function snapshot(opts, onText, offText) {
-    var ctx = { bounds: !!opts.bounds, onText: onText, offText: offText, audit: opts.audit ? [] : null };
+    var ctx = { bounds: !!opts.bounds, onText: onText, offText: offText, audit: opts.audit ? [] : null, allowProtected: opts.allowProtected === true };
     var layers = visibleLayers();
     var top = layers[layers.length - 1];
     var root = { name: "root", type: "container", children: [], _text: [], _seg: "root" };
@@ -400,8 +405,10 @@
 
   // Validate against the node's listed actions, then run. Ids are named
   // paths, so they are resolved against a fresh tree every time.
-  window.__deviceUiAct = function (nodeId, action, value) {
-    var snap = snapshot({}, 0, 0);
+  // allowProtected: only device-link, and only while the user's switch in
+  // Settings › ADB is on (Kotlin decides); the in-app assistant never passes it.
+  window.__deviceUiAct = function (nodeId, action, value, allowProtected) {
+    var snap = snapshot({ allowProtected: allowProtected === true }, 0, 0);
     if (nodeId === "screen") {
       runScreenAction(action, snap.screen);
       return JSON.stringify({ ok: true });
@@ -410,7 +417,7 @@
     if (!entry) throw new Error("node not found: " + nodeId + " (fetch the tree again)");
     var node = entry.node;
     var el = entry.el;
-    if (node.protected) throw new Error("node is protected: " + nodeId);
+    if (node.protected && allowProtected !== true) throw new Error("node is protected: " + nodeId);
     var allowed = node.actions || [];
     if (allowed.indexOf(action) < 0) {
       throw new Error("action not allowed: " + action + " on " + nodeId +

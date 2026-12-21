@@ -30,7 +30,7 @@
       return true;
     }
     var dismissable = [
-      "project-sheet", "session-action-sheet", "session-menu", "more-menu", "agents-more-menu", "workstation-menu",
+      "project-sheet", "session-action-sheet", "session-menu", "more-menu", "agents-more-menu", "talk-new-menu", "workstation-menu",
       "usage-modal", "voice-transcript-modal", "rename-modal", "confirm-modal", "command-sheet", "agent-picker",
     ];
     for (var i = 0; i < dismissable.length; i++) {
@@ -75,6 +75,7 @@
     if (page === "settings-item" || page === "voice-detail") item = state.currentItem;
     else if (page === "record-editor") item = state.recordEditId;
     else if (page === "create-agent") item = state.editAgentId;
+    else if (page === "talk-chat") item = state.talkItem;
     return {
       page: page,
       tab: page ? null : (state.tab || "chat"),
@@ -164,6 +165,7 @@
     else if (p === "settings-item") App.openSettingsItem(s.item);
     else if (p === "router") App.openRouterPage();
     else if (p === "create-agent") App.openAgentEditor(s.item);
+    else if (p === "talk-chat") App.openTalkChat(s.item);
     else showTab("chat");
   }
 
@@ -184,6 +186,7 @@
         currentItem: state.currentItem || "",
         recordEditId: state.recordEditId || null,
         editAgentId: state.editAgentId || null,
+        talkItem: state.talkItem || null,
         sessionId: state.sessionId || null,
         draft: $("input-textarea") ? $("input-textarea").value : ""
       };
@@ -198,9 +201,12 @@
       if (raw) saved = JSON.parse(raw);
     } catch (e) { saved = null; }
     if (!saved || typeof saved !== "object") saved = {};
-    var knownTabs = ["chat", "agents", "cloud", "profile"];
+    var knownTabs = ["chat", "agents", "cloud", "profile", "talk"];
     var tab = knownTabs.indexOf(saved.tab) >= 0 ? saved.tab : "chat";
     var page = typeof saved.page === "string" ? saved.page : null;
+    // A tab or page of a feature the user turned off is not brought back.
+    if ((tab === "talk" && !App.featureOn("people")) || (tab === "cloud" && !App.featureOn("files"))) tab = "chat";
+    if (page === "talk-chat" && !App.featureOn("people")) page = null;
     var draft = typeof saved.draft === "string" ? saved.draft : "";
     // The page stays hidden (body.booting) until the saved screen is back, so
     // start-up never flashes the home composer first.
@@ -238,6 +244,7 @@
     else if (page === "record-editor") App.openRecordEditor(saved.recordEditId || null);
     else if (page === "router") { showTab("agents"); App.openRouterPage(); }
     else if (page === "create-agent") { showTab("agents"); App.openAgentEditor(saved.editAgentId || null); }
+    else if (page === "talk-chat" && saved.talkItem) { showTab("talk"); App.openTalkChat(saved.talkItem); }
     else if (page === "voice") App.openVoicePage();
     else if (page === "voice-detail") {
       if (saved.currentItem) App.openVoiceDetail(saved.currentItem);
@@ -270,6 +277,7 @@
     var tab = $(name + "-tab");
     if (tab) tab.classList.remove("hidden");
     if (name === "agents") App.loadAgents();
+    if (name === "talk") App.loadTalk();
     syncNavActive();
     App.syncComposer();
     toggleSidebar(false);
@@ -326,6 +334,7 @@
     $("app-shell").classList.toggle("sidebar-open", open);
     $("sidebar-scrim").classList.toggle("hidden", !open);
     $("edge-toggle-btn").classList.toggle("hidden", !open);
+    if (App.onSidebarToggle) App.onSidebarToggle(open);
   }
 
   function syncDataPageButton() {
