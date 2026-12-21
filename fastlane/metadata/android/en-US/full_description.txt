@@ -1,0 +1,22 @@
+<p>Mobile Agent runs an AI agent on your phone. The agent core, your chats and your files stay on the device. Only the model API you choose is in the cloud.</p>
+
+<p><b>Features</b></p>
+<ul>
+<li>Chat with agents through any OpenAI-compatible API, using your own key</li>
+<li>Tools with approvals: files, web search, SSH, calendar, location</li>
+<li>Hand a chat to the agent on a paired computer</li>
+<li>SSH terminal to one of your servers</li>
+<li>Identity key, contacts and trust between people</li>
+<li>Encrypted chats and groups through a relay you pick</li>
+</ul>
+
+<p><b>Bring your own service</b></p>
+<p>The app has no account and no server of its own. To chat, add an API key from a model provider. Web search needs a key from a search provider. These are third-party services, which is why the app is marked "Non-free network services".</p>
+
+<p><b>Permissions</b></p>
+<ul>
+<li>All files access: let agents read and write files you allow</li>
+<li>Microphone: voice input and recordings</li>
+<li>Location and calendar: only for the tools of the same name, when you turn them on</li>
+<li>Notifications and background work: new messages from the relay</li>
+</ul>

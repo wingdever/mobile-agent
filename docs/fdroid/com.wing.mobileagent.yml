@@ -1,0 +1,30 @@
+# Draft for fdroiddata (gitlab.com/fdroid/fdroiddata): copy to metadata/com.wing.mobileagent.yml
+Categories:
+  - Internet
+  - Development
+License: MIT
+AuthorName: wingdever
+SourceCode: https://github.com/wingdever/mobile-agent
+IssueTracker: https://github.com/wingdever/mobile-agent/issues
+
+AutoName: Mobile Agent
+
+AntiFeatures:
+  NonFreeNet:
+    en-US: Chats and web search use third-party model and search APIs chosen by the user.
+
+RepoType: git
+Repo: https://github.com/wingdever/mobile-agent.git
+
+Builds:
+  - versionName: 0.1.0
+    versionCode: 1
+    commit: v0.1.0
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 0.1.0
+CurrentVersionCode: 1

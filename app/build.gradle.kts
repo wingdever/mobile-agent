@@ -33,6 +33,12 @@ android {
         jvmTarget = "17"
     }
 
+    // F-Droid: no Google-encrypted dependency list in the APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     // JSch and BouncyCastle both ship OSGi manifests under META-INF/versions; Android needs neither.
     packaging {
         resources.excludes += "META-INF/versions/*/OSGI-INF/MANIFEST.MF"

@@ -13,9 +13,6 @@ local.properties
 .cxx/
 .navigation/
 
-# 第三方前端库（由 scripts/fetch-vendor.sh 下载，不入库）
-app/src/main/assets/web/vendor/
-
 # Android 构建产物
 *.apk
 *.aab
