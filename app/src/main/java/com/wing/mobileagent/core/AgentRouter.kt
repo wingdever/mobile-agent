@@ -70,25 +70,42 @@ class AgentRouter(
     companion object {
         private const val MAX_INPUT = 2000
 
+        /** Routing priority, highest first. The manager ranks above the operator; main is the last resort. */
+        private val PRIORITY = listOf("record", "note", "manager", "operator", "workspace", "translator", "ssh")
+
+        private fun rank(id: String): Int = when (id) {
+            ProfileRegistry.MAIN -> Int.MAX_VALUE
+            else -> PRIORITY.indexOf(id).let { if (it >= 0) it else PRIORITY.size }
+        }
+
+        /** User-created agents sit between the built-ins and main, in id order. */
+        private fun ordered(candidates: List<AgentProfile>): List<AgentProfile> =
+            candidates.sortedWith(compareBy({ rank(it.id) }, { it.id }))
+
         fun systemPrompt(candidates: List<AgentProfile>): String = buildString {
             val main = ProfileRegistry.MAIN
             val operator = AgentCore.OPERATOR
             append(tr("你是消息路由器：为用户的这条消息选择最合适的一个智能体来处理。\n", "You are a message router: pick the one agent best suited to handle the user's message.\n"))
-            append(tr("可选智能体（id：名称 — 用途）：\n", "Agents to choose from (id: name — purpose):\n"))
-            candidates.forEach { p ->
+            append(tr("候选智能体按优先级从高到低排列（id：名称 — 用途）：\n", "Agents are listed in priority order, highest first (id: name — purpose):\n"))
+            ordered(candidates).forEach { p ->
                 append("- ").append(p.id).append(tr("：", ": ")).append(p.name)
                 if (p.description.isNotBlank()) append(" — ").append(p.description)
                 append('\n')
             }
             append(tr("各智能体的用途里写了「用于」和「不用于」，按它们判断。\n", "Each purpose says what the agent is for and not for; decide by those.\n"))
+            append(tr("规则：\n", "Rules:\n"))
             append(tr(
-                "规则：只有当消息明显属于某个专门智能体的用途时才选它；一般问答、闲聊、不确定时选 $main。\n",
-                "Rule: choose a specialized agent only when the message clearly fits its purpose; for general questions, small talk, or when unsure, choose $main.\n",
+                "1. 从上到下检查，选第一个用途与消息匹配的智能体；前面的匹配后不再考虑后面的。\n",
+                "1. Check the list from top to bottom and choose the first agent whose purpose matches; once an earlier one matches, ignore the rest.\n",
+            ))
+            append(tr(
+                "2. $main 是最后兜底：只有其他智能体的用途都不匹配时才选它。一般问答、闲聊或不确定，不能成为跳过已匹配专门智能体的理由。\n",
+                "2. $main is the last resort: choose it only when no other agent's purpose matches. General questions, small talk or uncertainty are not reasons to skip a matching specialized agent.\n",
             ))
             if (candidates.any { it.id == operator }) {
                 append(tr(
-                    "消息是要求操作本应用界面（打开、进入、回到某个页面或会话，切换界面开关）时选 $operator；要改数据或设置内容的不算。\n",
-                    "When the message asks to operate this app's screen (open, go to or back to a page or chat, flip a screen switch), choose $operator; changing data or settings does not count.\n",
+                    "3. 应用管家排在界面助手之前：两者都能处理时（如改设置）选管家；打开页面、回到某个会话、切换界面开关这类纯界面操作只有界面助手能做，选界面助手。\n",
+                    "3. The App Manager ranks above the UI Assistant: when both could handle a message (e.g. changing a setting), choose the manager; pure screen actions (opening a page, returning to a chat, flipping a screen switch) are only possible for the UI Assistant, so choose it for those.\n",
                 ))
             }
             append(tr(

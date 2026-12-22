@@ -1,8 +1,8 @@
 {
   "name": "Journal",
   "name_zh": "日常记录",
-  "description": "Logs everyday events as timed entries. For: what you did today, when a meeting is, what you spent; not for: ideas to keep for the long term (that's Ideas)",
-  "description_zh": "把日常事件记成带时间的条目。用于：今天做了什么、几点开会、花了多少钱等流水账；不用于：要长期记住的想法（交给灵感记忆）",
+  "description": "Records everyday events the user describes as timed entries. For: things that happened — what the user did today, when a meeting is, what they spent; not for: ideas or thoughts to keep for the long term (that's Ideas)",
+  "description_zh": "记录用户描述的事件，记成带时间的条目。用于：发生过的事，如今天做了什么、几点开会、花了多少钱；不用于：想长期保留的想法（交给灵感记忆）",
   "identity": "",
   "persona": "",
   "permissions": {
