@@ -76,6 +76,7 @@
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.3A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.2 6.2A17 17 0 0 0 2 12s3.5 7 10 7c1 0 2-.2 2.8-.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M3 10h18M3 15h18M9 10v10" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-paste" viewBox="0 0 24 24"><rect x="6" y="4" width="14" height="17" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1M9 10h8M9 14h8M9 18h5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-todo" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M7 12l3.5 3.5L17 9" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
 </svg>
 
 <div id="app-shell">
@@ -272,35 +273,36 @@
           <button class="profile-menu-item nav-item" data-tab="talk" data-feature="people" data-ui="nav" data-ui-key="talk"><svg class="icon row-icon"><use href="#i-chat"/></svg><span>交流</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="contacts-menu-item" data-feature="people" class="profile-menu-item" data-ui="menu-item" data-ui-key="联系人"><svg class="icon row-icon"><use href="#i-user"/></svg><span>联系人</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="groups-menu-item" data-feature="people" class="profile-menu-item" data-ui="menu-item" data-ui-key="群组"><svg class="icon row-icon"><use href="#i-users"/></svg><span>群组</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
-          <button id="notes-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆"><svg class="icon row-icon"><use href="#i-bulb"/></svg><span>灵感记忆</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
+          <button id="ideas-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="灵感记忆"><svg class="icon row-icon"><use href="#i-bulb"/></svg><span>灵感记忆</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="records-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="日常记录"><svg class="icon row-icon"><use href="#i-paste"/></svg><span>日常记录</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
+          <button id="todos-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="待办"><svg class="icon row-icon"><use href="#i-todo"/></svg><span>待办</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="my-voice-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="语音转写"><svg class="icon row-icon"><use href="#i-mic"/></svg><span>语音转写</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="assistant-menu-item" class="profile-menu-item" data-ui="menu-item" data-ui-key="界面助手"><svg class="icon row-icon"><use href="#i-desktop"/></svg><span>界面助手</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
           <button id="profile-settings-btn" class="profile-menu-item" data-ui="menu-item" data-ui-key="设置"><svg class="icon row-icon"><use href="#i-settings"/></svg><span>设置</span><svg class="icon small row-chevron"><use href="#i-chevron"/></svg></button>
         </div>
       </section>
 
-      <section id="notes-page" class="down-page hidden">
-        <header id="notes-topbar" class="page-topbar">
-          <button id="notes-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+      <section id="ideas-page" class="down-page hidden">
+        <header id="ideas-topbar" class="page-topbar">
+          <button id="ideas-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
           <span class="topbar-title">灵感记忆</span>
-          <button id="notes-new-btn" class="notes-new-btn">新建笔记</button>
+          <button id="ideas-new-btn" class="notes-new-btn">新建笔记</button>
         </header>
-        <p id="notes-empty" class="placeholder-note hidden">暂无灵感记忆</p>
-        <div id="notes-list"></div>
+        <p id="ideas-empty" class="placeholder-note hidden">暂无灵感记忆</p>
+        <div id="ideas-list"></div>
       </section>
 
-      <section id="note-editor-page" class="down-page hidden">
-        <header id="note-editor-topbar" class="page-topbar">
-          <button id="note-editor-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
-          <span id="note-editor-title" class="topbar-title">新建笔记</span>
+      <section id="ideas-editor-page" class="down-page hidden">
+        <header id="ideas-editor-topbar" class="page-topbar">
+          <button id="ideas-editor-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="ideas-editor-title" class="topbar-title">新建笔记</span>
         </header>
-        <div id="note-editor-body">
-          <label for="note-title-input">标题（建议 1–3 个小写英文单词，用 - 连接）</label>
-          <input id="note-title-input" class="field" type="text" placeholder="如 weekly-report-style">
-          <label for="note-description-input">内容</label>
-          <textarea id="note-description-input" class="field" rows="8" placeholder="写下要记住的内容"></textarea>
-          <div class="row"><button id="note-save-btn" class="primary">保存</button></div>
+        <div id="ideas-editor-body">
+          <label for="ideas-title-input">标题（建议 1–3 个小写英文单词，用 - 连接）</label>
+          <input id="ideas-title-input" class="field" type="text" placeholder="如 weekly-report-style">
+          <label for="ideas-description-input">内容</label>
+          <textarea id="ideas-description-input" class="field" rows="8" placeholder="写下要记住的内容"></textarea>
+          <div class="row"><button id="ideas-save-btn" class="primary">保存</button></div>
         </div>
       </section>
 
@@ -324,6 +326,29 @@
           <label for="record-event-input">事件</label>
           <textarea id="record-event-input" class="field" rows="8" placeholder="写下刚发生的事"></textarea>
           <div class="row"><button id="record-save-btn" class="primary">保存</button></div>
+        </div>
+      </section>
+
+      <section id="todos-page" class="down-page hidden">
+        <header id="todos-topbar" class="page-topbar">
+          <button id="todos-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">待办</span>
+          <button id="todos-new-btn" class="notes-new-btn">新建待办</button>
+        </header>
+        <p id="todos-empty" class="placeholder-note hidden">暂无待办</p>
+        <div id="todos-list"></div>
+      </section>
+
+      <section id="todo-editor-page" class="down-page hidden">
+        <header id="todo-editor-topbar" class="page-topbar">
+          <button id="todo-editor-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span id="todo-editor-title" class="topbar-title">新建待办</span>
+        </header>
+        <div id="todo-editor-body">
+          <div id="todo-created-label" class="record-time-label"></div>
+          <label for="todo-text-input">待办</label>
+          <textarea id="todo-text-input" class="field" rows="8" placeholder="写下要做的事"></textarea>
+          <div class="row"><button id="todo-save-btn" class="primary">保存</button></div>
         </div>
       </section>
 
@@ -717,6 +742,7 @@
 <script src="js/chat.js"></script>
 <script src="js/agents.js"></script>
 <script src="js/records.js"></script>
+<script src="js/todos.js"></script>
 <script src="js/assistant.js"></script>
 <script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>

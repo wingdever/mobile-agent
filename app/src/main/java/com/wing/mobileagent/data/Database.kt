@@ -33,8 +33,8 @@ data class SessionEntity(
     val updatedAt: Long,
 )
 
-@Entity(tableName = "notes")
-data class NoteEntity(
+@Entity(tableName = "ideas")
+data class IdeasEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val description: String,
@@ -251,6 +251,17 @@ data class RecordEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val time: Long,
     val event: String,
+)
+
+@Entity(
+    tableName = "todos",
+    indices = [Index("done"), Index("createdAt")],
+)
+data class TodoEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val text: String,
+    val done: Boolean = false,
+    val createdAt: Long,
 )
 
 @Entity(
@@ -489,23 +500,23 @@ interface ChatDao {
     suspend fun listRecentRoutes(limit: Int): List<RouteEntity>
 }
 
-/** Ideas (the notes table). */
+/** Ideas (the ideas table). */
 @Dao
-interface NoteDao {
-    @Query("SELECT * FROM notes ORDER BY updatedAt DESC")
-    suspend fun listNotes(): List<NoteEntity>
+interface IdeasDao {
+    @Query("SELECT * FROM ideas ORDER BY updatedAt DESC")
+    suspend fun listIdeas(): List<IdeasEntity>
 
-    @Query("SELECT * FROM notes WHERE id = :id")
-    suspend fun getNote(id: Long): NoteEntity?
+    @Query("SELECT * FROM ideas WHERE id = :id")
+    suspend fun getIdea(id: Long): IdeasEntity?
 
     @Insert
-    suspend fun insertNote(note: NoteEntity): Long
+    suspend fun insertIdea(idea: IdeasEntity): Long
 
-    @Query("UPDATE notes SET title = :title, description = :description, updatedAt = :updatedAt WHERE id = :id")
-    suspend fun updateNote(id: Long, title: String, description: String, updatedAt: Long)
+    @Query("UPDATE ideas SET title = :title, description = :description, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateIdea(id: Long, title: String, description: String, updatedAt: Long)
 
-    @Query("DELETE FROM notes WHERE id = :id")
-    suspend fun deleteNote(id: Long)
+    @Query("DELETE FROM ideas WHERE id = :id")
+    suspend fun deleteIdea(id: Long)
 }
 
 /** Journal entries (the records table). */
@@ -525,6 +536,25 @@ interface RecordDao {
 
     @Query("DELETE FROM records WHERE id = :id")
     suspend fun deleteRecord(id: Long)
+}
+
+/** Todos (the todos table). */
+@Dao
+interface TodoDao {
+    @Query("SELECT * FROM todos ORDER BY done ASC, createdAt DESC")
+    suspend fun listTodos(): List<TodoEntity>
+
+    @Query("SELECT * FROM todos WHERE id = :id")
+    suspend fun getTodo(id: Long): TodoEntity?
+
+    @Insert
+    suspend fun insertTodo(todo: TodoEntity): Long
+
+    @Query("UPDATE todos SET text = :text, done = :done WHERE id = :id")
+    suspend fun updateTodo(id: Long, text: String, done: Boolean)
+
+    @Query("DELETE FROM todos WHERE id = :id")
+    suspend fun deleteTodo(id: Long)
 }
 
 /** Voice notes (the voice_records table). */
@@ -741,14 +771,15 @@ interface ContactDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, NoteEntity::class, RecordEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
-    version = 16,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, IdeasEntity::class, RecordEntity::class, TodoEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
+    version = 18,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
-    abstract fun noteDao(): NoteDao
+    abstract fun ideasDao(): IdeasDao
     abstract fun recordDao(): RecordDao
+    abstract fun todoDao(): TodoDao
     abstract fun voiceDao(): VoiceDao
     abstract fun contactDao(): ContactDao
     abstract fun attestationDao(): AttestationDao
@@ -910,6 +941,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Ideas table name (schema 18), keeping all rows intact. */
+        private val MIGRATION_17_18 = object : Migration(17, 18) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `notes` RENAME TO `ideas`")
+            }
+        }
+
+        /** Todos (schema 17), as Room creates them. */
+        private val MIGRATION_16_17 = object : Migration(16, 17) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `todos` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`text` TEXT NOT NULL, " +
+                        "`done` INTEGER NOT NULL DEFAULT 0, " +
+                        "`createdAt` INTEGER NOT NULL" +
+                        ")",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_todos_done` ON `todos` (`done`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_todos_createdAt` ON `todos` (`createdAt`)")
+            }
+        }
+
         /** Direct chats (schema 15), as Room creates them. */
         private val MIGRATION_15_16 = object : Migration(15, 16) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -933,7 +987,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }

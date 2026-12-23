@@ -1,5 +1,5 @@
 {
-  "name": "note_read",
+  "name": "ideas_read",
   "description": "Read one idea in full by id",
   "description_zh": "按 id 读取一条灵感记忆的完整内容",
   "parameters": {
@@ -7,8 +7,8 @@
     "properties": {
       "id": {
         "type": "string",
-        "description": "Note id",
-        "description_zh": "笔记 id"
+        "description": "Idea id",
+        "description_zh": "灵感记忆 id"
       }
     },
     "required": [
@@ -16,5 +16,5 @@
     ]
   },
   "mode": "read",
-  "group": "note"
+  "group": "ideas"
 }

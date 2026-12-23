@@ -1,10 +1,10 @@
 # record-agent 规格
 
-record-agent 是 `AgentCore` 的会话变体，负责把用户说的话记为一条日常事件，并提供查看、修改与删除能力。它与普通对话 `chat`、灵感记忆 `note` 并存，各自持有独立的工具集与 system prompt 段。
+record-agent 是 `AgentCore` 的会话变体，负责把用户说的话记为一条日常事件，并提供查看、修改与删除能力。它与普通对话 `chat`、灵感记忆 `ideas` 并存，各自持有独立的工具集与 system prompt 段。
 
 ## 1. 会话身份
 
-- 每个会话有 `agent_kind`：`chat` 为普通对话，`note` 为灵感记忆，`record` 为日常记录。
+- 每个会话有 `agent_kind`：`chat` 为普通对话，`ideas` 为灵感记忆，`record` 为日常记录，`todo` 为待办。
 - 创作页的 record 入口、侧栏的 record 入口创建 `agent_kind=record` 的会话，聊天页标题显示「日常记录」。
 - 历史 record 会话重开后仍是 record 身份，持有同一套工具与提示词，可继续新增、修改或删除记录。
 - 普通「新对话」创建 `chat` 会话；聊天页「+」新开会话继承当前会话的 `agent_kind`，record 会话新开后仍是 record 会话。
@@ -109,7 +109,7 @@ record 会话注入最小提示段：说明当前 agent 负责记录日常；每
 - `core/AgentCore.kt`：会话创建写入 `agent_kind`；`chat()` 按类型选工具集与 prompt；`listSessions` 返回 `agent_kind`。
 - `runtime/RuntimeHost.kt`：构造并注入 `RecordStore`、`RecordTools`。
 - `config/AppConfig.kt`：新增五条 record RPC 命令常量。
-- `rpc/commands/`：`ChatCommands.kt` 的 `chat.send` 接受 `agent` 参数；`NoteCommands.kt` 的 `defineRecordCommands` 登记五条 record 命令及参数校验。
+- `rpc/commands/`：`ChatCommands.kt` 的 `chat.send` 接受 `agent` 参数；`IdeasCommands.kt` 的 `defineRecordCommands` 登记五条 record 命令及参数校验。
 - `assets/web/index.html` / `app.js` / `styles.css`：创作页 record 入口、侧栏 record 入口、「我的」页记录菜单、时间线页与编辑页、删除二次确认、record 会话状态与页面恢复。
 
 ## 8. 关键约束

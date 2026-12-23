@@ -1,0 +1,20 @@
+{
+  "name": "todo_add",
+  "description": "Add an unfinished todo; its creation time is set automatically",
+  "description_zh": "新增一条未完成待办，创建时刻由系统自动生成",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "text": {
+        "type": "string",
+        "description": "What the user needs to do",
+        "description_zh": "要做的待办正文"
+      }
+    },
+    "required": [
+      "text"
+    ]
+  },
+  "mode": "write",
+  "group": "todo"
+}

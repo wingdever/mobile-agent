@@ -1,0 +1,17 @@
+{
+  "name": "Todos",
+  "name_zh": "待办",
+  "description": "Manages the user's todos. For: things the user wants, plans or needs to do — errands, tasks, projects such as building a reading app, follow-ups that can be checked off when done; not for: things that already happened or the user's current state (that's Journal), ideas or knowledge with no action to take (that's Ideas)",
+  "description_zh": "管理用户的待办事项。用于：想做、打算做、要完成的事，包括买牛奶、明天交报告、想做一个读书 App，做完可以勾掉；不用于：已发生的事或当下状态（交给日常记录）、不指向执行的想法或知识（交给灵感记忆）",
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "todo_list": "allow",
+      "todo_read": "allow",
+      "todo_add": "allow",
+      "todo_update": "allow",
+      "todo_delete": "ask"
+    }
+  }
+}

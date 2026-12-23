@@ -74,6 +74,7 @@
     var item = null;
     if (page === "settings-item" || page === "voice-detail") item = state.currentItem;
     else if (page === "record-editor") item = state.recordEditId;
+    else if (page === "todo-editor") item = state.todoEditId;
     else if (page === "create-agent") item = state.editAgentId;
     else if (page === "talk-chat") item = state.talkItem;
     return {
@@ -156,9 +157,11 @@
     var p = s.page;
     if (!p) showTab(s.tab || "chat");
     else if (p === "chat") App.newSession();
-    else if (p === "notes" || p === "note-editor") App.openNotesPage();
+    else if (p === "ideas" || p === "ideas-editor") App.openIdeasPage();
     else if (p === "records") App.openRecordsPage();
     else if (p === "record-editor") App.openRecordEditor(s.item);
+    else if (p === "todos") App.openTodosPage();
+    else if (p === "todo-editor") App.openTodoEditor(s.item);
     else if (p === "voice") App.openVoicePage();
     else if (p === "voice-detail") App.openVoiceDetail(s.item);
     else if (p === "settings") openPage("settings");
@@ -185,6 +188,7 @@
         page: state.page || null,
         currentItem: state.currentItem || "",
         recordEditId: state.recordEditId || null,
+        todoEditId: state.todoEditId || null,
         editAgentId: state.editAgentId || null,
         talkItem: state.talkItem || null,
         sessionId: state.sessionId || null,
@@ -239,9 +243,11 @@
       }).catch(function () { showTab(tab); }).then(reveal);
     }
 
-    if (page === "notes") App.openNotesPage();
+    if (page === "ideas") App.openIdeasPage();
     else if (page === "records") App.openRecordsPage();
     else if (page === "record-editor") App.openRecordEditor(saved.recordEditId || null);
+    else if (page === "todos") App.openTodosPage();
+    else if (page === "todo-editor") App.openTodoEditor(saved.todoEditId || null);
     else if (page === "router") { showTab("agents"); App.openRouterPage(); }
     else if (page === "create-agent") { showTab("agents"); App.openAgentEditor(saved.editAgentId || null); }
     else if (page === "talk-chat" && saved.talkItem) { showTab("talk"); App.openTalkChat(saved.talkItem); }
@@ -342,10 +348,12 @@
     var target = "";
     var icon = "";
     var label = "";
-    if (state.agentKind === "note") {
-      target = "notes"; icon = "i-bulb"; label = App.t("查看灵感记忆");
+    if (state.agentKind === "ideas") {
+      target = "ideas"; icon = "i-bulb"; label = App.t("查看灵感记忆");
     } else if (state.agentKind === "record") {
       target = "records"; icon = "i-paste"; label = App.t("查看日常记录");
+    } else if (state.agentKind === "todo") {
+      target = "todos"; icon = "i-todo"; label = App.t("查看待办");
     } else if (state.agentKind === "ssh") {
       target = "terminal"; icon = "i-code"; label = App.t("显示/收起终端");
     } else if (state.activeWorkspacePath || state.pendingWorkspacePath) {
@@ -365,8 +373,9 @@
 
   function openDataPage(target) {
     if (target === "terminal") { App.toggleTerminal(); return; }
-    if (target === "notes") App.openNotesPage();
+    if (target === "ideas") App.openIdeasPage();
     else if (target === "records") App.openRecordsPage();
+    else if (target === "todos") App.openTodosPage();
     else if (target === "device") {
       showTab("cloud");
       App.switchCloudSub("device");

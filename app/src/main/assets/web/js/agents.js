@@ -105,7 +105,7 @@
   }
 
   var AGENT_ICONS = {
-    auto: "i-sparkle", main: "i-chat", note: "i-bulb", record: "i-paste", manager: "i-settings",
+    auto: "i-sparkle", main: "i-chat", ideas: "i-bulb", record: "i-paste", todo: "i-todo", manager: "i-settings",
     workspace: "i-folder", operator: "i-desktop", translator: "i-globe", ssh: "i-code",
   };
   var AUTO_AGENT = { id: "auto", name: App.t("自动选择"), description: App.t("自动交给合适的智能体") };
@@ -183,7 +183,7 @@
 
   // Tool groups as the backend sends them (the first part of a tool name).
   var TOOL_GROUPS = {
-    fs: App.t("文件工具"), note: App.t("灵感记忆"), record: App.t("日常记录"), ui: App.t("界面操作"),
+    fs: App.t("文件工具"), ideas: App.t("灵感记忆"), record: App.t("日常记录"), todo: App.t("待办工具"), ui: App.t("界面操作"),
     app: App.t("应用管理"), web: App.t("联网搜索"), memory: App.t("记忆"), contact: App.t("联系人与信赖"),
   };
 

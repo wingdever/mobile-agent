@@ -81,19 +81,23 @@
     "应用管理": "App management",
     "联网搜索": "Web",
     "日常记录": "Journal",
+    "待办": "Todos",
+    "待办工具": "Todos",
     "界面助手": "UI Assistant",
     "应用管家": "App Manager",
     "自动选择": "Auto",
-    "通用问答与闲聊。用于：提问、解释、写作、翻译、出主意等一般对话；不用于：文件操作、记笔记或记录、管理或操作本应用":
-      "General questions and conversation. For: asking, explaining, writing, translating, brainstorming. Not for: files, notes or journal entries, managing or operating this app",
-    "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记与记录；查看存储；不用于：打开页面等界面操作":
-      "Explains and manages this app. For: how the app works, its features, where a setting is; changing settings; creating or editing agents; tidying chats, notes and journal entries; storage use. Not for: opening pages or other UI actions",
-    "记下并整理想长期保存的内容。用于：「记一下」某个想法、灵感、知识点、清单，之后要查看或整理的笔记；不用于：带时间的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）":
-      "Keeps and organizes things worth saving. For: \"note this\" ideas, insights, facts, lists, notes to look through later. Not for: timed daily events (Journal); facts about you such as your name or preferences (every agent remembers those)",
+    "通用问答与闲聊。用于：提问、解释、写作、出主意等一般对话；不用于：翻译（交给中英翻译）、文件操作、记笔记或记录、单向报个状态或流水账（交给日常记录）、待办事项（交给待办）、管理或操作本应用":
+      "General questions and conversation. For: asking, explaining, writing, brainstorming and other everyday talk; not for: translating (that's Translate), working with files, keeping notes or journal entries, one-way status updates or activity logs (that's Journal), todos (that's Todos), managing or operating this app",
+    "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记、记录与待办；查看存储；不用于：打开页面等界面操作":
+      "Manages this app and answers questions about it. For: how the app works, what it can do, where a setting is; changing settings; creating or changing agents; tidying chats, ideas, journal entries and todos; checking storage; not for: opening pages and other screen actions",
+    "保存并整理用户想长期保留的想法。用于：不指向执行的想法、灵感、知识点、清单，如读书 App 支持划线导出；不用于：想做、打算做的事（交给待办）、发生过的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）":
+      "Saves and organizes ideas to keep. For: ideas, insights, facts and lists with no action to take, such as adding highlight export to a reading app; not for: things the user wants or plans to do (that's Todos), everyday events that happened (that's Journal); the user's own name, preferences and the like (every agent remembers those automatically)",
     "操作本应用界面。用于：打开某个页面（文件、智能体、创作、我的、设置）、回到某个已有会话、切换界面开关；不用于：改数据、问用法":
       "Operates this app's screens. For: opening a page (Files, Agents, Create, Me, Settings), going back to a chat, flipping a switch. Not for: changing data or questions about the app",
-    "把日常事件记成带时间的条目。用于：今天做了什么、几点开会、花了多少钱等流水账；不用于：要长期记住的想法（交给灵感记忆）":
-      "Logs daily events with their time. For: what you did today, when a meeting is, what you spent. Not for: ideas to keep (Ideas)",
+    "记录用户描述的事件，记成带时间的条目。用于：发生过的事，如今天做了什么、几点开会、花了多少钱；随口报一条当下状态或动态，如醒了、到家了、吃完了，哪怕只有一两个字；不用于：想长期保留的想法（交给灵感记忆）、将来要做的待办（交给待办）、向助手问话或寒暄":
+      "Records everyday events the user describes as timed entries. For: things that happened — what the user did today, when a meeting is, what they spent; short status updates about yourself, such as waking up, getting home or finishing a meal, even a couple of words; not for: ideas or thoughts to keep for the long term (that's Ideas), things to do in the future (that's Todos), questions or greetings addressed to the assistant",
+    "管理用户的待办事项。用于：想做、打算做、要完成的事，包括买牛奶、明天交报告、想做一个读书 App，做完可以勾掉；不用于：已发生的事或当下状态（交给日常记录）、不指向执行的想法或知识（交给灵感记忆）":
+      "Manages the user's todos. For: things the user wants, plans or needs to do — errands, tasks, projects such as building a reading app, follow-ups that can be checked off when done; not for: things that already happened or the user's current state (that's Journal), ideas or knowledge with no action to take (that's Ideas)",
     "读写和整理文件。用于：查看、搜索、新建、编辑、移动、删除文件，管理绑定的设备目录或应用内存储；不用于：与文件无关的问答":
       "Reads, writes and organizes files. For: viewing, searching, creating, editing, moving, deleting files; managing a bound device folder or app storage. Not for: questions unrelated to files",
 
@@ -449,7 +453,7 @@
     "读取": "Read",
     "导入本地文件": "Import local file",
 
-    // Ideas (notes), Journal (records), voice notes
+    // Ideas, Journal (records), Todos, voice notes
     "暂无灵感记忆": "No ideas yet",
     "新建笔记": "New note",
     "编辑笔记": "Edit note",
@@ -476,6 +480,20 @@
     "写下刚发生的事": "Write what just happened",
     "事件不能为空": "Event can't be empty",
     "（不可修改）": " (can't be changed)",
+
+    // Todos
+    "查看待办": "View todos",
+    "暂无待办": "No todos yet",
+    "新建待办": "New todo",
+    "编辑待办": "Edit todo",
+    "删除待办": "Delete todo",
+    "确定删除这条待办吗？此操作不可恢复。": "Delete this todo? This can't be undone.",
+    "标记完成": "Mark done",
+    "取消完成": "Mark undone",
+    "创建于 ": "Created ",
+    "写下要做的事": "Write what you need to do",
+    "待办不能为空": "Todo can't be empty",
+
     "导出全部": "Export all",
     "暂无录音": "No recordings yet",
     "录音详情": "Recording",

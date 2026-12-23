@@ -76,7 +76,7 @@ class ToolDefinitionsTest {
     }
 
     @Test fun groupIsTheFirstPart() {
-        assertEquals("note", ToolNames.group("note_create"))
+        assertEquals("ideas", ToolNames.group("ideas_create"))
         assertEquals("app", ToolNames.group("app_sessions_rename"))
         assertEquals("web", ToolNames.group("web_search"))
     }

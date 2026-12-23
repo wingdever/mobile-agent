@@ -1,0 +1,20 @@
+{
+  "name": "todo_read",
+  "description": "Read one todo in full by id",
+  "description_zh": "按 id 读取一条待办的完整内容",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Todo id",
+        "description_zh": "待办 id"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "read",
+  "group": "todo"
+}

@@ -294,16 +294,16 @@ flowchart LR
 | `config.providers.presets` | 按 `type` 返回内置供应商预设清单（name/base_url/model），供 UI 新建 provider 时带出默认值 |
 | `voice.create` / `voice.list` / `voice.get` / `voice.transcribe` / `voice.update` / `voice.delete` | 语音转写记录的增删改查与转写 |
 | `control.confirm` | 审批确认（扩展 `approved:false` 拒绝） |
-| `note.*` / `record.*` | 灵感记忆（list/get/create/update/delete）与日常记录（list/get/add/update/delete） |
+| `ideas.*` / `record.*` / `todo.*` | 灵感记忆（list/get/create/update/delete）、日常记录（list/get/add/update/delete）与待办（list/get/add/update/delete，`done` 可切换完成状态） |
 | `memory.*` | 跨对话记忆：list/add/update/delete/clear |
 
-实现：`RpcRegistry` 按 agent `core/rpc/registry.js` 的形式登记命令（名称、允许的参数、校验、处理函数），各领域在 `rpc/commands/` 下各一个文件（`ChatCommands`、`AgentCommands`、`ConfigCommands`、`StorageCommands`、`MemoryCommands`、`NoteCommands`、`VoiceCommands`），`RpcRouter` 只负责组装。新增命令即在对应文件里 `define`，并同步 agent-specs 的实现清单。
+实现：`RpcRegistry` 按 agent `core/rpc/registry.js` 的形式登记命令（名称、允许的参数、校验、处理函数），各领域在 `rpc/commands/` 下各一个文件（`ChatCommands`、`AgentCommands`、`ConfigCommands`、`StorageCommands`、`MemoryCommands`、`IdeasCommands`、`VoiceCommands`），`RpcRouter` 只负责组装。新增命令即在对应文件里 `define`，并同步 agent-specs 的实现清单。
 
 约束：命令名照搬 agent 的 `<domain>.<verb>` 子集；未知命令与未知参数一律拒绝。`fs.write`、`fs.list` 仅作模型工具名，不进 RPC 命令面。`fs.read` 限定 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问用户授权的目录树，三者权限逐级放开。H5 的「文件面板」负责 workspace 读写与导入，云盘的「应用内存储」「本机存储」子页分别基于 `app.storage` 与 `storage.access`。
 
 ## 6.1 Agent Profile
 
-智能体按 agent 的 `agents/<id>/` 格式声明（子集）：`config.json`（name/description/identity/persona/provider/model/effort/`permissions.tools`）、`instructions.md`（旧名 `prompt`）、`tools.json`（缺失即无工具）。内置 `assets/agents/{main,note,record}`；`filesDir/agents/<id>/` 存在 `config.json` 时整体替换同名内置项，也可新增，桌面经 device-link 的 `app` 根写入即可下发。
+智能体按 agent 的 `agents/<id>/` 格式声明（子集）：`config.json`（name/description/identity/persona/provider/model/effort/`permissions.tools`）、`instructions.md`（旧名 `prompt`）、`tools.json`（缺失即无工具）。内置 `assets/agents/{main,ideas,record,todo}`；`filesDir/agents/<id>/` 存在 `config.json` 时整体替换同名内置项，也可新增，桌面经 device-link 的 `app` 根写入即可下发。
 
 - 会话创建时冻结 profile 快照（`sessions.profileSnapshot`）；之后的 profile 修改只影响新会话。旧会话按 `agentKind`（`chat` 即 main）解析当前 profile。
 - 系统提示词按 identity → persona → instructions 组装，首轮持久化；绑定设备目录时追加工作目录说明。
@@ -312,10 +312,10 @@ flowchart LR
 - `config.hidden: "true"` 的 profile 不进智能体页、不参与路由（内置 `operator` 即界面助手）。
 - **路由**（`AgentRouter`）：新会话 `agentId:"auto"` 时，用默认模型对首条消息做一次无工具的 JSON 判定（候选为非隐藏 profile 的 id/name/description），失败或未知 id 回落 main；结果作为普通会话的 agent 固化，之后不再路由。只在用户选「自动选择」时路由，不是每条消息都过路由。入口是「自动选择」页（智能体页的「自动选择」卡片）：输入或按住说话，页面停在「正在选择智能体…」，`routed` 事件（带新会话 `sessionId`）到达后跳到该会话，回复在那里流式显示，返回键回到自动选择页；页下列出最近的路由（`route.recent`），点开即跳到对应会话。
 
-  「新对话」默认也先过路由（设置 › 新对话，`config.chat.newAgent`：`auto` / `main`）：在聊天页原地发送，`routed` 到达后标题、智能体与路由提示就地切换，聊天页的深度思考、附件、目录绑定等照常可用。空对话里点标题可改选具体智能体；从智能体卡片进入即用该智能体。绑定了设备目录的新对话不过路由、直接用 main（目录只对带 `fs.*` 的智能体生效），核心侧同样兜底：`agentId:"auto"` 未路由时一律按 main 建会话。每次决定写入 `routes` 表（Room 10）：会话、被路由消息所在的首个 step、所见文本、选中的 agent、理由、是否回落、候选 id、模型与耗时；与消息分表，不进模型上下文，随会话级联删除。`route.list {sessionId}` 供 H5 重开会话时在对应消息前显示「自动选择：交给…」。description 因此是路由依据，编辑页如此提示。
+  「新对话」默认也先过路由（设置 › 新对话，`config.chat.newAgent`：`auto` / `main`）：在聊天页原地发送，`routed` 到达后标题、智能体与路由提示就地切换，聊天页的深度思考、附件、目录绑定等照常可用。空对话里点标题可改选具体智能体；从智能体卡片进入即用该智能体。绑定了设备目录的新对话不过路由、直接用 main（目录只对带 `fs.*` 的智能体生效），核心侧同样兜底：`agentId:"auto"` 未路由时一律按 main 建会话。每次决定写入 `routes` 表（Room 10）：会话、被路由消息所在的首个 step、所见文本、选中的 agent、理由、是否回落、候选 id、模型与耗时；与消息分表，不进模型上下文，随会话级联删除。`route.list {sessionId}` 供 H5 重开会话时在对应消息前显示「自动选择：交给…」。description 因此是路由依据，编辑页如此提示。内置优先级为 `record, todo, ideas, manager, operator, workspace, translator, ssh`，`main` 兜底；三条数据智能体按「是否有执行意图」划界：日常记录收已发生的事与当下状态，灵感记忆收不指向执行的想法与知识，待办收想做、打算做或要完成的事（含项目级意图）。
 - **应用内编辑**（`AgentStudio`）：只写 `filesDir/agents/<id>/`，三个文件先写入临时目录再整体换入；表单不展示的字段（provider/model/persona…）原样保留；工具须在 `ToolCatalog.describe()` 内，`*.delete` 缺省 `ask`；`auto` 为保留 id。H5：「创建智能体」页新建（可先 AI 起草），长按智能体卡片编辑。
-- **应用管家**（内置 profile `manager`，工具组 `app.*`，`AppTools`）：直接调用功能而非操作界面。`app.settings.get/set`（`AppSettings` 白名单内的键）、`app.agents.list/get/save/delete`（复用 `AgentStudio`）、`app.sessions.list/rename/trash/restore`、`app.trash.list`、`app.storage`，外加 note.* / record.*。读取 allow，修改一律 ask；审批文本由工具生成可读摘要，批量移入回收站时逐条列出标题。不能修改 `manager` / `operator` 自身，也不能给任何智能体添加 `app.*` / `ui.*`（只能由用户在编辑页添加，AI 起草也不会提议）；碰不到 API Key、device-link 与对外服务。审批弹窗为 protected，界面助手与 device-link 都无法代为批准。管家一轮结束后 H5 重新读取设置与智能体列表。
-- **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；自 11 起导出 schema 到 `app/schemas/`，之后的迁移可据此校验）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list`、`session.restore`、`session.delete {hard: true}`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
+- **应用管家**（内置 profile `manager`，工具组 `app.*`，`AppTools`）：直接调用功能而非操作界面。`app.settings.get/set`（`AppSettings` 白名单内的键）、`app.agents.list/get/save/delete`（复用 `AgentStudio`）、`app.sessions.list/rename/trash/restore`、`app.trash.list`、`app.storage`，外加 ideas.* / record.* / todo.*。读取 allow，修改一律 ask；审批文本由工具生成可读摘要，批量移入回收站时逐条列出标题。不能修改 `manager` / `operator` 自身，也不能给任何智能体添加 `app.*` / `ui.*`（只能由用户在编辑页添加，AI 起草也不会提议）；碰不到 API Key、device-link 与对外服务。审批弹窗为 protected，界面助手与 device-link 都无法代为批准。管家一轮结束后 H5 重新读取设置与智能体列表。
+- **回收站**（`SessionTrash`，`sessions.deletedAt`，Room 11；当前数据库结构导出到 `app/schemas/current.json`，写迁移时据此核对）：管家删除对话只做标记，普通列表、路由历史都不显示；设置 › 回收站可恢复或彻底删除（`trash.list`、`session.restore`、`session.delete {hard: true}`），满 30 天启动时自动清除。用户在对话菜单里的删除仍是直接删除。
 - **界面助手**（`AgentCore.command`）：隐藏 profile `operator` 只有 `ui.view` / `ui.act`（`UiTools`，经 `H5UiBridge` 读写本应用 H5，文本格式同桌面 `phone_ui_*`），每条指令一个临时循环，最多 15 轮。「我的」页的「界面助手」打开 `sheet:command`（输入或按住说话），执行前先关闭 sheet；只含标点的转写（静音）不执行，进度显示在层外的状态条（不在 UI 树里，助手看不到也点不到）。工具审批弹窗为 protected，助手无法自行批准。
 
 ## 6.2 UI 树（device-link）
@@ -389,7 +389,7 @@ erDiagram
     }
 ```
 
-另有 `calls`（assistant 消息的工具调用，挂 `replyId`）、`workspaces`（设备目录绑定，`folderPath` 唯一）与三张独立表 `notes`、`records`、`voice_records`。
+另有 `calls`（assistant 消息的工具调用，挂 `replyId`）、`workspaces`（设备目录绑定，`folderPath` 唯一）与四张独立表 `ideas`、`records`、`todos`、`voice_records`。
 
 逻辑字段与关系对齐 agent，表结构自行设计。外键级联删除，按 session/turn/step 建索引。
 
@@ -398,11 +398,12 @@ erDiagram
 | DAO | 表 | 使用方 |
 |---|---|---|
 | `ChatDao` | sessions（含回收站）、workspaces、turns、steps、messages、calls、routes | `ConversationStore`、`AgentCore`、`SessionTrash`、`AppTools` |
-| `NoteDao` | notes | `NoteStore` |
+| `IdeasDao` | ideas | `IdeasStore` |
+| `TodoDao` | todos | `TodoStore` |
 | `RecordDao` | records | `RecordStore` |
 | `VoiceDao` | voice_records | `VoiceStore` |
 
-工具与 RPC 经 store 访问数据；`AppTools` 统计条数用 `NoteStore`/`RecordStore`/`VoiceStore`。拆分不改表结构，无需迁移。
+工具与 RPC 经 store 访问数据；`AppTools` 统计条数用 `IdeasStore`/`RecordStore`/`VoiceStore`。
 
 ## 8. 存储布局
 

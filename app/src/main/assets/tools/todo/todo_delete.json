@@ -1,0 +1,20 @@
+{
+  "name": "todo_delete",
+  "description": "Permanently delete a todo by id; cannot be undone",
+  "description_zh": "按 id 永久删除一条待办，不可恢复",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Todo id",
+        "description_zh": "待办 id"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "write",
+  "group": "todo"
+}

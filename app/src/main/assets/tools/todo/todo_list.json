@@ -1,0 +1,12 @@
+{
+  "name": "todo_list",
+  "description": "List all todos (id, text, done, createdAt), unfinished first, newest first within each group",
+  "description_zh": "列出全部待办（id、正文、是否完成、创建时刻），未完成在前，各组按创建时刻倒序",
+  "parameters": {
+    "type": "object",
+    "properties": {},
+    "required": []
+  },
+  "mode": "read",
+  "group": "todo"
+}

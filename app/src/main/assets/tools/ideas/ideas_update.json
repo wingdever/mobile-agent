@@ -1,5 +1,5 @@
 {
-  "name": "note_update",
+  "name": "ideas_update",
   "description": "Update an idea by id",
   "description_zh": "按 id 更新一条灵感记忆",
   "parameters": {
@@ -7,8 +7,8 @@
     "properties": {
       "id": {
         "type": "string",
-        "description": "Note id",
-        "description_zh": "笔记 id"
+        "description": "Idea id",
+        "description_zh": "灵感记忆 id"
       },
       "title": {
         "type": "string",
@@ -28,5 +28,5 @@
     ]
   },
   "mode": "write",
-  "group": "note"
+  "group": "ideas"
 }

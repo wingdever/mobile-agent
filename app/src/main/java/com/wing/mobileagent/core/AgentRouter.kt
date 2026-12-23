@@ -71,7 +71,7 @@ class AgentRouter(
         private const val MAX_INPUT = 2000
 
         /** Routing priority, highest first. The manager ranks above the operator; main is the last resort. */
-        private val PRIORITY = listOf("record", "note", "manager", "operator", "workspace", "translator", "ssh")
+        private val PRIORITY = listOf("record", "todo", "ideas", "manager", "operator", "workspace", "translator", "ssh")
 
         private fun rank(id: String): Int = when (id) {
             ProfileRegistry.MAIN -> Int.MAX_VALUE

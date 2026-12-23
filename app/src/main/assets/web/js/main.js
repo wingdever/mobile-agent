@@ -23,17 +23,22 @@
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
     $("contacts-menu-item").onclick = function () { App.openSettingsItem("contacts"); };
     $("groups-menu-item").onclick = function () { App.openSettingsItem("groups"); };
-    $("notes-menu-item").onclick = App.openNotesPage;
+    $("ideas-menu-item").onclick = App.openIdeasPage;
     $("records-menu-item").onclick = App.openRecordsPage;
+    $("todos-menu-item").onclick = App.openTodosPage;
     $("my-voice-menu-item").onclick = App.openVoicePage;
-    $("notes-back-btn").onclick = App.closePage;
-    $("notes-new-btn").onclick = function () { App.openNoteEditor(null); };
-    $("note-editor-back-btn").onclick = App.openNotesPage;
-    $("note-save-btn").onclick = App.saveNote;
+    $("ideas-back-btn").onclick = App.closePage;
+    $("ideas-new-btn").onclick = function () { App.openIdeasEditor(null); };
+    $("ideas-editor-back-btn").onclick = App.openIdeasPage;
+    $("ideas-save-btn").onclick = App.saveIdeas;
     $("records-back-btn").onclick = App.closePage;
     $("records-new-btn").onclick = function () { App.openRecordEditor(null); };
     $("record-editor-back-btn").onclick = App.openRecordsPage;
     $("record-save-btn").onclick = App.saveRecord;
+    $("todos-back-btn").onclick = App.closePage;
+    $("todos-new-btn").onclick = function () { App.openTodoEditor(null); };
+    $("todo-editor-back-btn").onclick = App.openTodosPage;
+    $("todo-save-btn").onclick = App.saveTodo;
     $("voice-back-btn").onclick = App.closePage;
     $("voice-export-all-btn").onclick = function () { App.exportVoiceRecords([]); };
     $("voice-detail-back-btn").onclick = App.backFromVoiceDetail;
@@ -122,8 +127,9 @@
       if (!event.target.closest("#workstation-menu") && event.target !== $("workstation-btn")) {
         $("workstation-menu").classList.add("hidden");
       }
-      if (!event.target.closest(".notes-item")) App.closeRevealedNotes();
+      if (!event.target.closest(".ideas-item")) App.closeRevealedIdeas();
       if (!event.target.closest(".records-item")) App.closeRevealedRecords();
+      if (!event.target.closest(".todos-item")) App.closeRevealedTodos();
       if (!event.target.closest(".voice-item")) App.closeRevealedVoices();
       if (!event.target.closest(".conversation-wrap")) App.closeRevealedConversations();
     });

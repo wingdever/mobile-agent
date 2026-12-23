@@ -60,10 +60,28 @@ android {
     }
 }
 
-// Room writes each schema version to app/schemas/, so future migrations can be
-// checked against the exact previous schema (starting from version 11).
+// Room writes one JSON per version into build/schemas; only the current schema
+// is kept in the repo (app/schemas/current.json), synced after KSP runs.
+val roomSchemaDir = layout.buildDirectory.dir("schemas/com.wing.mobileagent.data.AppDatabase")
 ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.schemaLocation", layout.buildDirectory.dir("schemas").get().asFile.absolutePath)
+}
+
+val syncRoomSchema by tasks.registering {
+    inputs.dir(roomSchemaDir)
+    outputs.file(layout.projectDirectory.file("schemas/current.json"))
+    doLast {
+        val dir = roomSchemaDir.get().asFile
+        val latest = dir.listFiles { f -> f.name.matches(Regex("\\d+\\.json")) }
+            ?.maxByOrNull { it.name.removeSuffix(".json").toInt() }
+            ?: error("Room schema not found in $dir")
+        val target = layout.projectDirectory.file("schemas/current.json").asFile
+        val text = latest.readText()
+        if (!target.exists() || target.readText() != text) target.writeText(text)
+    }
+}
+tasks.configureEach {
+    if (name == "kspDebugKotlin") finalizedBy(syncRoomSchema)
 }
 
 dependencies {

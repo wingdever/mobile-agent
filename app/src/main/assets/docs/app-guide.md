@@ -24,7 +24,7 @@ This app is a multi-agent assistant on your phone: each agent looks after one ki
 
 ## Me
 - Agents: browse all agents; tap a card to start a chat with it, long-press to edit it; "Create agent" in the top bar's ··· menu lets AI draft one from a sentence; the table icon (Routing history) shows Auto's past choices.
-- Ideas, Journal and Voice notes.
+- Ideas, Journal, Todos and Voice notes.
 - UI Assistant: have it operate the screen by text or voice.
 - Settings.
 
@@ -40,7 +40,7 @@ The input box at the bottom of Settings and of the User guide asks the App Manag
 - The Files agent can also manage App storage. The general "Chat" agent does not work with files.
 
 ## Agents
-The built-in agents are: Chat (general questions), Files, Ideas, Journal, Translate (Chinese ⇄ English), SSH (runs commands and reads and writes files on the server under Settings › SSH; every command and file write asks you first), App Manager (that's me: managing this app and answering questions about it) and UI Assistant (operating the screen). Users can create their own too. Each agent's purpose says what it is for and not for, and Auto routes messages by it, so a clear purpose matters when you create an agent. New or changed agents apply to new chats only.
+The built-in agents are: Chat (general questions), Files, Ideas (ideas and knowledge with no action to take), Journal (events that happened and current status), Todos (things you want or plan to do, checkable when done), Translate (Chinese ⇄ English), SSH (runs commands and reads and writes files on the server under Settings › SSH; every command and file write asks you first), App Manager (that's me: managing this app and answering questions about it) and UI Assistant (operating the screen). Users can create their own too. Each agent's purpose says what it is for and not for, and Auto routes messages by it, so a clear purpose matters when you create an agent. New or changed agents apply to new chats only.
 
 ## FAQ
 - A reply says the call failed, or nothing happens: check the vendor and API key under Settings › Providers.

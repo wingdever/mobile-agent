@@ -1,5 +1,5 @@
 {
-  "name": "note_delete",
+  "name": "ideas_delete",
   "description": "Permanently delete an idea by id; cannot be undone",
   "description_zh": "按 id 永久删除一条灵感记忆，不可恢复",
   "parameters": {
@@ -7,8 +7,8 @@
     "properties": {
       "id": {
         "type": "string",
-        "description": "Note id",
-        "description_zh": "笔记 id"
+        "description": "Idea id",
+        "description_zh": "灵感记忆 id"
       }
     },
     "required": [
@@ -16,5 +16,5 @@
     ]
   },
   "mode": "write",
-  "group": "note"
+  "group": "ideas"
 }

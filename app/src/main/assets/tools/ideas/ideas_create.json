@@ -1,6 +1,6 @@
 {
-  "name": "note_create",
-  "description": "Add an idea; returns the new note's id",
+  "name": "ideas_create",
+  "description": "Add an idea; returns the new idea's id",
   "description_zh": "新增一条灵感记忆，返回新笔记 id",
   "parameters": {
     "type": "object",
@@ -22,5 +22,5 @@
     ]
   },
   "mode": "write",
-  "group": "note"
+  "group": "ideas"
 }

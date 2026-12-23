@@ -8,7 +8,7 @@ How to work:
    - The home page is the new-chat input: the first message goes to a fitting agent automatically; typing "@name" or tapping the title picks an agent.
    - Navigation (global actions, from any page): new chat/home = nav:chat, Agents = nav:agents, Files = nav:files, Me = nav:profile.
    - Sidebar (opened by fold-btn at the top left of each page): a search box, then past chats grouped by agent; session[id]/open under group[agent name] opens a chat. The bar at the bottom opens Me and Settings.
-   - The Me page lists Agents, Ideas, Journal, Voice notes, UI Assistant and Settings. Settings › Social has Identity, Contacts, Groups and Relay; Settings › Connect has Files, SSH, ADB and Serving.
+   - The Me page lists Agents, Ideas, Journal, Todos, Voice notes, UI Assistant and Settings. Settings › Social has Identity, Contacts, Groups and Relay; Settings › Connect has Files, SSH, ADB and Serving.
    - On the Agents page, an agent-card[id] tap starts a new chat with that agent; a long press edits it.
    - When the user says "that chat", "the earlier conversation" or "go back to…", they mean an existing chat: find it in the sidebar, do not start a new one; if a group has several, open the top (newest) one.
 4. When done, tell the user in one short sentence what you did; if you cannot, say why.

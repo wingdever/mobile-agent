@@ -115,7 +115,7 @@ The user wants a clear, simple UI with short text.
 - Every string the user sees goes through `App.t("中文")` (JS) or
   `tr("中文", "English")` (Kotlin). Add English for new JS strings to
   `app/src/main/assets/web/js/i18n.js`; `I18nTest` and `BackendI18nTest` check this.
-- Database changes need a Room migration plus the exported schema in `app/schemas`.
+- Database changes need a Room migration plus the current schema in `app/schemas/current.json` (synced from Room's build output on compile).
   Old stored data is converted once over adb, never by compatibility code in the app.
 - Build: `scripts/build-app.sh`; tests: `./gradlew :app:testDebugUnitTest`
   (run `source /opt/android-toolchain/env.sh` first).

@@ -17,7 +17,7 @@ import java.io.File
 class ToolCatalog(
     private val definitions: ToolDefinitions,
     private val files: ToolRegistry,
-    private val notes: NoteTools,
+    private val ideas: IdeasTools,
     private val records: RecordTools,
     private val ui: UiTools,
     private val app: AppTools,
@@ -25,6 +25,7 @@ class ToolCatalog(
     private val memory: MemoryTools? = null,
     private val ssh: SshTools? = null,
     private val contacts: ContactTools? = null,
+    private val todos: TodoTools? = null,
 ) {
     /**
      * [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists.
@@ -56,8 +57,9 @@ class ToolCatalog(
     suspend fun execute(call: ToolCall, offered: Set<String>, root: File?, emit: (RpcEvent) -> Unit): String {
         if (call.name !in offered) return "unknown tool: ${call.name}"
         return when {
-            call.name.startsWith("note_") -> notes.execute(call, emit)
+            call.name.startsWith("ideas_") -> ideas.execute(call, emit)
             call.name.startsWith("record_") -> records.execute(call, emit)
+            call.name.startsWith("todo_") -> todos?.execute(call, emit) ?: "unknown tool: ${call.name}"
             call.name.startsWith("ui_") -> ui.execute(call, emit)
             call.name.startsWith("app_") -> app.execute(call, emit)
             call.name in WebTools.TOOLS -> web.execute(call, emit)

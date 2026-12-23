@@ -1,0 +1,30 @@
+{
+  "name": "todo_update",
+  "description": "Change a todo's text, set whether it is done, or both by id; creation time stays; give at least one of text or done",
+  "description_zh": "按 id 修改待办正文、设置完成状态或两者同时修改，创建时刻不变；text 与 done 至少提供一项",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "id": {
+        "type": "string",
+        "description": "Todo id",
+        "description_zh": "待办 id"
+      },
+      "text": {
+        "type": "string",
+        "description": "The new text",
+        "description_zh": "修改后的待办正文"
+      },
+      "done": {
+        "type": "boolean",
+        "description": "Whether the todo is completed",
+        "description_zh": "是否已完成"
+      }
+    },
+    "required": [
+      "id"
+    ]
+  },
+  "mode": "write",
+  "group": "todo"
+}

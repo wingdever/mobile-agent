@@ -256,29 +256,29 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .profile-menu-item { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: transparent; color: var(--text); padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--line); }
 
 /* 灵感记忆 */
-#notes-empty { margin: 16px; }
-#notes-list { flex: 1; min-height: 0; overflow-y: auto; }
-.notes-item { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
-.notes-item-inner {
+#ideas-empty { margin: 16px; }
+#ideas-list { flex: 1; min-height: 0; overflow-y: auto; }
+.ideas-item { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.ideas-item-inner {
   position: relative; z-index: 1; padding: 14px 16px;
   background: var(--bg); transition: transform .2s;
 }
-.notes-item.revealed .notes-item-inner { transform: translateX(-64px); }
-.notes-delete-reveal {
+.ideas-item.revealed .ideas-item-inner { transform: translateX(-64px); }
+.ideas-delete-reveal {
   position: absolute; top: 0; right: 0; bottom: 0; width: 64px;
   display: flex; align-items: center; justify-content: center;
   background: var(--danger);
 }
-.notes-reveal-btn { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-.notes-title { position: relative; font-weight: 600; font-size: 15px; margin-bottom: 6px; padding-right: 36px; }
-.notes-edit {
+.ideas-reveal-btn { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.ideas-title { position: relative; font-weight: 600; font-size: 15px; margin-bottom: 6px; padding-right: 36px; }
+.ideas-edit {
   position: absolute; top: -4px; right: 0; border: 0; background: transparent;
   color: var(--accent); min-width: 28px; min-height: 28px; cursor: pointer;
 }
-.notes-content { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
-.notes-date { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.ideas-content { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+.ideas-date { color: var(--muted); font-size: 12px; margin-top: 8px; }
 .notes-new-btn { border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--accent); padding: 6px 10px; min-height: 32px; cursor: pointer; }
-#note-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
+#ideas-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
 
 /* 日常记录 */
 #records-empty { margin: 16px; }
@@ -294,6 +294,23 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .records-content { white-space: pre-wrap; word-break: break-word; font-size: 14px; margin-top: 6px; }
 #record-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
 .record-time-label { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
+
+/* 待办 */
+#todos-empty { margin: 16px; }
+#todos-list { flex: 1; min-height: 0; overflow-y: auto; }
+.todos-item { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); touch-action: pan-y; }
+.todos-item-inner { position: relative; z-index: 1; padding: 14px 16px; background: var(--bg); transition: transform .2s; }
+.todos-item.revealed .todos-item-inner { transform: translateX(-64px); }
+.todos-delete-reveal { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; display: flex; align-items: center; justify-content: center; background: var(--danger); }
+.todos-reveal-btn { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.todos-row { display: flex; align-items: flex-start; gap: 10px; }
+.todos-check { border: 0; background: transparent; color: var(--muted); padding: 2px; min-width: 28px; min-height: 28px; cursor: pointer; }
+.todos-item.done .todos-check { color: var(--accent); }
+.todos-text { flex: 1; white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+.todos-item.done .todos-text { text-decoration: line-through; color: var(--muted); }
+.todos-edit { border: 0; background: transparent; color: var(--accent); min-width: 28px; min-height: 28px; cursor: pointer; }
+.todos-time { color: var(--muted); font-size: 12px; margin-top: 6px; padding-left: 38px; }
+#todo-editor-body { flex: 1; min-height: 0; padding: 16px; overflow-y: auto; }
 
 /* 聊天页 */
 #chat-topbar { position: relative; }

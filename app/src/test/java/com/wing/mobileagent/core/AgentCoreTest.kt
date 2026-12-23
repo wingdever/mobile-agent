@@ -15,7 +15,7 @@ import com.wing.mobileagent.rpc.RpcEvent
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.tools.AppTools
 import com.wing.mobileagent.tools.MemoryTools
-import com.wing.mobileagent.tools.NoteTools
+import com.wing.mobileagent.tools.IdeasTools
 import com.wing.mobileagent.tools.RecordTools
 import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.tools.ToolDefinitions
@@ -71,7 +71,7 @@ class AgentCoreTest {
         val profiles = ProfileRegistry(listOf(DirProfileStore(File("src/main/assets/agents"))))
         val catalog = ToolCatalog(
             ToolDefinitions.fromDir(File("src/main/assets/tools")),
-            unused<ToolRegistry>(), unused<NoteTools>(), unused<RecordTools>(), unused<UiTools>(), unused<AppTools>(), unused<WebTools>(),
+            unused<ToolRegistry>(), unused<IdeasTools>(), unused<RecordTools>(), unused<UiTools>(), unused<AppTools>(), unused<WebTools>(),
             MemoryTools(memory, permissions),
         )
         val llm = LlmClient()
@@ -126,7 +126,7 @@ class AgentCoreTest {
         model.reply(text("记住了"))
         val events = mutableListOf<RpcEvent>()
         val core = core()
-        val first = send(core, "我叫小王", events = events, agent = "note")
+        val first = send(core, "我叫小王", events = events, agent = "ideas")
 
         assertEquals("记住了", first.str("content"))
         assertEquals(
@@ -136,7 +136,7 @@ class AgentCoreTest {
         assertTrue(memory.list().any { it.text == "用户叫小王" })
         // Memory on: the memory tools are offered and the system prompt carries the memory block.
         val r1 = model.requests[0]
-        assertTrue(r1.toolNames().containsAll(listOf("note_create", "memory_save", "memory_update", "memory_forget")))
+        assertTrue(r1.toolNames().containsAll(listOf("ideas_create", "memory_save", "memory_update", "memory_forget")))
         // The second call carries the tool call and its result.
         val r2 = model.requests[1]
         assertEquals(listOf("system", "user", "assistant", "tool"), r2.roles())
@@ -149,7 +149,7 @@ class AgentCoreTest {
         // A follow-up replays the whole conversation from the database.
         model.reply(text("你好，小王"))
         val sessionId = dao.sessions.single().id
-        send(core, "我是谁", sessionId, mutableListOf(), agent = "note")
+        send(core, "我是谁", sessionId, mutableListOf(), agent = "ideas")
         val r3 = model.requests[2]
         assertEquals(listOf("system", "user", "assistant", "tool", "assistant", "user"), r3.roles())
         assertTrue("memory block in the system prompt", r3.messages()[0].str("content").contains("用户叫小王"))

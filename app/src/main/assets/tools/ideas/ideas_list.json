@@ -1,5 +1,5 @@
 {
-  "name": "note_list",
+  "name": "ideas_list",
   "description": "List all ideas with id, title, description and modified time",
   "description_zh": "列出全部灵感记忆，返回 id、标题、描述与修改时间",
   "parameters": {
@@ -8,5 +8,5 @@
     "required": []
   },
   "mode": "read",
-  "group": "note"
+  "group": "ideas"
 }

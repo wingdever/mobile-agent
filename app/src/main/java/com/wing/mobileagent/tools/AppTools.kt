@@ -7,7 +7,7 @@ import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.data.ChatDao
-import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.IdeasStore
 import com.wing.mobileagent.data.RecordStore
 import com.wing.mobileagent.data.SessionEntity
 import com.wing.mobileagent.data.SessionTrash
@@ -46,7 +46,7 @@ import java.util.Locale
 class AppTools(
     private val dao: ChatDao,
     private val trash: SessionTrash,
-    private val notes: NoteStore,
+    private val ideas: IdeasStore,
     private val records: RecordStore,
     private val voices: VoiceStore,
     private val settings: AppSettings,
@@ -301,14 +301,14 @@ class AppTools(
     private suspend fun storageText(): String {
         val sessions = dao.listSessions()
         val trashed = trash.list()
-        val noteCount = notes.list().size
+        val ideaCount = ideas.list().size
         val recordCount = records.list().size
         val voiceCount = voices.list().size
         val dbBytes = listOf("", "-wal", "-shm").sumOf { File(databaseFile.path + it).let { f -> if (f.isFile) f.length() else 0L } }
         val dirs = listOf("voices" to tr("语音录音", "voice recordings"), "agents" to tr("自定义智能体", "custom agents"), "workspaces" to tr("应用工作区", "app workspace"), "providers" to tr("模型配置", "model settings"))
         return buildString {
             append(tr("对话：${sessions.size} 个（回收站另有 ${trashed.size} 个）\n", "Chats: ${sessions.size} (plus ${trashed.size} in the trash)\n"))
-            append(tr("灵感记忆：$noteCount 条；日常记录：$recordCount 条；语音记录：$voiceCount 条\n", "Ideas: $noteCount; journal entries: $recordCount; voice notes: $voiceCount\n"))
+            append(tr("灵感记忆：$ideaCount 条；日常记录：$recordCount 条；语音记录：$voiceCount 条\n", "Ideas: $ideaCount; journal entries: $recordCount; voice notes: $voiceCount\n"))
             append(tr("数据库：${size(dbBytes)}\n", "Database: ${size(dbBytes)}\n"))
             dirs.forEach { (dir, label) -> append("$label（$dir/）：${size(folderSize(File(filesDir, dir)))}\n") }
             append(tr("应用私有目录合计：${size(folderSize(filesDir) + dbBytes)}", "App private storage in all: ${size(folderSize(filesDir) + dbBytes)}"))

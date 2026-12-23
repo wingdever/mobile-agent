@@ -13,8 +13,9 @@ import com.wing.mobileagent.config.tr
 import com.wing.mobileagent.core.AgentCore
 import com.wing.mobileagent.core.AgentRouter
 import com.wing.mobileagent.data.AppDatabase
-import com.wing.mobileagent.data.NoteStore
+import com.wing.mobileagent.data.IdeasStore
 import com.wing.mobileagent.data.RecordStore
+import com.wing.mobileagent.data.TodoStore
 import com.wing.mobileagent.data.VoiceExporter
 import com.wing.mobileagent.data.VoiceStore
 import com.wing.mobileagent.model.AsrClient
@@ -27,8 +28,9 @@ import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.RpcRouter
 import com.wing.mobileagent.storage.DeviceStorage
 import com.wing.mobileagent.storage.StorageAccess
-import com.wing.mobileagent.tools.NoteTools
+import com.wing.mobileagent.tools.IdeasTools
 import com.wing.mobileagent.tools.RecordTools
+import com.wing.mobileagent.tools.TodoTools
 import com.wing.mobileagent.tools.ToolCatalog
 import com.wing.mobileagent.config.PhoneAccess
 import com.wing.mobileagent.devicelink.AndroidPhoneDevice
@@ -74,10 +76,12 @@ class RuntimeHost(context: Context) {
     )
     val tools = ToolRegistry(workspace, permissions)
     private val db = AppDatabase.get(context)
-    val noteStore = NoteStore(db.noteDao())
-    val noteTools = NoteTools(noteStore, permissions)
+    val ideasStore = IdeasStore(db.ideasDao())
+    val ideasTools = IdeasTools(ideasStore, permissions)
     val recordStore = RecordStore(db.recordDao())
     val recordTools = RecordTools(recordStore, permissions)
+    val todoStore = TodoStore(db.todoDao())
+    val todoTools = TodoTools(todoStore, permissions)
     val voiceStore = VoiceStore(db.voiceDao(), paths.voicesDir)
     val asrClient = AsrClient()
     val voiceExporter = VoiceExporter(voiceStore, context.cacheDir)
@@ -95,7 +99,7 @@ class RuntimeHost(context: Context) {
     // studio: the lazy provider breaks the cycle.
     private lateinit var studioRef: AgentStudio
     val appTools = AppTools(
-        db.chatDao(), trash, noteStore, recordStore, voiceStore, settings, profiles, { studioRef },
+        db.chatDao(), trash, ideasStore, recordStore, voiceStore, settings, profiles, { studioRef },
         context.filesDir, context.getDatabasePath("agent.db"), permissions,
         guide = {
             val file = tr("docs/app-guide.zh.md", "docs/app-guide.md")
@@ -180,10 +184,11 @@ class RuntimeHost(context: Context) {
     }
     val toolCatalog = ToolCatalog(
         ToolDefinitions.fromAssets(context.assets),
-        tools, noteTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
+        tools, ideasTools, recordTools, UiTools(permissions), appTools, WebTools(providers, permissions),
         MemoryTools(memory, permissions),
         SshTools(ssh, permissions),
         com.wing.mobileagent.tools.ContactTools(contacts, trust, permissions),
+        todoTools,
     )
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }
@@ -203,8 +208,9 @@ class RuntimeHost(context: Context) {
         workspace,
         externalStorage,
         deviceStorage,
-        noteStore,
+        ideasStore,
         recordStore,
+        todoStore,
         voiceStore,
         asrClient,
         context.filesDir,

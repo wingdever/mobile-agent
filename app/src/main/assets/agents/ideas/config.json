@@ -1,0 +1,17 @@
+{
+  "name": "Ideas",
+  "name_zh": "灵感记忆",
+  "description": "Saves and organizes ideas to keep. For: ideas, insights, facts and lists with no action to take, such as adding highlight export to a reading app; not for: things the user wants or plans to do (that's Todos), everyday events that happened (that's Journal); the user's own name, preferences and the like (every agent remembers those automatically)",
+  "description_zh": "保存并整理用户想长期保留的想法。用于：不指向执行的想法、灵感、知识点、清单，如读书 App 支持划线导出；不用于：想做、打算做的事（交给待办）、发生过的日常事件（交给日常记录）；关于用户本人的称呼、偏好等（每个智能体都会自动记住）",
+  "identity": "",
+  "persona": "",
+  "permissions": {
+    "tools": {
+      "ideas_list": "allow",
+      "ideas_read": "allow",
+      "ideas_create": "allow",
+      "ideas_update": "allow",
+      "ideas_delete": "ask"
+    }
+  }
+}

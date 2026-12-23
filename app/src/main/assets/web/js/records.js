@@ -1,4 +1,4 @@
-// 灵感记忆, 日常记录 and 语音转写 pages.
+// 灵感记忆 (ideas), 日常记录 and 语音转写 pages.
 // Part of the H5 app: scripts load in order and share window.App (see index.html).
 (function (App) {
   "use strict";
@@ -8,41 +8,41 @@
     formatTime = App.formatTime, nativeCall = App.nativeCall, placeholder = App.placeholder,
     setStatus = App.setStatus, showError = App.showError, state = App.state;
 
-  function openNotesPage() {
-    App.openPage("notes");
-    loadNotes();
+  function openIdeasPage() {
+    App.openPage("ideas");
+    loadIdeas();
   }
 
-  function loadNotes() {
-    return call("note.list", {}).then(function (result) {
-      renderNotes((result && result.notes) || []);
-    }).catch(function () { renderNotes([]); });
+  function loadIdeas() {
+    return call("ideas.list", {}).then(function (result) {
+      renderIdeas((result && result.ideas) || []);
+    }).catch(function () { renderIdeas([]); });
   }
 
-  function closeRevealedNotes() {
-    var nodes = document.querySelectorAll(".notes-item.revealed");
+  function closeRevealedIdeas() {
+    var nodes = document.querySelectorAll(".ideas-item.revealed");
     for (var i = 0; i < nodes.length; i++) {
       nodes[i].classList.remove("revealed");
-      var inner = nodes[i].querySelector(".notes-item-inner");
+      var inner = nodes[i].querySelector(".ideas-item-inner");
       if (inner) inner.style.transform = "";
     }
   }
 
-  function renderNotes(items) {
-    var list = $("notes-list");
+  function renderIdeas(items) {
+    var list = $("ideas-list");
     list.textContent = "";
-    $("notes-empty").classList.toggle("hidden", items.length > 0);
-    items.forEach(function (note) {
-      var title = note.title || App.t("未命名记忆");
+    $("ideas-empty").classList.toggle("hidden", items.length > 0);
+    items.forEach(function (idea) {
+      var title = idea.title || App.t("未命名记忆");
       var item = document.createElement("div");
-      item.className = "notes-item";
-      item.dataset.ui = "note";
-      item.dataset.uiKey = String(note.id);
+      item.className = "ideas-item";
+      item.dataset.ui = "idea";
+      item.dataset.uiKey = String(idea.id);
 
       var reveal = document.createElement("div");
-      reveal.className = "notes-delete-reveal";
+      reveal.className = "ideas-delete-reveal";
       var remove = document.createElement("button");
-      remove.className = "notes-reveal-btn";
+      remove.className = "ideas-reveal-btn";
       remove.setAttribute("aria-label", App.t("删除笔记"));
       remove.dataset.ui = "delete";
       remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
@@ -50,7 +50,7 @@
         confirmDelete(
           App.t("确定删除「") + title + App.t("」吗？此操作不可恢复。"),
           function () {
-            call("note.delete", { id: note.id }).then(loadNotes).catch(showError);
+            call("ideas.delete", { id: idea.id }).then(loadIdeas).catch(showError);
           },
           App.t("删除灵感记忆"),
         );
@@ -58,23 +58,23 @@
       reveal.appendChild(remove);
 
       var inner = document.createElement("div");
-      inner.className = "notes-item-inner";
+      inner.className = "ideas-item-inner";
       var heading = document.createElement("div");
-      heading.className = "notes-title";
+      heading.className = "ideas-title";
       heading.textContent = title;
       var edit = document.createElement("button");
-      edit.className = "notes-edit";
+      edit.className = "ideas-edit";
       edit.setAttribute("aria-label", App.t("编辑笔记"));
       edit.dataset.ui = "edit";
       edit.innerHTML = '<svg class="icon small"><use href="#i-edit"/></svg>';
-      edit.onclick = function (event) { event.stopPropagation(); openNoteEditor(note.id); };
+      edit.onclick = function (event) { event.stopPropagation(); openIdeasEditor(idea.id); };
       heading.appendChild(edit);
       var content = document.createElement("div");
-      content.className = "notes-content";
-      content.textContent = note.description || "";
+      content.className = "ideas-content";
+      content.textContent = idea.description || "";
       var date = document.createElement("div");
-      date.className = "notes-date";
-      date.textContent = App.t("记录于 ") + formatTime(note.createdAt) + App.t(" · 修改于 ") + formatTime(note.updatedAt);
+      date.className = "ideas-date";
+      date.textContent = App.t("记录于 ") + formatTime(idea.createdAt) + App.t(" · 修改于 ") + formatTime(idea.updatedAt);
       inner.appendChild(heading);
       inner.appendChild(content);
       inner.appendChild(date);
@@ -96,7 +96,7 @@
           if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
           if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; }
           decided = true;
-          closeRevealedNotes();
+          closeRevealedIdeas();
         }
         if (event.cancelable) event.preventDefault();
         var x = Math.max(-64, Math.min(0, baseX + dx));
@@ -126,34 +126,34 @@
     });
   }
 
-  function openNoteEditor(id) {
-    state.noteEditId = id || null;
-    $("note-editor-title").textContent = id ? App.t("编辑笔记") : App.t("新建笔记");
-    $("note-title-input").value = "";
-    $("note-description-input").value = "";
+  function openIdeasEditor(id) {
+    state.ideasEditId = id || null;
+    $("ideas-editor-title").textContent = id ? App.t("编辑笔记") : App.t("新建笔记");
+    $("ideas-title-input").value = "";
+    $("ideas-description-input").value = "";
     if (id) {
-      call("note.get", { id: id }).then(function (result) {
-        var note = result && result.note;
-        if (!note) return;
-        $("note-title-input").value = note.title || "";
-        $("note-description-input").value = note.description || "";
+      call("ideas.get", { id: id }).then(function (result) {
+        var idea = result && result.idea;
+        if (!idea) return;
+        $("ideas-title-input").value = idea.title || "";
+        $("ideas-description-input").value = idea.description || "";
       }).catch(showError);
     }
-    App.openPage("note-editor");
+    App.openPage("ideas-editor");
   }
 
-  function saveNote() {
-    var title = $("note-title-input").value.trim();
-    var description = $("note-description-input").value.trim();
+  function saveIdeas() {
+    var title = $("ideas-title-input").value.trim();
+    var description = $("ideas-description-input").value.trim();
     if (!description) { placeholder(App.t("内容不能为空")); return; }
     var params = { title: title || App.t("未命名记忆"), description: description };
-    var request = "note.create";
-    if (state.noteEditId) {
-      request = "note.update";
-      params.id = state.noteEditId;
+    var request = "ideas.create";
+    if (state.ideasEditId) {
+      request = "ideas.update";
+      params.id = state.ideasEditId;
     }
     call(request, params).then(function () {
-      openNotesPage();
+      openIdeasPage();
     }).catch(showError);
   }
 
@@ -509,19 +509,19 @@
   }
 
   App.backFromVoiceDetail = backFromVoiceDetail;
-  App.closeRevealedNotes = closeRevealedNotes;
+  App.closeRevealedIdeas = closeRevealedIdeas;
   App.closeRevealedRecords = closeRevealedRecords;
   App.closeRevealedVoices = closeRevealedVoices;
   App.deleteVoiceDetail = deleteVoiceDetail;
   App.exportVoiceRecords = exportVoiceRecords;
-  App.openNoteEditor = openNoteEditor;
-  App.openNotesPage = openNotesPage;
+  App.openIdeasEditor = openIdeasEditor;
+  App.openIdeasPage = openIdeasPage;
   App.openRecordEditor = openRecordEditor;
   App.openRecordsPage = openRecordsPage;
   App.openVoiceDetail = openVoiceDetail;
   App.openVoicePage = openVoicePage;
   App.retryVoiceDetail = retryVoiceDetail;
-  App.saveNote = saveNote;
+  App.saveIdeas = saveIdeas;
   App.saveRecord = saveRecord;
   App.saveVoiceDetail = saveVoiceDetail;
   App.toggleVoicePlay = toggleVoicePlay;

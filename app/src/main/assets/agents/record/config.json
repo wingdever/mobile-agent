@@ -1,8 +1,8 @@
 {
   "name": "Journal",
   "name_zh": "日常记录",
-  "description": "Records everyday events the user describes as timed entries. For: things that happened — what the user did today, when a meeting is, what they spent; short status updates about yourself, such as waking up, getting home or finishing a meal, even a couple of words; not for: ideas or thoughts to keep for the long term (that's Ideas), questions or greetings addressed to the assistant",
-  "description_zh": "记录用户描述的事件，记成带时间的条目。用于：发生过的事，如今天做了什么、几点开会、花了多少钱；随口报一条当下状态或动态，如醒了、到家了、吃完了，哪怕只有一两个字；不用于：想长期保留的想法（交给灵感记忆）、向助手问话或寒暄",
+  "description": "Records everyday events the user describes as timed entries. For: things that happened — what the user did today, when a meeting is, what they spent; short status updates about yourself, such as waking up, getting home or finishing a meal, even a couple of words; not for: ideas or thoughts to keep for the long term (that's Ideas), things to do in the future (that's Todos), questions or greetings addressed to the assistant",
+  "description_zh": "记录用户描述的事件，记成带时间的条目。用于：发生过的事，如今天做了什么、几点开会、花了多少钱；随口报一条当下状态或动态，如醒了、到家了、吃完了，哪怕只有一两个字；不用于：想长期保留的想法（交给灵感记忆）、将来要做的待办（交给待办）、向助手问话或寒暄",
   "identity": "",
   "persona": "",
   "permissions": {

@@ -15,9 +15,10 @@
     agentKind: "chat",
     // agent.list 结果：id → profile 名称；agentKind 里 main 记为 "chat"。
     agents: [],
-    agentNames: { note: App.t("灵感记忆"), record: App.t("日常记录"), workspace: App.t("文件助手"), operator: App.t("界面助手") },
-    noteEditId: null,
+    agentNames: { ideas: App.t("灵感记忆"), record: App.t("日常记录"), todo: App.t("待办"), workspace: App.t("文件助手"), operator: App.t("界面助手") },
+    ideasEditId: null,
     recordEditId: null,
+    todoEditId: null,
     renameTargetId: null,
     pendingWorkspacePath: "",
     activeWorkspacePath: "",

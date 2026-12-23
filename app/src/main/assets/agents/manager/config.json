@@ -1,8 +1,8 @@
 {
   "name": "App Manager",
   "name_zh": "应用管家",
-  "description": "Manages this app and answers questions about it. For: how the app works, what it can do, where a setting is; changing settings; creating or changing agents; tidying chats, ideas and journal entries; checking storage; not for: opening pages and other screen actions",
-  "description_zh": "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记与记录；查看存储；不用于：打开页面等界面操作",
+  "description": "Manages this app and answers questions about it. For: how the app works, what it can do, where a setting is; changing settings; creating or changing agents; tidying chats, ideas, journal entries and todos; checking storage; not for: opening pages and other screen actions",
+  "description_zh": "管理并解答本应用。用于：问本应用怎么用、有什么功能、某设置在哪；改设置；建改智能体；整理对话、笔记、记录与待办；查看存储；不用于：打开页面等界面操作",
   "identity": "",
   "persona": "",
   "permissions": {
@@ -20,16 +20,21 @@
       "app_sessions_restore": "allow",
       "app_trash_list": "allow",
       "app_storage": "allow",
-      "note_list": "allow",
-      "note_read": "allow",
-      "note_create": "ask",
-      "note_update": "ask",
-      "note_delete": "ask",
+      "ideas_list": "allow",
+      "ideas_read": "allow",
+      "ideas_create": "ask",
+      "ideas_update": "ask",
+      "ideas_delete": "ask",
       "record_list": "allow",
       "record_read": "allow",
       "record_add": "ask",
       "record_update": "ask",
-      "record_delete": "ask"
+      "record_delete": "ask",
+      "todo_list": "allow",
+      "todo_read": "allow",
+      "todo_add": "ask",
+      "todo_update": "ask",
+      "todo_delete": "ask"
     }
   }
 }

@@ -43,6 +43,18 @@ class ModelJsonTest {
         }
     }
 
+    @Test fun routerPromptPutsTodosBeforeIdeas() {
+        val prompt = AgentRouter.systemPrompt(listOf(
+            AgentProfile(id = "main", name = "Chat", description = "General chat"),
+            AgentProfile(id = "ideas", name = "Ideas", description = "Ideas to keep"),
+            AgentProfile(id = "record", name = "Journal", description = "Events that happened"),
+            AgentProfile(id = "todo", name = "Todos", description = "Things to do"),
+        ))
+        assertTrue(prompt.indexOf("- record:") < prompt.indexOf("- todo:"))
+        assertTrue(prompt.indexOf("- todo:") < prompt.indexOf("- ideas:"))
+        assertTrue(prompt.indexOf("- ideas:") < prompt.indexOf("- main:"))
+    }
+
     @Test fun routerPromptExplainsTheOperatorWhenOffered() {
         val prompt = AgentRouter.systemPrompt(listOf(
             AgentProfile(id = "main", name = "Chat", description = "General chat"),

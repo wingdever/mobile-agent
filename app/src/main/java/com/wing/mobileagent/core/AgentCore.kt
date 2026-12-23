@@ -160,7 +160,7 @@ class AgentCore(
     }
 
     // Snapshot first, as agent does; sessions from before profiles resolve
-    // their stored kind ("chat"/"note"/"record") against current profiles.
+    // their stored kind ("chat"/"ideas"/"record"/"todo") against current profiles.
     // A legacy folder chat (main used to own fs.*) resolves to the file agent.
     private fun profileOf(session: SessionEntity?): AgentProfile =
         session?.profileSnapshot?.let { AgentProfile.fromJson(it) }
