@@ -21,9 +21,10 @@ composer
 └─ input-bar
    └─ input-wrap
       ├─ input-textarea
+      ├─ input-expand-btn?
       ├─ deep-think-toggle
-      ├─ plus-btn?
-      └─ send-btn
+      ├─ plus-btn
+      └─ send-btn?
 ```
 
 `composer-strip-scroll` 单行横向滚动，条目不换行、不省略按钮；`strip-toggle-btn` 固定在右端，不随内容滚动。远程运行端专用的 `strip-workspace-btn` 与 `strip-device-status` 仅在 `App.isRemote()` 时渲染；本机目录提示 `strip-folder-status` 仅在 `!App.isRemote()` 且存在绑定目录时渲染。

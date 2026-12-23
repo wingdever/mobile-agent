@@ -581,42 +581,46 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #composer #search-chip .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
 #attachment-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .attachment-tag { border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; font-size: 12px; background: var(--panel); cursor: pointer; }
-/* 输入条：文本框与语音条叠放，操作按钮绝对定位覆盖在两端，三种模式同一形态。 */
+/* 输入条：文本框与底部对齐的操作按钮，＋ 常驻，有内容或生成中时发送占最右。 */
 #input-bar { position: relative; width: 100%; }
 #input-wrap { position: relative; width: 100%; display: flex; }
 #input-textarea {
   width: 100%; min-width: 0; min-height: 44px; resize: none; max-height: 120px; overflow-y: auto;
   border: 1px solid var(--line); border-radius: 18px;
-  padding: 9px 100px 9px 12px; font: inherit; line-height: 24px;
+  padding: 10px 152px 10px 12px; font: inherit; line-height: 24px;
   background: var(--bg); color: var(--text);
 }
-/* 操作按钮覆盖在输入框右侧；常态显示「+」，有内容时显示发送。 */
-#composer #plus-btn, #composer #send-btn { display: none; }
+#composer.side #input-textarea { padding-right: 104px; }
+/* 展开态：覆盖整个主舞台（含顶栏），输入区填满可用高度 */
+#composer.expanded { position: absolute; inset: 0; z-index: 26; background: var(--bg); }
+#composer.expanded #composer-strip, #composer.expanded #mention-list,
+#composer.expanded #search-chip, #composer.expanded #attachment-tags { display: none; }
+#composer.expanded #input-bar, #composer.expanded #input-wrap { flex: 1; min-height: 0; display: flex; }
+#composer.expanded #input-textarea { height: 100% !important; max-height: none; border-radius: 12px; }
+/* 输入区操作按钮统一 44px 圆形实底，展开钮在右上角，其余贴底 */
+#composer #input-expand-btn, #composer #deep-think-toggle,
 #composer #plus-btn, #composer #send-btn {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  position: absolute; z-index: 2;
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 50%; cursor: pointer;
 }
-#composer.mode-normal #plus-btn { display: flex; right: 4px; }
-#composer.mode-normal #input-textarea { padding-right: 96px; }
-/* 深度思考：输入框内的灯泡，点亮即开启；只在对话页（侧页发出的消息总是新对话的默认值） */
-#composer #deep-think-toggle {
-  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; right: 48px;
-  display: flex; border: 0; background: transparent; color: var(--muted); border-radius: 50%;
+#composer #input-expand-btn {
+  top: 2px; right: 4px; background: var(--panel); color: var(--muted);
 }
-#composer #deep-think-toggle.active { color: var(--accent); }
-#composer.side #deep-think-toggle { display: none; }
-#composer.side.mode-normal #input-textarea { padding-right: 52px; }
-#composer.mode-content #send-btn { display: flex; right: 4px; }
-#composer.mode-content #plus-btn { display: none; }
-/* 运行中：发送键变停止键 */
-#composer.busy #send-btn { display: flex; right: 4px; }
-#composer.busy #plus-btn { display: none; }
-#composer.mode-content #input-textarea { padding-right: 96px; }
-#composer.side.mode-content #input-textarea { padding-right: 52px; }
-#send-btn {
-  border: 0; border-radius: 50%; background: var(--accent); color: #fff;
-  width: 36px; height: 36px; cursor: pointer; align-items: center; justify-content: center;
+#composer.expanded #input-expand-btn .icon { transform: rotate(-90deg); }
+/* 右侧操作组贴底：深度思考 → ＋ → 发送 */
+#composer #deep-think-toggle, #composer #plus-btn {
+  bottom: 2px; background: var(--panel); color: var(--muted);
 }
-#send-btn .icon { width: 20px; height: 20px; }
+#composer #deep-think-toggle { right: 100px; }
+#composer #deep-think-toggle.active { color: var(--accent); background: var(--user-bubble); }
+#composer.side #deep-think-toggle, body.hide-deep-think #composer #deep-think-toggle { display: none; }
+#composer #plus-btn { right: 4px; }
+#composer.mode-content #plus-btn, #composer.busy #plus-btn { right: 52px; }
+#composer #send-btn { display: none; bottom: 2px; right: 4px; background: var(--accent); color: #fff; }
+#composer.mode-content #send-btn, #composer.busy #send-btn { display: flex; }
+#send-btn .icon { width: 22px; height: 22px; }
 #send-btn[disabled] { opacity: .5; cursor: default; }
 
 /* 设置页与设置项子页 */
@@ -643,8 +647,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 /* Settings › Personalization: what the chat shows. */
 body.hide-system .system-block,
 body.hide-thinking .reasoning-block,
-body.hide-tools .tool-call-block, body.hide-tools .tool-result-block,
-body.hide-deep-think #composer #deep-think-toggle { display: none; }
+body.hide-tools .tool-call-block, body.hide-tools .tool-result-block { display: none; }
 .theme-option {
   display: flex; align-items: center; justify-content: space-between;
   width: 100%; text-align: left;

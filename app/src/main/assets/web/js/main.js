@@ -173,6 +173,9 @@
     };
     $("create-project-btn").onclick = function () { placeholder(App.t("创建新项目未开放")); };
 
+    $("input-expand-btn").onclick = function () {
+      App.setInputExpanded(!$("composer").classList.contains("expanded"));
+    };
     $("input-textarea").oninput = App.updateComposerFromInput;
     App.bindVoiceLongPress($("input-textarea"));
     $("plus-btn").onclick = function () { App.openPanel("attachment-menu"); };

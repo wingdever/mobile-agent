@@ -299,10 +299,34 @@
     node.classList.add("mode-" + mode);
   }
 
+  function updateExpandButton() {
+    var area = $("input-textarea");
+    var style = window.getComputedStyle(area);
+    var line = parseFloat(style.lineHeight) || 24;
+    var pad = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    var lines = Math.floor((area.scrollHeight - pad) / line + 0.001);
+    var expanded = $("composer").classList.contains("expanded");
+    $("input-expand-btn").classList.toggle("hidden", !expanded && lines < 3);
+  }
+
   function autoResizeInput() {
     var area = $("input-textarea");
-    area.style.height = "auto";
-    area.style.height = Math.max(44, Math.min(area.scrollHeight, 120)) + "px";
+    if ($("composer").classList.contains("expanded")) area.style.height = "";
+    else {
+      area.style.height = "auto";
+      area.style.height = Math.max(44, Math.min(area.scrollHeight, 120)) + "px";
+    }
+    updateExpandButton();
+  }
+
+  function setInputExpanded(on) {
+    $("composer").classList.toggle("expanded", !!on);
+    var btn = $("input-expand-btn");
+    var label = on ? App.t("折叠输入区") : App.t("展开输入区");
+    btn.querySelector("use").setAttribute("href", on ? "#i-chevron" : "#i-expand");
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+    autoResizeInput();
   }
 
   function updateComposerFromInput() {
@@ -376,7 +400,8 @@
       if (e.touches) {
         owned = document.activeElement !== node;
         if (!owned) return;
-        if (e.cancelable) e.preventDefault();
+        // Keep native vertical scrolling when the text overflows the box.
+        if (e.cancelable && node.scrollHeight <= node.clientHeight + 1) e.preventDefault();
       }
       moved = false;
       var p = point(e);
@@ -584,6 +609,7 @@
   App.sendFromSidePage = sendFromSidePage;
   App.sendTranscript = sendTranscript;
   App.setComposerMode = setComposerMode;
+  App.setInputExpanded = setInputExpanded;
   App.setComposerStripCollapsed = setComposerStripCollapsed;
   App.setNewChatAgent = setNewChatAgent;
   App.syncAgentChip = syncComposerStrip;

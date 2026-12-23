@@ -204,6 +204,8 @@
     "关闭智能搜索": "Turn off web search",
     "改回自动选择": "Back to Auto",
     "收起上边栏": "Hide the top bar",
+    "展开输入区": "Expand input",
+    "折叠输入区": "Collapse input",
     "交给 ": "To ",
     "在「": "In \"",
     "」中 · ": "\" · ",

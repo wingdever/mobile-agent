@@ -246,10 +246,11 @@
 | **strip-toggle-btn?** | 上边栏右端的收起按钮，不随内容滚动 |
 | **input-bar** | 输入条，承载文本框与覆盖其上的操作按钮 |
 | **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮 |
-| **input-textarea?** | 文本输入框，高度随内容自动增长至上限；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音 |
+| **input-textarea?** | 文本输入框，高度随内容自动增长至 120px，展开态填满整个编辑层；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音 |
+| **input-expand-btn?** | 内容达 3 行时出现在输入区右上角的展开按钮，点击展开为覆盖顶栏的编辑层并切换为折叠按钮，只能手动折叠 |
 | **attachment-tag*** | 已上传附件的文件名标签，带移除按钮 |
-| **plus-btn?** | 常态下覆盖在输入框右端的添加按钮，点击展开附件菜单，长按切换 `composer-strip` 收起与展开；内容态隐藏 |
-| **send-btn?** | 内容态下覆盖在 `input-wrap` 右端的发送按钮，点击发送当前输入；生成中由 `stop-btn` 取代 |
+| **plus-btn?** | 常驻在输入框右下的添加按钮，有内容或生成中时移到发送按钮左侧；点击展开附件菜单，长按切换 `composer-strip` 收起与展开 |
+| **send-btn?** | 内容态下固定在 `input-wrap` 右下角的发送按钮，点击发送当前输入；生成中变为停止按钮 |
 | **settings-page?** | 设置页，从侧栏底边栏设置入口或个人中心进入；顶栏左角是折叠按钮 |
 | **page-topbar** | 下钻页通用顶栏：左角按钮与页标题 |
 | **settings-title** | 设置页顶栏标题「设置」 |
@@ -548,11 +549,15 @@ app-shell
 │  │  │     │  │  │  └─ strip-status-item*
 │  │  │     │  │  └─ strip-device-status?
 │  │  │     │  └─ strip-toggle-btn
-│  │  │     ├─ attachment-tag*
-│  │  │     ├─ input-wrap
-│  │  │     │  ├─ input-textarea?
-│  │  │     │  └─ send-btn?
-│  │  │     └─ plus-btn?
+│  │  │     ├─ mention-list?
+│  │  │     ├─ search-chip?
+│  │  │     ├─ attachment-tags
+│  │  │     └─ input-wrap
+│  │  │        ├─ input-textarea?
+│  │  │        ├─ input-expand-btn?
+│  │  │        ├─ deep-think-toggle
+│  │  │        ├─ plus-btn
+│  │  │        └─ send-btn?
 │  │  ├─ settings-page?
 │  │  │  ├─ page-topbar
 │  │  │  │  ├─ fold-btn
@@ -707,7 +712,7 @@ app-shell
 
 **对话**
 
-输入框两态：常态显示 `input-textarea` 与右侧 `plus-btn`，内容态隐藏 `plus-btn`、右下角出现 `send-btn`。`send-btn` 发送后清空输入并回到常态，生成中由 `stop-btn` 取代。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入。
+输入框分为常态与内容态，右侧 `deep-think-toggle`、`plus-btn`、`send-btn` 与 `input-expand-btn` 统一 44px 圆形实底按钮，底部三钮贴底对齐：常态只显示 `deep-think-toggle`（侧页隐藏）与 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
 
 - **composer-strip**：输入区顶部的单行横向滚动条，承载 `strip-agent-btn` 与 `strip-status-item`。无条目时隐藏；有条目时由用户设置（点右端收起按钮或长按 `plus-btn` 切换，状态持久化）与临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则隐藏，收起后按用户设置恢复）两层控制，隐藏时整条消失不占高度。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「交给 <名称>」或目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。点击弹出底部 `agent-picker` 选择未发送新会话的负责智能体，已开始的会话保持原智能体不变。`strip-folder-status` 在本机且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-workspace-btn` 与 `strip-device-status` 仅远程运行端显示：前者显示当前工作区名，点击上拉切换（已有会话禁用）；后者显示当前电脑名，连接失败时以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
 - **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
@@ -726,14 +731,15 @@ app-shell
 
 **附件与文件**
 
-- **plus-btn**：常态右侧的添加按钮，短按从底部展开 `attachment-menu`（图标＋文字列表行：上传图片、上传文件、拍照、语音输入、视频输入与智能搜索开关），长按切换 `composer-strip` 的收起与展开；长按产生的点击不打开菜单。
+- **plus-btn**：常驻在输入条右下的添加按钮，有内容或生成中时移到 `send-btn` 左侧；短按从底部展开 `attachment-menu`（图标＋文字列表行：上传图片、上传文件、拍照、语音输入、视频输入与智能搜索开关），长按切换 `composer-strip` 的收起与展开；长按产生的点击不打开菜单。
+- **input-expand-btn**：文本达到 3 行时出现在输入区右上角；点击给 `composer` 加上 `expanded` 态，使其绝对定位覆盖整个主舞台（含顶栏），textarea 填满可用高度并可滚动，同时隐藏 `composer-strip` 等附属条，按钮图标切换为折叠并只能再次点击收回。
 - **attachment-item** 的文件图片项：选文件后用 `FileReader.readAsDataURL` 读为 base64，经 `transport.importFile(name, data)` 导入；`BridgeTransport` 调 `window.Agent.importFile`，`HttpTransport` 以 `POST /api/import` 上传并携带文件名与 token；成功后在 `composer` 显示 `attachment-tag`。
 - **file-read-btn**：以 `fs.read` 提交 `path`，把返回的 `content` 写入 `file-content`。
 - **file-import-input**：导入本地文件到 workspace 根目录。
 
 **语音转写**
 
-- **input-textarea 长按**：按住超过 450ms 调 `recordPermission` 查权限，未授予时在 `strip-status-item` 显示引导并调 `openAppSettings`；已授权则调 `startRecording` 原生录音，显示 `voice-overlay` 计时与「松开结束，上滑取消」。移动超过阈值取消长按、保持正常输入。松开调 `stopRecording` 拿到 `audioPath`/`audioMime`/`durationMs`，依次调 `voice.create` 与 `voice.transcribe`，`strip-status-item` 显示「转写中…」，完成后弹 `voice-transcript-modal`。无论发送或取消，录音都已落库并出现在语音转写页。
+- **input-textarea 长按**：按住超过 450ms 调 `recordPermission` 查权限，未授予时在 `strip-status-item` 显示引导并调 `openAppSettings`；已授权则调 `startRecording` 原生录音，显示 `voice-overlay` 计时与「松开结束，上滑取消」。移动超过阈值取消长按、保持正常输入；未聚焦且文本超出输入框时不拦截 `touchstart`，可上下滑动查看而不聚焦、不录音。松开调 `stopRecording` 拿到 `audioPath`/`audioMime`/`durationMs`，依次调 `voice.create` 与 `voice.transcribe`，`strip-status-item` 显示「转写中…」，完成后弹 `voice-transcript-modal`。无论发送或取消，录音都已落库并出现在语音转写页。
 - **voice-transcript-modal**：`voice-transcript-input` 初始为修正文本，`voice-transcript-hint` 显示原始转录，失败时显示错误并露 `voice-transcript-retry-btn`。`voice-transcript-send-btn` 先调 `voice.update` 把框内文本写回修正文本，再关闭弹框并填入 `input-textarea` 触发发送；`voice-transcript-cancel-btn` 关闭弹框、不发消息，编辑不写回；`voice-transcript-retry-btn` 调 `voice.transcribe` 刷新弹框内容。
 - **my-voice-menu-item**：「我的」页的语音转写入口，打开 `voice-page`，以 `voice.list` 拉取录音，按 `createdAt` 倒序逐条渲染时间、时长与文本预览，空结果显 `voice-empty`。
 - **voice-item**：单条录音由 `voice-item-inner` 与右侧 `voice-delete-reveal` 组成，左滑露出 SVG 删除图标（`voice-reveal-btn`），吸附后点击弹 `confirm-modal` 二次确认（标题「删除录音」、含不可恢复警示），确认调 `voice.delete` 并刷新列表。左滑手势与灵感记忆一致（竖向滚动优先、点别处收起）；未露出时点条目打开 `voice-detail-page`，以 `voice.get` 回显原始转录（只读）、修正文本与时长，`status` 为 `error` 时露 `voice-retry-row`。
@@ -782,7 +788,7 @@ app-shell
 
 主题由 `data-theme` 决定，默认「跟随系统」按 `prefers-color-scheme` 解析为浅色或深色，选择持久化到 localStorage。浅色主题以黑白为主、蓝色为强调：背景 `#ffffff`，面板 `#f5f6f7`，边框 `#e8eaed`，主文字 `#1f2329`，次文字 `#8f959e`，强调色 `#3b6ff2`，用户气泡 `#eaf1ff`。深色主题：背景 `#101418`，面板 `#181e25`，边框 `#2a323c`，主文字 `#e6ebf0`，次文字 `#8b98a6`，强调色 `#4a86ff`，用户气泡 `#1d2733`。就绪状态色浅色 `#34b37e`、深色 `#5ad18a`。字体使用系统无衬线字体，正文 16px、辅助文字 12px。
 
-`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 高度随内容增长至上限，`send-btn` 绝对定位覆盖在其右下角。`composer-strip` 单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`attachment-menu` 为贴底上拉面板，顶部圆角，条目为 48px 高的图标＋文字列表行。`hidden` 类以 `display: none` 隐藏元素。
+`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 高度随内容增长至 120px（展开态填满编辑层），超出时可上下滑动查看，右侧三个 44px 按钮贴底对齐，`input-expand-btn` 同为 44px 位于右上角；`composer.expanded` 绝对定位覆盖主舞台并置于浮层之下。`composer-strip` 单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`attachment-menu` 为贴底上拉面板，顶部圆角，条目为 48px 高的图标＋文字列表行。`hidden` 类以 `display: none` 隐藏元素。
 
 ## 7. 文件构成与调用约束
 
