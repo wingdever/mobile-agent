@@ -203,6 +203,7 @@
     " 智能搜索：已开启": " Web search: on",
     "关闭智能搜索": "Turn off web search",
     "改回自动选择": "Back to Auto",
+    "收起上边栏": "Hide the top bar",
     "交给 ": "To ",
     "在「": "In \"",
     "」中 · ": "\" · ",

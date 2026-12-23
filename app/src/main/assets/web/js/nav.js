@@ -192,6 +192,7 @@
         editAgentId: state.editAgentId || null,
         talkItem: state.talkItem || null,
         sessionId: state.sessionId || null,
+        composerStripCollapsed: !!state.composerStripCollapsed,
         draft: $("input-textarea") ? $("input-textarea").value : ""
       };
       localStorage.setItem(UI_STATE_KEY, JSON.stringify(value));
@@ -212,6 +213,7 @@
     if ((tab === "talk" && !App.featureOn("people")) || (tab === "cloud" && !App.featureOn("files"))) tab = "chat";
     if (page === "talk-chat" && !App.featureOn("people")) page = null;
     var draft = typeof saved.draft === "string" ? saved.draft : "";
+    state.composerStripCollapsed = !!saved.composerStripCollapsed;
     // The page stays hidden (body.booting) until the saved screen is back, so
     // start-up never flashes the home composer first.
     var revealed = false;
@@ -388,6 +390,7 @@
   var PANELS = ["attachment-menu", "more-menu", "settings-panel", "files-panel"];
 
   function openPanel(id) {
+    $("overlay").classList.toggle("sheet-open", id === "attachment-menu");
     $("overlay").classList.remove("hidden");
     PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
     $(id).classList.remove("hidden");
@@ -395,6 +398,7 @@
 
   function closeOverlay() {
     $("overlay").classList.add("hidden");
+    $("overlay").classList.remove("sheet-open");
     PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
   }
 
@@ -412,6 +416,9 @@
 
     function eligible(target) {
       if (target && target.closest && target.closest("input, textarea")) return false;
+      var stripScroll = $("composer-strip-scroll");
+      if (stripScroll && stripScroll.scrollWidth > stripScroll.clientWidth + 1 &&
+          target && target.closest && target.closest("#composer-strip-scroll")) return false;
       var blockers = [
         "mermaid-viewer", "overlay", "permission-modal", "confirm-modal",
         "rename-modal", "voice-transcript-modal", "project-sheet", "session-action-sheet",

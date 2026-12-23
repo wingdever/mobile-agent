@@ -17,7 +17,11 @@
     each(".nav-item", function (node) { App.showTab(node.dataset.tab); });
     $("sidebar-search-input").oninput = App.filterConversations;
     $("router-history-btn").onclick = App.openRouterPage;
-    $("agent-chip-clear").onclick = function () { App.setNewChatAgent("auto"); };
+    $("strip-agent-btn").onclick = App.openAgentPicker;
+    $("strip-workspace-btn").onclick = function () {
+      if (!state.sessionId) App.openWorkspaceSheet();
+    };
+    $("strip-toggle-btn").onclick = function () { App.setComposerStripCollapsed(true); };
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
     // Scan pairs this phone with a computer's agent (remote.js).
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
@@ -172,6 +176,7 @@
     $("input-textarea").oninput = App.updateComposerFromInput;
     App.bindVoiceLongPress($("input-textarea"));
     $("plus-btn").onclick = function () { App.openPanel("attachment-menu"); };
+    App.bindLongPress($("plus-btn"), App.toggleComposerStrip);
     each(".attachment-item", function (node) { App.handleAttachment(node.dataset.kind); });
     $("send-btn").onclick = function () {
       if (App.onChatPage() && state.busy) App.stop();
@@ -208,6 +213,7 @@
 
   function init() {
     bindEvents();
+    App.bindComposerKeyboard();
     App.applyDisplaySettings();
     App.showAppVersion();
     App.resetSessionToggles();

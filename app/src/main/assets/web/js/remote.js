@@ -228,11 +228,13 @@
       });
     };
     banner.classList.remove("hidden");
+    syncComposer();
   }
 
   function hideBanner() {
     var banner = $("runtime-banner");
     if (banner) banner.classList.add("hidden");
+    syncComposer();
   }
 
   App.onRemoteFailure = function (error) {
@@ -469,5 +471,6 @@
   });
   App.renderRemoteSettings = renderSettings;
   App.loadRemoteWorkspaces = loadWorkspaces;
+  App.openWorkspaceSheet = openWorkspaceSheet;
   App.bindRemote = bind;
 })(window.App = window.App || {});

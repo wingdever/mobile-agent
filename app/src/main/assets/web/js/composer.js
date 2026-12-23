@@ -9,12 +9,16 @@
   /* ---------- 新对话：选择智能体 ---------- */
 
   function openAgentPicker() {
+    App.closeOverlay();
     var list = $("agent-picker-list");
     list.textContent = "";
+    var current = onChatPage()
+      ? ((state.activeWorkspacePath || state.pendingWorkspacePath) ? "workspace" : state.agentKind)
+      : state.sideAgent;
     App.pickableAgents().forEach(function (agent) {
       var kind = agent.id === "main" ? "chat" : agent.id;
       var button = document.createElement("button");
-      button.className = "agent-option" + (state.agentKind === kind ? " active" : "");
+      button.className = "agent-option" + (current === kind ? " active" : "");
       button.dataset.ui = "agent";
       button.dataset.uiKey = agent.id;
       button.innerHTML = '<svg class="icon agent-option-icon"><use/></svg>' +
@@ -62,7 +66,7 @@
       : App.isRemote() ? App.t("发给 ") + App.runtime.name + "…" : App.t("说点什么，@ 指定智能体");
     syncSearchToggle();
     App.syncSendButton();
-    syncAgentChip();
+    syncComposerStrip();
     renderMentionList();
   }
 
@@ -141,31 +145,102 @@
   function setNewChatAgent(kind) {
     if (!onChatPage()) {
       state.sideAgent = kind;
-      syncAgentChip();
+      syncComposerStrip();
       return;
     }
     state.agentKind = kind;
     $("chat-title").textContent = App.agentTitle(kind) || "Mobile Agent";
     App.syncDataPageButton();
-    syncAgentChip();
+    syncComposerStrip();
     App.persistUI();
   }
 
-  function syncAgentChip() {
-    var folder = composerFolder();
-    var label = "";
-    if (onSettingsPage()) {
-      label = ""; // the placeholder already names the app manager
-    } else if (folder) {
-      label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
-    } else if (composerIsNew() && composerAgent() !== "auto" && !(onChatPage() && state.pendingWorkspacePath)) {
-      // A folder chat always goes to the file agent; its badge already says so.
-      label = App.t("交给 ") + (App.agentTitle(composerAgent()) || "Mobile Agent");
+  var voiceStatus = "";
+  var maxViewportHeight = 0;
+  var keyboardOpen = false;
+
+  function checkKeyboard() {
+    var vv = window.visualViewport;
+    var height = Math.min(window.innerHeight || 0, vv && vv.height ? vv.height : Infinity);
+    if (height > maxViewportHeight) maxViewportHeight = height;
+    var open = maxViewportHeight > 0 && maxViewportHeight - height > 120;
+    if (open === keyboardOpen) return;
+    keyboardOpen = open;
+    syncComposerStrip();
+  }
+
+  function bindComposerKeyboard() {
+    if (window.addEventListener) window.addEventListener("resize", checkKeyboard);
+    if (window.visualViewport && window.visualViewport.addEventListener) {
+      window.visualViewport.addEventListener("resize", checkKeyboard);
     }
-    $("agent-chip").classList.toggle("hidden", !label);
-    // Only a chosen agent can be cleared; the folder and settings follow the page.
-    $("agent-chip-clear").classList.toggle("hidden", !!folder || onSettingsPage());
-    $("agent-chip-label").textContent = label;
+    checkKeyboard();
+  }
+
+  function syncComposerStrip() {
+    var folder = composerFolder();
+    var remote = App.isRemote();
+    var boundPath = onChatPage() ? (state.activeWorkspacePath || state.pendingWorkspacePath) : "";
+    var label = "";
+    var showAgent = !onSettingsPage();
+    if (folder) {
+      label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
+    } else if (showAgent) {
+      var agent = boundPath ? "workspace" : (composerIsNew() ? composerAgent() : state.agentKind);
+      label = agent && agent !== "auto"
+        ? App.t("交给 ") + (App.agentTitle(agent) || "Mobile Agent")
+        : App.t("自动选择");
+    }
+    $("strip-agent-btn").classList.toggle("hidden", !showAgent || !label);
+    $("strip-agent-label").textContent = label;
+
+    var folderStatus = $("strip-folder-status");
+    var localFolder = !remote && boundPath;
+    folderStatus.classList.toggle("hidden", !localFolder);
+    if (localFolder) folderStatus.textContent = App.t("目录 · ") + App.workspaceNameForPath(localFolder);
+
+    var workspaceBtn = $("strip-workspace-btn");
+    workspaceBtn.classList.toggle("hidden", !remote);
+    if (remote) {
+      $("strip-workspace-label").textContent =
+        App.remoteWorkspaceName(App.remoteWorkspaceId()) || App.t("电脑上还没有工作区");
+      workspaceBtn.disabled = !!state.sessionId;
+    }
+
+    var deviceStatus = $("strip-device-status");
+    deviceStatus.classList.toggle("hidden", !remote);
+    if (remote) {
+      var banner = $("runtime-banner");
+      var offline = !!banner && !banner.classList.contains("hidden");
+      deviceStatus.classList.toggle("offline", offline);
+      deviceStatus.textContent = App.runtime.name + (offline ? App.t(" 未连接") : "");
+    }
+
+    var statusBox = $("strip-status");
+    statusBox.textContent = "";
+    if (voiceStatus) {
+      var item = document.createElement("span");
+      item.className = "strip-status-item";
+      item.dataset.ui = "strip-status-item";
+      item.textContent = voiceStatus;
+      statusBox.appendChild(item);
+    }
+    statusBox.classList.toggle("hidden", !voiceStatus);
+
+    var hasItems = !$("strip-agent-btn").classList.contains("hidden") || !folderStatus.classList.contains("hidden") ||
+      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden");
+    var collapsed = !!state.composerStripCollapsed;
+    $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
+  }
+
+  function setComposerStripCollapsed(on) {
+    state.composerStripCollapsed = !!on;
+    syncComposerStrip();
+    App.persistUI();
+  }
+
+  function toggleComposerStrip() {
+    setComposerStripCollapsed(!state.composerStripCollapsed);
   }
 
   function findAgent(token) {
@@ -244,11 +319,8 @@
   }
 
   function setVoiceStatus(text) {
-    var node = $("voice-status");
-    if (!node) return;
-    if (!text) { node.classList.add("hidden"); node.textContent = ""; return; }
-    node.classList.remove("hidden");
-    node.textContent = text;
+    voiceStatus = text || "";
+    syncComposerStrip();
   }
 
   var LONG_PRESS_MS = 450;
@@ -496,6 +568,7 @@
 
   App.agentKindOf = agentKindOf;
   App.autoResizeInput = autoResizeInput;
+  App.bindComposerKeyboard = bindComposerKeyboard;
   App.bindVoiceLongPress = bindVoiceLongPress;
   App.closeTranscriptModal = closeTranscriptModal;
   App.currentMention = currentMention;
@@ -511,9 +584,12 @@
   App.sendFromSidePage = sendFromSidePage;
   App.sendTranscript = sendTranscript;
   App.setComposerMode = setComposerMode;
+  App.setComposerStripCollapsed = setComposerStripCollapsed;
   App.setNewChatAgent = setNewChatAgent;
-  App.syncAgentChip = syncAgentChip;
+  App.syncAgentChip = syncComposerStrip;
   App.syncComposer = syncComposer;
-  App.updateComposerFromInput = updateComposerFromInput;  App.syncSearchToggle = syncSearchToggle;
+  App.updateComposerFromInput = updateComposerFromInput;
+  App.syncSearchToggle = syncSearchToggle;
+  App.toggleComposerStrip = toggleComposerStrip;
   App.toggleSearch = toggleSearch;
 })(window.App = window.App || {});
