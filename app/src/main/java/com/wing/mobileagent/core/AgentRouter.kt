@@ -102,10 +102,14 @@ class AgentRouter(
                 "2. $main 是最后兜底：只有其他智能体的用途都不匹配时才选它。一般问答、闲聊或不确定，不能成为跳过已匹配专门智能体的理由。\n",
                 "2. $main is the last resort: choose it only when no other agent's purpose matches. General questions, small talk or uncertainty are not reasons to skip a matching specialized agent.\n",
             ))
+            append(tr(
+                "3. 只有一两个字的简短陈述，只要是在说用户自己的状态或动态，仍按用途匹配专门智能体（如报个状态交给日常记录），不因像打招呼而选 $main。\n",
+                "3. A very short statement about the user's own state or activity still counts as a match for the specialized agent (e.g. a status update goes to Journal); do not pick $main just because it looks like a greeting.\n",
+            ))
             if (candidates.any { it.id == operator }) {
                 append(tr(
-                    "3. 应用管家排在界面助手之前：两者都能处理时（如改设置）选管家；打开页面、回到某个会话、切换界面开关这类纯界面操作只有界面助手能做，选界面助手。\n",
-                    "3. The App Manager ranks above the UI Assistant: when both could handle a message (e.g. changing a setting), choose the manager; pure screen actions (opening a page, returning to a chat, flipping a screen switch) are only possible for the UI Assistant, so choose it for those.\n",
+                    "4. 应用管家排在界面助手之前：两者都能处理时（如改设置）选管家；打开页面、回到某个会话、切换界面开关这类纯界面操作只有界面助手能做，选界面助手。\n",
+                    "4. The App Manager ranks above the UI Assistant: when both could handle a message (e.g. changing a setting), choose the manager; pure screen actions (opening a page, returning to a chat, flipping a screen switch) are only possible for the UI Assistant, so choose it for those.\n",
                 ))
             }
             append(tr(

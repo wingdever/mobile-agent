@@ -29,6 +29,7 @@ class ModelJsonTest {
         assertTrue(prompt.contains("- main: Chat — General chat"))
         assertTrue(prompt.contains("- record: Journal — Logs everyday events"))
         assertTrue(prompt.contains("main is the last resort"))
+        assertTrue(prompt.contains("A very short statement about the user's own state"))
         assertTrue(!prompt.contains("operator"))
         // The Chinese UI gets the Chinese prompt.
         Lang.code = Lang.ZH
@@ -36,6 +37,7 @@ class ModelJsonTest {
             val zh = AgentRouter.systemPrompt(listOf(AgentProfile(id = "main", name = "对话", description = "通用对话")))
             assertTrue(zh.contains("- main：对话 — 通用对话"))
             assertTrue(zh.contains("main 是最后兜底"))
+            assertTrue(zh.contains("只有一两个字的简短陈述"))
         } finally {
             Lang.code = Lang.EN
         }
