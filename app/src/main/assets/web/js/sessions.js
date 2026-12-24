@@ -323,6 +323,7 @@
     return App.requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
+      state.pendingAgentSwitch = "";
       state.dataReturnToChat = false;
       state.returnToRouter = false;
       state.sessionId = id;
@@ -423,6 +424,7 @@
       };
     }
     resetSessionToggles();
+    state.pendingAgentSwitch = "";
     state.dataReturnToChat = false;
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";

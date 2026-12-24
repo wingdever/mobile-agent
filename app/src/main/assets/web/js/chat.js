@@ -20,6 +20,21 @@
   function send() {
     if (!App.onChatPage()) { App.sendFromSidePage(); return; }
     if (state.busy) return;
+    // Switching the agent in an open session applies on the next send: start a
+    // fresh chat so this message goes through the new agent's path (session,
+    // UI command or auto routing) instead of the old session.
+    if (state.pendingAgentSwitch) {
+      var switched = state.pendingAgentSwitch;
+      var draft = $("input-textarea").value;
+      state.pendingAgentSwitch = "";
+      App.newSession();
+      state.agentKind = switched;
+      $("chat-title").textContent = App.agentTitle(switched) || "Mobile Agent";
+      $("input-textarea").value = draft;
+      App.updateComposerFromInput();
+      App.syncDataPageButton();
+      App.syncAgentChip();
+    }
     var text = $("input-textarea").value.trim();
     if (!state.sessionId && !state.messages.length) {
       var mention = /^@(\S+)\s+([\s\S]+)$/.exec(text);

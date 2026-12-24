@@ -145,6 +145,7 @@
       syncComposerStrip();
       return;
     }
+    if (state.sessionId || state.messages.length) state.pendingAgentSwitch = kind;
     state.agentKind = kind;
     $("chat-title").textContent = App.agentTitle(kind) || "Mobile Agent";
     App.syncDataPageButton();

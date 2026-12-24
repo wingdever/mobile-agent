@@ -42,6 +42,7 @@
     deepThink: false,
     search: false,
     composerStripCollapsed: true,
+    pendingAgentSwitch: "",
     mermaidSource: "",
     mermaidViewerSource: false,
     diagramKind: "mermaid",
