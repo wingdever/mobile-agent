@@ -21,7 +21,6 @@
     $("strip-workspace-btn").onclick = function () {
       if (!state.sessionId) App.openWorkspaceSheet();
     };
-    $("strip-toggle-btn").onclick = function () { App.setComposerStripCollapsed(true); };
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
     // Scan pairs this phone with a computer's agent (remote.js).
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
@@ -155,7 +154,6 @@
     bindToggle("deep-think-toggle", "deepThink");
     // 智能搜索未接入联网搜索工具：置灰禁用，点击提示。
     $("smart-search-toggle").onclick = App.toggleSearch;
-    $("search-chip-clear").onclick = App.toggleSearch;
     $("workstation-btn").onclick = function (event) {
       event.stopPropagation();
       $("workstation-menu").classList.toggle("hidden");
@@ -178,9 +176,8 @@
     };
     $("input-textarea").oninput = App.updateComposerFromInput;
     App.bindVoiceLongPress($("input-textarea"));
-    $("plus-btn").onclick = function () { App.openPanel("attachment-menu"); };
-    App.bindLongPress($("plus-btn"), App.toggleComposerStrip);
-    each(".attachment-item", function (node) { App.handleAttachment(node.dataset.kind); });
+    $("plus-btn").onclick = App.toggleComposerStrip;
+    each("#composer-strip-scroll [data-kind]", function (node) { App.handleAttachment(node.dataset.kind); });
     $("send-btn").onclick = function () {
       if (App.onChatPage() && state.busy) App.stop();
       else if (App.onChatPage()) App.send();

@@ -547,12 +547,6 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   font-size: 13px; white-space: nowrap;
 }
 .strip-status-item.offline { color: var(--danger); }
-#composer #strip-toggle-btn {
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px; flex: none;
-  padding: 0; justify-content: center; align-items: center;
-  border: 0; background: transparent; color: var(--muted); cursor: pointer;
-}
-#strip-toggle-btn .icon { transform: rotate(-90deg); }
 #composer.side #deep-think-toggle, body.hide-deep-think #composer #deep-think-toggle { display: none; }
 /* @ 指定智能体 */
 #mention-list {
@@ -574,12 +568,6 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 .memory-item .field { flex: 1; margin: 0; }
 .memory-add { margin-top: 12px; gap: 8px; }
 .memory-add .field { flex: 1; margin: 0; }
-#search-chip {
-  display: inline-flex; align-self: flex-start; align-items: center; gap: 4px;
-  border-radius: 14px; background: var(--panel); color: var(--accent);
-  font-size: 13px; padding-left: 10px;
-}
-#composer #search-chip .icon-btn { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
 #attachment-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .attachment-tag { border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; font-size: 12px; background: var(--panel); cursor: pointer; }
 /* 输入条：文本框与底部对齐的操作按钮，＋ 常驻，有内容或生成中时发送占最右。 */
@@ -592,10 +580,13 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   background: var(--bg); color: var(--text);
 }
 #composer.side #input-textarea { padding-right: 104px; }
+#composer.keyboard-open #input-textarea { padding-right: 48px; }
+#composer.expanded #plus-btn, #composer.no-tools #plus-btn,
+#composer.no-tools #composer-strip-scroll > button { display: none; }
 /* 展开态：覆盖整个主舞台（含顶栏），输入区填满可用高度 */
 #composer.expanded { position: absolute; inset: 0; z-index: 26; background: var(--bg); }
 #composer.expanded #composer-strip, #composer.expanded #mention-list,
-#composer.expanded #search-chip, #composer.expanded #attachment-tags { display: none; }
+#composer.expanded #attachment-tags { display: none; }
 #composer.expanded #input-bar, #composer.expanded #input-wrap { flex: 1; min-height: 0; display: flex; }
 #composer.expanded #input-textarea { height: 100% !important; max-height: none; border-radius: 12px; }
 /* 输入区操作按钮统一 36px 圆形实底，与 36px 上边栏同高；展开钮在右上角，其余贴底 */
@@ -666,21 +657,6 @@ body.hide-tools .tool-call-block, body.hide-tools .tool-result-block { display: 
   background: var(--bg); border-radius: 12px; padding: 18px;
 }
 #overlay > div h3 { margin: 0 0 10px; font-size: 17px; }
-#overlay.sheet-open { padding: 0; align-items: flex-end; }
-#attachment-menu {
-  width: min(560px, 100%); margin: 0 auto; max-height: 80vh; overflow-y: auto;
-  background: var(--bg); border-radius: 16px 16px 0 0;
-  padding: 6px 0 calc(6px + env(safe-area-inset-bottom, 0px));
-}
-#attachment-menu button {
-  display: flex; align-items: center; gap: 12px;
-  width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line);
-  background: transparent; color: var(--text);
-  padding: 0 20px; cursor: pointer; min-height: 48px; font-size: inherit;
-}
-#attachment-menu button:last-child { border-bottom: 0; }
-#attachment-menu .icon { width: 20px; height: 20px; flex: none; color: var(--muted); }
-#attachment-menu button.active, #attachment-menu button.active .icon { color: var(--accent); }
 #serving-row { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); }
 #serving-row label { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
 #serving-row input { width: auto; }

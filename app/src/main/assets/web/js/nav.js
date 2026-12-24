@@ -213,7 +213,7 @@
     if ((tab === "talk" && !App.featureOn("people")) || (tab === "cloud" && !App.featureOn("files"))) tab = "chat";
     if (page === "talk-chat" && !App.featureOn("people")) page = null;
     var draft = typeof saved.draft === "string" ? saved.draft : "";
-    state.composerStripCollapsed = !!saved.composerStripCollapsed;
+    state.composerStripCollapsed = saved.composerStripCollapsed !== false;
     // The page stays hidden (body.booting) until the saved screen is back, so
     // start-up never flashes the home composer first.
     var revealed = false;
@@ -387,10 +387,9 @@
 
   /* ---------- 弹层 ---------- */
 
-  var PANELS = ["attachment-menu", "more-menu", "settings-panel", "files-panel"];
+  var PANELS = ["more-menu", "settings-panel", "files-panel"];
 
   function openPanel(id) {
-    $("overlay").classList.toggle("sheet-open", id === "attachment-menu");
     $("overlay").classList.remove("hidden");
     PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
     $(id).classList.remove("hidden");
@@ -398,7 +397,6 @@
 
   function closeOverlay() {
     $("overlay").classList.add("hidden");
-    $("overlay").classList.remove("sheet-open");
     PANELS.forEach(function (name) { $(name).classList.add("hidden"); });
   }
 

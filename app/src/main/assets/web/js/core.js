@@ -41,6 +41,7 @@
     model: "",
     deepThink: false,
     search: false,
+    composerStripCollapsed: true,
     mermaidSource: "",
     mermaidViewerSource: false,
     diagramKind: "mermaid",

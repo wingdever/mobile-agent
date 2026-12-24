@@ -199,9 +199,6 @@
 | **more-btn** | 聊天页顶栏三个点按钮：在按钮正下方下拉 `more-menu` |
 | **confirm-modal?** | 删除会话或笔记的二次确认弹层：标题取 `confirm-title`，正文含目标名称与不可恢复警示，取消/删除按钮 |
 | **rename-modal?** | 重命名会话的弹层：标题输入框与取消/保存按钮 |
-| **mode-bar?** | 功能开关栏：深度思考与智能搜索两个图标开关 |
-| **mode-switches** | 模式栏的功能开关容器 |
-| **smart-search-toggle** | 智能搜索开关，因未接入联网搜索工具而置灰禁用，点击提示未接入 |
 | **tool-call-block*** | 助手消息的单个工具调用折叠区：工具名、参数与结果，默认折叠；按 wait/on/over 三态以颜色区分 |
 | **message-list** | 消息滚动区 |
 | **welcome-state?** | 新会话空态：形象头像、标语、提示 |
@@ -234,22 +231,23 @@
 | **create-project-btn** | 创建新项目按钮 |
 | **project-sheet-close** | 关闭项目列表 |
 | **composer** | 底部输入区，按输入方式呈现常态与内容态两种状态 |
-| **composer-strip?** | 输入区顶部的单行横向滚动条，承载 Agent 选择、深度思考开关与状态提示；无条目、键盘弹出或手动收起时隐藏 |
-| **composer-strip-scroll** | 上边栏的横向滚动容器，条目不换行 |
+| **composer-strip?** | 输入区顶部的单行横向滚动工具条，承载 Agent 选择、深度思考、智能搜索、附件入口与状态提示；默认收起，单击 `plus-btn` 切换，键盘弹出或展开输入区时隐藏 |
+| **composer-strip-scroll** | 工具条的横向滚动容器，条目不换行 |
 | **strip-agent-btn?** | Agent 选择入口，显示「自动选择」「交给 <名称>」或目录绑定文案；点击弹出底部 `agent-picker` |
-| **deep-think-toggle?** | 深度思考开关，默认启用并高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链；侧页或隐藏开关设置下不显示，随上边栏一起收起 |
+| **deep-think-toggle?** | 深度思考开关，默认启用并高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链；侧页或隐藏开关设置下不显示 |
+| **smart-search-toggle?** | 智能搜索开关，点击检查联网 provider 后启用并高亮；设置页不显示 |
+| **attach*** | 工具条附件入口：`image`「图片」、`file`「文件」、`camera`「拍照」、`voice`「语音」、`video`「视频」，图标＋短文案胶囊；设置页不显示 |
 | **strip-folder-status?** | 本机绑定目录会话的当前操作目录提示，文案为「目录 · <目录名>」，只读 |
 | **strip-workspace-btn?** | 远程运行端的工作区目录选择，显示当前工作区名，点击弹出「电脑上的工作区」面板；已有会话中禁用 |
 | **strip-status?** | 状态提示容器 |
 | **strip-status-item*** | 单条状态提示，如「转写中…」「需要麦克风权限，点输入框开启」 |
 | **strip-device-status?** | 远程运行端的设备状态提示，显示当前电脑名，未连接时追加「未连接」 |
-| **strip-toggle-btn?** | 上边栏右端的收起按钮，不随内容滚动 |
 | **input-bar** | 输入条，承载文本框与覆盖其上的操作按钮 |
 | **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮 |
 | **input-textarea?** | 文本输入框，空态提示「说点什么」，高度随内容自动增长至 120px，展开态填满整个编辑层；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音 |
 | **input-expand-btn?** | 内容达 3 行时出现在输入区右上角的展开按钮，点击展开为覆盖顶栏的编辑层并切换为折叠按钮，只能手动折叠 |
 | **attachment-tag*** | 已上传附件的文件名标签，带移除按钮 |
-| **plus-btn?** | 常驻在输入框右下的添加按钮，有内容或生成中时移到发送按钮左侧；点击展开附件菜单，长按切换 `composer-strip` 收起与展开 |
+| **plus-btn?** | 输入条右下的工具条开关，单击切换 `composer-strip` 显隐并在 ＋ / × 图标间切换；有内容或生成中时移到发送按钮左侧，键盘弹出、展开输入区与设置页隐藏 |
 | **send-btn?** | 内容态下固定在 `input-wrap` 右下角的发送按钮，点击发送当前输入；生成中变为停止按钮 |
 | **settings-page?** | 设置页，从侧栏底边栏设置入口或个人中心进入；顶栏左角是折叠按钮 |
 | **page-topbar** | 下钻页通用顶栏：左角按钮与页标题 |
@@ -285,8 +283,6 @@
 | **footer-scan-btn** | 侧栏底边栏的扫码按钮：扫电脑上 agent 显示的配对二维码，与电脑配对 |
 | **notification-btn** | 侧栏底边栏的通知按钮：打开通知设置（设置 › 社交 › 通知，`talk.js` renderNotify）：总开关、私聊、我发帖的群组、只读的群组、加入申请、不显示内容，开关带 `data-ui="notify-<键>"` |
 | **overlay?** | 弹层容器，覆盖当前页面 |
-| **attachment-menu?** | 底部上拉附件面板：上传图片、上传文件、拍照、语音输入、视频输入与智能搜索开关，统一为图标＋文字的列表行 |
-| **attachment-item*** | 单个附件类型入口 |
 | **more-menu?** | 聊天页 `more-btn` 正下方的下拉菜单：重命名、删除（与标题下拉同一批 `session-menu-item`）；点菜单外收起 |
 | **settings-panel?** | provider 配置的高级 JSON 编辑面板，从 provider 子页的「高级：编辑当前 JSON」进入，类别由当前子页决定 |
 | **providers-input** | 当前类别的 provider 配置 JSON 数组；类别由 `provider-type-select` 选择（llm/asr/t9n） |
@@ -511,10 +507,6 @@ app-shell
 │  │  │  │  ├─ remote-chip?
 │  │  │  │  ├─ speak-toggle
 │  │  │  │  └─ more-btn
-│  │  │  ├─ mode-bar?
-│  │  │  │  └─ mode-switches
-│  │  │  │     ├─ deep-think-toggle
-│  │  │  │     └─ smart-search-toggle
 │  │  │  ├─ message-list
 │  │  │  │  ├─ welcome-state?
 │  │  │  │  │  ├─ welcome-avatar
@@ -541,17 +533,17 @@ app-shell
 │  │  │  │     └─ workstation-option*
 │  │  │  └─ composer
 │  │  │     ├─ composer-strip?
-│  │  │     │  ├─ composer-strip-scroll
-│  │  │     │  │  ├─ strip-agent-btn?
-│  │  │     │  │  ├─ deep-think-toggle?
-│  │  │     │  │  ├─ strip-folder-status?
-│  │  │     │  │  ├─ strip-workspace-btn?
-│  │  │     │  │  ├─ strip-status?
-│  │  │     │  │  │  └─ strip-status-item*
-│  │  │     │  │  └─ strip-device-status?
-│  │  │     │  └─ strip-toggle-btn
+│  │  │     │  └─ composer-strip-scroll
+│  │  │     │     ├─ strip-agent-btn?
+│  │  │     │     ├─ deep-think-toggle?
+│  │  │     │     ├─ smart-search-toggle?
+│  │  │     │     ├─ attach*
+│  │  │     │     ├─ strip-folder-status?
+│  │  │     │     ├─ strip-workspace-btn?
+│  │  │     │     ├─ strip-status?
+│  │  │     │     │  └─ strip-status-item*
+│  │  │     │     └─ strip-device-status?
 │  │  │     ├─ mention-list?
-│  │  │     ├─ search-chip?
 │  │  │     ├─ attachment-tags
 │  │  │     └─ input-wrap
 │  │  │        ├─ input-textarea?
@@ -588,9 +580,6 @@ app-shell
 │        ├─ nav-icon
 │        └─ nav-label
 ├─ overlay?
-│  ├─ attachment-menu?
-│  │  ├─ attachment-item*
-│  │  └─ smart-search-toggle
 │  ├─ settings-panel?
 │  │  ├─ providers-input
 │  │  ├─ save-config-btn
@@ -712,13 +701,13 @@ app-shell
 
 **对话**
 
-输入框分为常态与内容态，右侧 `deep-think-toggle`、`plus-btn`、`send-btn` 与 `input-expand-btn` 统一 44px 圆形实底按钮，底部三钮贴底对齐：常态只显示 `deep-think-toggle`（侧页隐藏）与 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
+输入框分为常态与内容态，右侧 `plus-btn`、`send-btn` 与 `input-expand-btn` 为 36px 圆形实底按钮，单行时上下各留 4px 居中、多行时贴底：常态只显示 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留。键盘弹出时 `plus-btn` 隐藏且输入框右侧留白收窄至 48px，展开输入区时 `plus-btn` 隐藏。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
 
-- **composer-strip**：输入区顶部的单行横向滚动条，承载 `strip-agent-btn` 与 `strip-status-item`。无条目时隐藏；有条目时由用户设置（点右端收起按钮或长按 `plus-btn` 切换，状态持久化）与临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则隐藏，收起后按用户设置恢复）两层控制，隐藏时整条消失不占高度。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「交给 <名称>」或目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。点击弹出底部 `agent-picker` 选择未发送新会话的负责智能体，已开始的会话保持原智能体不变。`strip-folder-status` 在本机且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-workspace-btn` 与 `strip-device-status` 仅远程运行端显示：前者显示当前工作区名，点击上拉切换（已有会话禁用）；后者显示当前电脑名，连接失败时以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
+- **composer-strip**：输入区顶部的单行横向滚动工具条，默认收起，单击 `plus-btn` 切换（＋ ↔ ×，状态持久化），依次承载 `strip-agent-btn`、`deep-think-toggle`、`smart-search-toggle`、五个附件入口与状态条目。用户展开后由临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则工具条与 `plus-btn` 同时隐藏、输入框右留白收窄至 48px，收起后按用户设置恢复）与展开输入区覆盖。设置页不显示 `plus-btn` 与按钮类条目，只有状态项时可显。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「交给 <名称>」或目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。点击弹出底部 `agent-picker` 选择未发送新会话的负责智能体，已开始的会话保持原智能体不变。`strip-folder-status` 在本机且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-workspace-btn` 与 `strip-device-status` 仅远程运行端显示：前者显示当前工作区名，点击上拉切换（已有会话禁用）；后者显示当前电脑名，连接失败时以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
 - **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
 - **speak-toggle**：聊天页顶栏的数据管理入口，按当前会话身份切换图标与文案，并在会话身份或工作区路径变化时同步。ideas-agent 显示灯泡图标并打开灵感记忆页，record-agent 显示记录图标并打开日常记录页，todo-agent 显示勾选图标并打开待办页，workspace-agent 显示文件夹图标并切到云盘「设备目录」子页；普通对话隐藏该按钮。经此入口进入数据页时记下返回目标，该页的返回按钮或系统返回键回到原会话的聊天页，而非标签页列表；打开其它会话、新建会话或切换标签时清除该目标。单条助手消息的语音播放由操作行的 `speak-btn` 承担。
 - **reasoning-collapse-btn**：思考块展开后显示在内容右下角，点击折叠该块并同步把消息的展开状态置为折叠，流式重绘不再重新展开；点击横栏摘要仍可再次展开。
-- **smart-search-toggle**：因未接入联网搜索工具而置灰禁用，点击提示「智能搜索暂未接入」，不写入 `search` 参数、不改变状态。
+- **smart-search-toggle**：工具条内的智能搜索开关，点击先查可用的联网 provider，未配置则提示「先添加一个联网服务并填写 API Key」并打开 Provider 配置；启用后高亮并置 `aria-pressed="true"`，在 `control.catalog` 列出时 `chat.send` 携带 `search` 参数。
 - **workstation-btn**：展开 `workstation-menu`，在移动端与云端之间切换，当前项高亮；点击菜单外区域收起。
 - **project-btn**：上拉 `project-sheet` 显示项目列表；`create-project-btn` 为创建新项目入口（当前为提示占位），`project-sheet-close` 或遮罩点击收起。
 - **input-textarea**：Enter 换行，不触发发送；发送仅通过 `send-btn`；长按录音见「语音转写」小节。
@@ -731,9 +720,9 @@ app-shell
 
 **附件与文件**
 
-- **plus-btn**：常驻在输入条右下的添加按钮，有内容或生成中时移到 `send-btn` 左侧；短按从底部展开 `attachment-menu`（图标＋文字列表行：上传图片、上传文件、拍照、语音输入、视频输入与智能搜索开关），长按切换 `composer-strip` 的收起与展开；长按产生的点击不打开菜单。
-- **input-expand-btn**：文本达到 3 行时出现在输入区右上角；点击给 `composer` 加上 `expanded` 态，使其绝对定位覆盖整个主舞台（含顶栏），textarea 填满可用高度并可滚动，同时隐藏 `composer-strip` 等附属条，按钮图标切换为折叠并只能再次点击收回。
-- **attachment-item** 的文件图片项：选文件后用 `FileReader.readAsDataURL` 读为 base64，经 `transport.importFile(name, data)` 导入；`BridgeTransport` 调 `window.Agent.importFile`，`HttpTransport` 以 `POST /api/import` 上传并携带文件名与 token；成功后在 `composer` 显示 `attachment-tag`。
+- **plus-btn**：常驻在输入条右下的工具条开关，单击切换 `composer-strip` 显隐并在 `#i-plus` / `#i-close` 间切换图标；有内容或生成中时移到 `send-btn` 左侧，键盘弹出、展开输入区与设置页隐藏。
+- **input-expand-btn**：文本达到 3 行时出现在输入区右上角；点击给 `composer` 加上 `expanded` 态，使其绝对定位覆盖整个主舞台（含顶栏），textarea 填满可用高度并可滚动，同时隐藏 `composer-strip` 与 `plus-btn`，按钮图标切换为折叠并只能再次点击收回。
+- **attach** 的文件图片项：选文件后用 `FileReader.readAsDataURL` 读为 base64，经 `transport.importFile(name, data)` 导入；`BridgeTransport` 调 `window.Agent.importFile`，`HttpTransport` 以 `POST /api/import` 上传并携带文件名与 token；成功后在 `composer` 显示 `attachment-tag`。
 - **file-read-btn**：以 `fs.read` 提交 `path`，把返回的 `content` 写入 `file-content`。
 - **file-import-input**：导入本地文件到 workspace 根目录。
 
@@ -782,13 +771,13 @@ app-shell
 
 `sidebar` 默认宽度为零并隐藏，顶栏 `fold-btn` 打开或主视图右滑后占据视口左侧，宽度取视口的 80% 与 320px 的较小值；`main-stage` 同步向右平移同样的距离，仅露出一条窄边，`edge-toggle-btn` 固定在该露出边上。`sidebar-scrim` 覆盖主舞台，层级高于页面内容且低于 `edge-toggle-btn`，使主视图元素不可点击；点击蒙版、露出边上的按钮或在侧栏上左滑均收起侧栏、主舞台复位。侧栏打开时主视图不被覆盖而是被推到一侧；手势拖动期间 `#sidebar` 与 `#main-stage` 取消 transition 以跟手，松手后恢复 .2s 动画吸附到开或合的终态。`overlay` 覆盖 `main-stage`，层级高于主舞台；`mermaid-viewer` 覆盖整个视口、层级高于 `overlay`；`permission-modal` 覆盖整个视口且层级最高。
 
-用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；展开后内容右下角显示向上箭头形收起按钮，点击即折叠。当前最后一条助手消息生成中且该块折叠时，摘要显示旋转图标与「思考中…」，生成结束后恢复普通摘要。`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能，轮次完成后才渲染。笔记条目的内层用 `transform` 跟随左滑平移，右侧删除动作层以危险色铺底；旋转图标由 `@keyframes spin` 驱动。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn` 为 36px 紧凑样式。
+用户消息右对齐蓝底气泡、纯文本；助手消息占满内容宽度、左对齐且不加气泡，按 GFM Markdown 渲染：`marked` 解析、`DOMPurify` 净化，支持表格、代码块、`mermaid` 代码块与 `svg` 代码块（后者经 DOMPurify 净化后直接渲染为 SVG，保留 SMIL 与 CSS 动画，插入可见容器后重置 SMIL 时间线以确保启动；禁止脚本与 foreignObject，并移除针对 href/on* 属性的动画）；两类图表块均带工具栏，可切换源码/图像、复制源码、放大到 `mermaid-viewer` 全屏查看；流式期间只周期性重绘文本，生成完成后再渲染图表，库缺失时降级为纯文本。`reasoning-block` 用 `<details>` 呈现，默认折叠，点击摘要展开，展开状态在流式重绘间保持；展开后内容右下角显示向上箭头形收起按钮，点击即折叠。当前最后一条助手消息生成中且该块折叠时，摘要显示旋转图标与「思考中…」，生成结束后恢复普通摘要。`assistant-actions` 全部用 SVG 图标按钮，以 `title` 标注功能，轮次完成后才渲染。笔记条目的内层用 `transform` 跟随左滑平移，右侧删除动作层以危险色铺底；旋转图标由 `@keyframes spin` 驱动。主要可点击元素的最小触控高度不低于 44px；入口栏的 `entry-btn`、输入区操作按钮与工具条条目为 36px 紧凑样式。
 
 ## 6. 元素样式
 
 主题由 `data-theme` 决定，默认「跟随系统」按 `prefers-color-scheme` 解析为浅色或深色，选择持久化到 localStorage。浅色主题以黑白为主、蓝色为强调：背景 `#ffffff`，面板 `#f5f6f7`，边框 `#e8eaed`，主文字 `#1f2329`，次文字 `#8f959e`，强调色 `#3b6ff2`，用户气泡 `#eaf1ff`。深色主题：背景 `#101418`，面板 `#181e25`，边框 `#2a323c`，主文字 `#e6ebf0`，次文字 `#8b98a6`，强调色 `#4a86ff`，用户气泡 `#1d2733`。就绪状态色浅色 `#34b37e`、深色 `#5ad18a`。字体使用系统无衬线字体，正文 16px、辅助文字 12px。
 
-`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 高度随内容增长至 120px（展开态填满编辑层），超出时可上下滑动查看，右侧三个 44px 按钮贴底对齐，`input-expand-btn` 同为 44px 位于右上角；`composer.expanded` 绝对定位覆盖主舞台并置于浮层之下。`composer-strip` 单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`attachment-menu` 为贴底上拉面板，顶部圆角，条目为 48px 高的图标＋文字列表行。`hidden` 类以 `display: none` 隐藏元素。
+`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 单行高 44px、高度随内容增长至 120px（展开态填满编辑层），超出时可上下滑动查看，右侧 `plus-btn` 与 `send-btn` 为 36px 圆形实底、`input-expand-btn` 同为 36px 位于右上角；`composer.expanded` 绝对定位覆盖主舞台并置于浮层之下。`composer-strip` 默认收起，单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`hidden` 类以 `display: none` 隐藏元素。
 
 ## 7. 文件构成与调用约束
 
@@ -835,8 +824,8 @@ app-shell
 - 会话列表能列出会话，点击后进入聊天页并恢复历史消息。
 - 新会话显示空态与推荐问题，点击推荐问题可直接发送。
 - 输入区上方入口栏含工作站（电脑图标）与项目（文件夹图标）；工作站可切换移动端/云端并高亮当前项，项目上拉列表并含创建新项目。
-- 输入框常态右侧只有添加按钮；输入内容后添加按钮隐藏、右下角输入框内出现覆盖其上的发送按钮；输入框高度随内容增长至上限；回车只换行不发送，发送仅通过发送按钮；短按输入框保持正常文本输入，长按超过阈值触发录音。
-- 上边栏深度思考默认高亮启用、可点击切换，切换会话后重置回启用；智能搜索置灰禁用，点击提示未接入。
+- 输入框常态右侧只有工具条开关；输入内容后开关移到右下角发送按钮左侧；输入框高度随内容增长至上限；回车只换行不发送，发送仅通过发送按钮；短按输入框保持正常文本输入，长按超过阈值触发录音。
+- 工具条默认收起，单击工具条开关展开并切换图标，展开后点深度思考默认高亮启用、可点击切换，切换会话后重置回启用；点智能搜索检查联网 provider 后启用并高亮。
 - 深度思考默认启用产生 `reasoning` 事件（思考块）；关闭时不产生思维链。
 - 展开思考块后内容右下角出现收起按钮，点击即折叠且流式重绘不再自动展开；点击横栏摘要仍可再次展开。
 - 一个 turn 内多步工具调用时，各步消息连续排列、不渲染分隔线或步次标签；操作行在轮次完成后才出现在最后一条助手消息，生成中该位置为空。工具调用块默认折叠，并以颜色区分 wait（灰）/on（高亮）/over（常规）：模型一次返回全部调用时先全部置 wait，随后逐个 on→over，其余保持 wait。

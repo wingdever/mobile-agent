@@ -60,6 +60,7 @@
     var show = onChatPage() || (onSettingsPage() && !App.isRemote()) || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
+    $("composer").classList.toggle("no-tools", onSettingsPage());
     $("input-textarea").placeholder = onSettingsPage()
       ? App.t("问问应用管家…")
       : App.t("说点什么");
@@ -118,12 +119,9 @@
     var row = $("smart-search-toggle");
     row.classList.toggle("active", on);
     row.setAttribute("aria-pressed", on ? "true" : "false");
-    row.lastChild.textContent = on ? App.t(" 智能搜索：已开启") : App.t(" 智能搜索");
-    $("search-chip").classList.toggle("hidden", !(on && onChatPage()));
   }
 
   function toggleSearch() {
-    App.closeOverlay();
     if (state.search) { state.search = false; syncSearchToggle(); return; }
     call("config.providers.get", { type: "web" }).then(function (result) {
       var usable = ((result && result.providers) || []).some(function (p) {
@@ -226,12 +224,18 @@
     }
     statusBox.classList.toggle("hidden", !voiceStatus);
 
-    var deepThinkVisible = onChatPage() && !document.body.classList.contains("hide-deep-think");
-    var hasItems = !$("strip-agent-btn").classList.contains("hidden") || !folderStatus.classList.contains("hidden") ||
-      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden") ||
-      deepThinkVisible;
     var collapsed = !!state.composerStripCollapsed;
+    var hasItems = !onSettingsPage() || !folderStatus.classList.contains("hidden") ||
+      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden");
     $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
+
+    $("composer").classList.toggle("keyboard-open", keyboardOpen);
+    var plus = $("plus-btn");
+    plus.classList.toggle("hidden", keyboardOpen);
+    plus.querySelector("use").setAttribute("href", collapsed ? "#i-plus" : "#i-close");
+    var plusLabel = collapsed ? App.t("展开工具条") : App.t("收起工具条");
+    plus.setAttribute("aria-label", plusLabel);
+    plus.title = plusLabel;
   }
 
   function setComposerStripCollapsed(on) {
@@ -580,7 +584,6 @@
   }
 
   function handleAttachment(kind) {
-    App.closeOverlay();
     if (kind === "file" || kind === "image") {
       $("file-import-input").click();
     } else if (kind === "voice") {

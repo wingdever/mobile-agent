@@ -554,21 +554,25 @@
         <div id="composer-strip-scroll" data-ui="composer-strip-scroll">
           <button id="strip-agent-btn" class="strip-chip hidden" data-ui="strip-agent"><svg class="icon small"><use href="#i-sparkle"/></svg><span id="strip-agent-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <button id="deep-think-toggle" class="strip-chip feature-toggle" aria-pressed="false" aria-label="深度思考" title="深度思考"><svg class="icon small"><use href="#i-bulb"/></svg></button>
+          <button id="smart-search-toggle" class="strip-chip feature-toggle" aria-pressed="false" aria-label="智能搜索" title="智能搜索" data-ui="smart-search"><svg class="icon small"><use href="#i-globe"/></svg><span>智能搜索</span></button>
+          <button class="strip-chip" data-kind="image" data-ui="attach" data-ui-key="image"><svg class="icon small"><use href="#i-image"/></svg><span>图片</span></button>
+          <button class="strip-chip" data-kind="file" data-ui="attach" data-ui-key="file"><svg class="icon small"><use href="#i-file"/></svg><span>文件</span></button>
+          <button class="strip-chip" data-kind="camera" data-ui="attach" data-ui-key="camera"><svg class="icon small"><use href="#i-camera"/></svg><span>拍照</span></button>
+          <button class="strip-chip" data-kind="voice" data-ui="attach" data-ui-key="voice"><svg class="icon small"><use href="#i-mic"/></svg><span>语音</span></button>
+          <button class="strip-chip" data-kind="video" data-ui="attach" data-ui-key="video"><svg class="icon small"><use href="#i-video"/></svg><span>视频</span></button>
           <div id="strip-folder-status" class="strip-status-item hidden" data-ui="strip-folder-status"></div>
           <button id="strip-workspace-btn" class="strip-chip hidden" data-ui="strip-workspace"><svg class="icon small"><use href="#i-folder"/></svg><span id="strip-workspace-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <div id="strip-status" class="hidden" data-ui="strip-status"></div>
           <div id="strip-device-status" class="strip-status-item hidden" data-ui="strip-device-status"></div>
         </div>
-        <button id="strip-toggle-btn" class="icon-btn" aria-label="收起上边栏" data-ui="strip-toggle"><svg class="icon small"><use href="#i-chevron"/></svg></button>
       </div>
       <div id="mention-list" class="hidden" data-ui="mention-list"></div>
-      <div id="search-chip" class="hidden"><svg class="icon small"><use href="#i-globe"/></svg><span>智能搜索</span><button id="search-chip-clear" class="icon-btn" aria-label="关闭智能搜索"><svg class="icon small"><use href="#i-close"/></svg></button></div>
       <div id="attachment-tags"></div>
       <div id="input-bar" data-ui="">
         <div id="input-wrap" data-ui="">
           <textarea id="input-textarea" rows="1" placeholder="说点什么"></textarea>
           <button id="input-expand-btn" class="hidden" aria-label="展开输入区" data-ui="input-expand"><svg class="icon"><use href="#i-expand"/></svg></button>
-          <button id="plus-btn" class="icon-btn" aria-label="添加文件"><svg class="icon"><use href="#i-plus"/></svg></button>
+          <button id="plus-btn" class="icon-btn" aria-label="展开工具条" data-ui="plus"><svg class="icon"><use href="#i-plus"/></svg></button>
           <button id="send-btn" aria-label="发送"><svg class="icon"><use href="#i-send"/></svg></button>
         </div>
       </div>
@@ -576,14 +580,6 @@
   </div>
 
   <div id="overlay" class="hidden" data-ui-layer="overlay">
-    <div id="attachment-menu" class="hidden">
-      <button class="attachment-item" data-kind="image" data-ui="attach" data-ui-key="image"><svg class="icon"><use href="#i-image"/></svg><span>上传图片</span></button>
-      <button class="attachment-item" data-kind="file" data-ui="attach" data-ui-key="file"><svg class="icon"><use href="#i-file"/></svg><span>上传文件</span></button>
-      <button class="attachment-item" data-kind="camera" data-ui="attach" data-ui-key="camera"><svg class="icon"><use href="#i-camera"/></svg><span>拍照</span></button>
-      <button class="attachment-item" data-kind="voice" data-ui="attach" data-ui-key="voice"><svg class="icon"><use href="#i-mic"/></svg><span>语音输入</span></button>
-      <button class="attachment-item" data-kind="video" data-ui="attach" data-ui-key="video"><svg class="icon"><use href="#i-video"/></svg><span>视频输入</span></button>
-      <button id="smart-search-toggle" class="attachment-item" aria-pressed="false"><svg class="icon"><use href="#i-globe"/></svg><span>智能搜索</span></button>
-    </div>
     <div id="settings-panel" class="hidden">
       <h3>Provider 配置（高级 JSON）</h3>
       <label for="provider-type-select">类别</label>
