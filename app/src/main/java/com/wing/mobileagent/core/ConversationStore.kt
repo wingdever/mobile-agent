@@ -6,6 +6,7 @@ import com.wing.mobileagent.data.ChatDao
 import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.MessageEntity
 import com.wing.mobileagent.data.SessionEntity
+import com.wing.mobileagent.data.SessionForkEntity
 import com.wing.mobileagent.data.StepEntity
 import com.wing.mobileagent.data.TurnEntity
 import com.wing.mobileagent.data.WorkspaceEntity
@@ -82,7 +83,15 @@ class ConversationStore(
     suspend fun linkRoute(routeId: Long, stepId: Long) = dao.setRouteStep(routeId, stepId)
 
     /** The session's system prompt, stored with its first turn so replays show it. */
-    suspend fun systemPrompt(sessionId: Long): String? = dao.getSystemPrompt(sessionId)
+    suspend fun systemPrompt(sessionId: Long): String? {
+        var current: Long? = sessionId
+        val seen = HashSet<Long>()
+        while (current != null && seen.add(current)) {
+            dao.getSystemPrompt(current)?.let { return it }
+            current = dao.getFork(current)?.parentSessionId
+        }
+        return null
+    }
 
     suspend fun addMessage(stepId: Long, role: String, content: String, at: Long, toolCallId: String? = null) {
         dao.insertMessage(MessageEntity(stepId = stepId, role = role, content = content, toolCallId = toolCallId, createdAt = at))
@@ -121,12 +130,16 @@ class ConversationStore(
     }
 
     // 本地 surface：按 step / message 自增 id 顺序回放，assistant 调用从 calls 表还原。
-    suspend fun surface(sessionId: Long): List<JsonObject> {
-        val result = mutableListOf<JsonObject>()
+    // fork 子会话递归回放父会话到 parentBoundarySeq 为止，父后续变化不影响子。
+    suspend fun surface(sessionId: Long): List<JsonObject> = surface(sessionId, null, HashSet())
+
+    private suspend fun surface(sessionId: Long, boundary: Long?, seen: MutableSet<Long>): List<JsonObject> {
+        if (!seen.add(sessionId)) return emptyList()
+        val own = mutableListOf<Pair<Long, JsonObject>>()
         for (stepId in dao.listStepIdsBySession(sessionId)) {
             for (message in dao.listMessagesByStep(stepId)) {
                 val calls = if (message.role == "assistant") dao.listCallsByReply(message.id) else emptyList()
-                result.add(buildJsonObject {
+                own.add(message.id to buildJsonObject {
                     put("role", message.role)
                     put("content", message.content)
                     if (calls.isNotEmpty()) put("tool_calls", ModelMessages.storedToolCalls(calls))
@@ -134,10 +147,48 @@ class ConversationStore(
                 })
             }
         }
+        val scoped = if (boundary == null) own else own.filter { it.first <= boundary }
+        val fork = dao.getFork(sessionId)
+        val inherited = if (fork == null) emptyList() else surface(fork.parentSessionId, fork.parentBoundarySeq, seen)
         // A prompt added to an older conversation is stored at its current step;
         // providers expect system messages first, so they lead the replay.
-        val (system, rest) = result.partition { it.string("role") == "system" }
+        val (system, rest) = (inherited + scoped.map { it.second }).partition { it.string("role") == "system" }
         return system + rest
+    }
+
+    /** Derive a child session from a parent's history boundary; the parent is untouched. */
+    suspend fun forkSession(sessionId: Long, boundary: String? = null): JsonObject {
+        val parent = dao.getSession(sessionId)
+            ?: throw IllegalArgumentException(tr("会话不存在", "Session not found"))
+        val seq = when {
+            boundary == "before-last-user" -> beforeLastUserBoundary(sessionId)
+            boundary != null && boundary.toLongOrNull() != null -> boundary.toLong()
+            else -> completedBoundary(sessionId)
+        }
+        val now = System.currentTimeMillis()
+        val folderPath = parent.workspaceId?.let { dao.getWorkspace(it)?.folderPath }
+        val childId = createSession(parent.title, now, folderPath, parent.agentKind)
+        dao.insertFork(SessionForkEntity(childId, sessionId, seq, now))
+        return sessionRow(dao.getSession(childId)!!)
+    }
+
+    private suspend fun messageIds(sessionId: Long): List<Pair<Long, String>> {
+        val out = mutableListOf<Pair<Long, String>>()
+        for (stepId in dao.listStepIdsBySession(sessionId)) {
+            for (message in dao.listMessagesByStep(stepId)) out.add(message.id to message.role)
+        }
+        return out
+    }
+
+    private suspend fun beforeLastUserBoundary(sessionId: Long): Long {
+        val own = messageIds(sessionId)
+        val at = own.indexOfLast { it.second == "user" }
+        return if (at <= 0) 0L else own[at - 1].first
+    }
+
+    private suspend fun completedBoundary(sessionId: Long): Long {
+        val id = dao.maxCompletedMessageId(sessionId) ?: return 0L
+        return id
     }
 
     // ---- the read path a client uses, in agent's shapes (agent-specs docs/v1/rpc/commands.md) ----

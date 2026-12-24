@@ -185,6 +185,10 @@ class AgentCore(
         return store.sessionRow(dao.getSession(id)!!)
     }
 
+    /** session.fork: derive a child session from a parent's history boundary. */
+    suspend fun forkSession(sessionId: Long, boundary: String?): JsonObject =
+        store.forkSession(sessionId, boundary)
+
     suspend fun listSessions(workspacePath: String? = null, includeDeleted: Boolean = false): JsonArray =
         store.listSessions(workspacePath, includeDeleted)
 

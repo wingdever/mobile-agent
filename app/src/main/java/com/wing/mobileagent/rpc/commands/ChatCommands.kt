@@ -43,6 +43,11 @@ fun RpcRegistry.defineChatCommands(core: AgentCore, trash: SessionTrash) {
             p.string("workspace_path"),
         )
     }
+    define("session.fork", setOf("session_id", "sessionId", "boundary")) { params, _ ->
+        val id = params.long("session_id") ?: params.long("sessionId")
+            ?: throw IllegalArgumentException(tr("session_id 不能为空", "session_id is required"))
+        core.forkSession(id, params["boundary"]?.jsonPrimitive?.content)
+    }
     // Agent's session.delete: to the trash by default, for good with hard.
     define("session.delete", setOf("payload")) { params, _ ->
         val p = payload(params)

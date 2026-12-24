@@ -7,14 +7,22 @@
     showError = App.showError, state = App.state;
 
   function regenerate() {
-    var lastUser = null;
+    var lastUser = null, at = -1;
     for (var i = state.messages.length - 1; i >= 0; i--) {
-      if (state.messages[i].role === "user") { lastUser = state.messages[i]; break; }
+      if (state.messages[i].role === "user") { lastUser = state.messages[i]; at = i; break; }
     }
-    if (!lastUser) return;
-    $("input-textarea").value = lastUser.content;
-    App.updateComposerFromInput();
-    send();
+    if (!lastUser || !state.sessionId) return;
+    // Derive a branch before the last user message, then send that same input
+    // there: the model sees the prior turns without the old reply, while the
+    // parent session and its reply stay intact.
+    call("session.fork", { session_id: state.sessionId, boundary: "before-last-user" }).then(function (row) {
+      state.pendingAgentSwitch = "";
+      state.sessionId = Number(row.id);
+      state.messages = state.messages.slice(0, at);
+      $("input-textarea").value = lastUser.content;
+      App.updateComposerFromInput();
+      send();
+    }).catch(showError);
   }
 
   function send() {

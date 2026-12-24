@@ -9,6 +9,7 @@ class FakeChatDao : ChatDao {
     val messages = mutableListOf<MessageEntity>()
     val calls = mutableListOf<CallEntity>()
     val routes = mutableListOf<RouteEntity>()
+    val forks = mutableListOf<SessionForkEntity>()
     private var nextId = 1L
     private fun id() = nextId++
 
@@ -82,4 +83,14 @@ class FakeChatDao : ChatDao {
     }
     override suspend fun listRoutes(sessionId: Long) = routes.filter { it.sessionId == sessionId }.sortedBy { it.createdAt }
     override suspend fun listRecentRoutes(limit: Int) = routes.sortedByDescending { it.createdAt }.take(limit)
+
+    // ---- forks ----
+
+    override suspend fun insertFork(fork: SessionForkEntity) { forks.add(fork) }
+    override suspend fun getFork(childId: Long) = forks.firstOrNull { it.childSessionId == childId }
+    override suspend fun maxCompletedMessageId(sessionId: Long): Long? {
+        val mine = turns.filter { it.sessionId == sessionId && it.status != "running" }.map { it.id }.toSet()
+        val stepIds = steps.filter { it.turnId in mine }.map { it.id }.toSet()
+        return messages.filter { it.stepId in stepIds }.maxOfOrNull { it.id }
+    }
 }

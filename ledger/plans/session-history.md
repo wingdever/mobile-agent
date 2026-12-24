@@ -10,7 +10,7 @@
 
 命令名为 agent 的 `<domain>.<verb>` 子集，请求形状为 `fn / params / callId`，事件形状为 `token / approval-request / result / error`，另有与 agent 同名同形的 `reasoning / system-prompt / step-start / tool_call / tool_result / turn-end`（agent-specs `docs/v1/rpc/events.md`）。契约由 `RpcRequest`、`RpcRouter.handle`（委托 `RpcRegistry`）、`RpcEvent` 承载，保持纯 Kotlin，不依赖任何传输。远端命令面与本地一致。
 
-`chat.send` 的 `messages` 只承载本轮输入（最后一条 `user`），历史由运行时从本地 surface 回放；结果为 assistant 消息对象，不返回 `stepId` / `sessionId` / `messageId`。bare 形态、`contextMessages` 注入、fork 与压缩按 agent-specs 标为子集。
+`chat.send` 的 `messages` 只承载本轮输入（最后一条 `user`），历史由运行时从本地 surface 回放；结果为 assistant 消息对象，不返回 `stepId` / `sessionId` / `messageId`。bare 形态、`contextMessages` 注入与压缩按 agent-specs 标为子集；`session.fork` 与 fork 继承冻结已对齐规范，重试经 `boundary: "before-last-user"` 派生子会话。
 
 ### 运行时侧
 

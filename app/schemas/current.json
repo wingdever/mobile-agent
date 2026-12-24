@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 18,
-    "identityHash": "63e2ceab37be7c32bf2e58cb8af290f0",
+    "version": 19,
+    "identityHash": "01077d6541891da6a07a373b902c71c7",
     "entities": [
       {
         "tableName": "workspaces",
@@ -778,6 +778,77 @@
         ]
       },
       {
+        "tableName": "session_forks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`childSessionId` INTEGER NOT NULL, `parentSessionId` INTEGER NOT NULL, `parentBoundarySeq` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`childSessionId`), FOREIGN KEY(`childSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parentSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "childSessionId",
+            "columnName": "childSessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentSessionId",
+            "columnName": "parentSessionId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parentBoundarySeq",
+            "columnName": "parentBoundarySeq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "childSessionId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_session_forks_parentSessionId",
+            "unique": false,
+            "columnNames": [
+              "parentSessionId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_forks_parentSessionId` ON `${TABLE_NAME}` (`parentSessionId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "childSessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "parentSessionId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
         "tableName": "contacts",
         "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `key` TEXT NOT NULL, `nickname` TEXT NOT NULL, `petname` TEXT, `verified` TEXT NOT NULL, `cardJson` TEXT NOT NULL, `cardAt` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `proofAccount` TEXT, `proofAccountId` INTEGER, `proofUrl` TEXT, `proofState` TEXT, `proofCheckedAt` INTEGER, PRIMARY KEY(`id`))",
         "fields": [
@@ -1528,7 +1599,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '63e2ceab37be7c32bf2e58cb8af290f0')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01077d6541891da6a07a373b902c71c7')"
     ]
   }
 }

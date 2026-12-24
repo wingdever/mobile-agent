@@ -314,6 +314,26 @@ data class RouteEntity(
     val createdAt: Long,
 )
 
+/**
+ * A session derived from a parent's history boundary. The child stores no copy
+ * of the parent's rows: surface replays the parent up to parentBoundarySeq
+ * (the parent's message id at the fork point) and freezes it.
+ */
+@Entity(
+    tableName = "session_forks",
+    foreignKeys = [
+        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["childSessionId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["parentSessionId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("parentSessionId")],
+)
+data class SessionForkEntity(
+    @PrimaryKey val childSessionId: Long,
+    val parentSessionId: Long,
+    val parentBoundarySeq: Long,
+    val createdAt: Long,
+)
+
 @Entity(
     tableName = "turns",
     foreignKeys = [ForeignKey(
@@ -398,7 +418,7 @@ data class CallEntity(
     val arguments: String,
 )
 
-/** Chats: sessions (and their trash), workspaces, turns, steps, messages, calls, routes. */
+/** Chats: sessions (and their trash), workspaces, turns, steps, messages, calls, routes, session forks. */
 @Dao
 interface ChatDao {
     @Insert
@@ -437,6 +457,20 @@ interface ChatDao {
 
     @Query("DELETE FROM sessions WHERE deletedAt IS NOT NULL AND deletedAt < :before")
     suspend fun purgeTrash(before: Long): Int
+
+    @Insert
+    suspend fun insertFork(fork: SessionForkEntity)
+
+    @Query("SELECT * FROM session_forks WHERE childSessionId = :childId")
+    suspend fun getFork(childId: Long): SessionForkEntity?
+
+    @Query(
+        "SELECT MAX(m.id) FROM messages m " +
+            "JOIN steps s ON s.id = m.stepId " +
+            "JOIN turns t ON t.id = s.turnId " +
+            "WHERE t.sessionId = :sessionId AND t.status != 'running'",
+    )
+    suspend fun maxCompletedMessageId(sessionId: Long): Long?
 
     @Insert
     suspend fun insertTurn(turn: TurnEntity): Long
@@ -771,8 +805,8 @@ interface ContactDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, IdeasEntity::class, RecordEntity::class, TodoEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
-    version = 18,
+    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, IdeasEntity::class, RecordEntity::class, TodoEntity::class, VoiceRecordEntity::class, RouteEntity::class, SessionForkEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
+    version = 19,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -948,6 +982,22 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Session forks (schema 19), as Room creates them. */
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `session_forks` (" +
+                        "`childSessionId` INTEGER NOT NULL, `parentSessionId` INTEGER NOT NULL, " +
+                        "`parentBoundarySeq` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`childSessionId`), " +
+                        "FOREIGN KEY(`childSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                        "FOREIGN KEY(`parentSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE " +
+                        ")",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_session_forks_parentSessionId` ON `session_forks` (`parentSessionId`)")
+            }
+        }
+
         /** Todos (schema 17), as Room creates them. */
         private val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -987,7 +1037,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }
