@@ -112,9 +112,13 @@
   // Hidden from agent.list (it never owns a conversation), but addressable:
   // a message to it runs as a UI command instead of starting a chat.
   var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("打开页面、切换开关") };
-  // Auto routing and the UI assistant are this phone's: not offered for a computer.
+  // Auto routing, the UI assistant and this phone's built-in agents are only
+  // offered when the device is this phone; a computer offers its own agent.list.
+  var LOCAL_AGENTS = ["auto", "operator", "ideas", "record", "todo", "workspace", "manager", "translator", "ssh"];
   function pickableAgents() {
-    if (!App.offers("route.list")) return state.agents.slice();
+    if (App.isRemote()) {
+      return state.agents.filter(function (agent) { return LOCAL_AGENTS.indexOf(agent.id) < 0; });
+    }
     return [AUTO_AGENT].concat(state.agents, [UI_AGENT]);
   }
   var LONG_PRESS_EDIT_MS = 550;

@@ -537,9 +537,10 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   border: 1px solid var(--line); background: var(--panel);
   color: var(--text); font-size: 13px; white-space: nowrap;
 }
-#strip-agent-btn, #strip-workspace-btn { color: var(--accent); cursor: pointer; }
-#strip-agent-btn .strip-chevron, #strip-workspace-btn .strip-chevron { transform: rotate(90deg); }
+#strip-agent-btn, #strip-workspace-btn, #strip-device-chip { color: var(--accent); cursor: pointer; }
+#strip-agent-btn .strip-chevron, #strip-workspace-btn .strip-chevron, #strip-device-chip .strip-chevron { transform: rotate(90deg); }
 #strip-workspace-btn[disabled] { color: var(--muted); cursor: default; }
+#strip-device-chip.offline { color: var(--danger); }
 #strip-status { display: flex; align-items: center; gap: 6px; flex: none; }
 .strip-status-item {
   display: inline-flex; align-items: center; height: 36px; padding: 0 12px;
@@ -872,24 +873,6 @@ body.booting #page-stack, body.booting #composer { visibility: hidden; }
 }
 
 /* Remote: a paired computer as the runtime (js/remote.js) */
-#runtime-switch {
-  display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 10px;
-  border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--text);
-  padding: 8px 10px; min-height: 40px; cursor: pointer; font-size: 14px;
-}
-#runtime-switch-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.runtime-switch-chevron { transform: rotate(90deg); color: var(--muted); }
-body.remote #runtime-switch { border-color: var(--accent); color: var(--accent); }
-#runtime-sheet {
-  position: absolute; inset: 0; z-index: 46;
-  background: rgba(0,0,0,.4); display: flex; align-items: flex-end;
-}
-#runtime-sheet-panel {
-  width: 100%; max-height: 70vh; display: flex; flex-direction: column;
-  background: var(--bg); border-radius: 16px 16px 0 0; padding: 16px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-}
-#runtime-sheet-list { flex: 1; min-height: 0; overflow-y: auto; }
 .runtime-option {
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
   border: 0; background: transparent; color: var(--text); padding: 10px 12px; min-height: 48px; cursor: pointer; border-radius: 8px;
@@ -913,19 +896,30 @@ body.remote #runtime-switch { border-color: var(--accent); color: var(--accent);
 }
 #runtime-banner.hidden { display: none; }
 #runtime-banner.danger { color: var(--danger); background: rgba(217, 48, 37, .08); }
-.remote-group { padding: 4px 12px; }
-.remote-line { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.remote-label { color: var(--muted); flex: 0 0 auto; }
-.remote-value { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.remote-host { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.remote-host:last-child { border-bottom: 0; }
-.remote-host-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.remote-host-name { font-weight: 600; }
-.remote-host-meta { color: var(--muted); font-size: 12px; margin-top: 2px; word-break: break-all; }
-.remote-host-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.remote-host-actions button { min-height: 34px; padding: 4px 12px; }
+.remote-group { padding: 0 12px; }
+.remote-empty { padding: 16px 0; text-align: center; }
+.remote-empty-text { margin: 0; color: var(--muted); font-size: 13px; }
+.remote-host { padding: 12px; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.remote-host.current { border-color: var(--accent); }
+.remote-host-head { display: flex; align-items: center; gap: 8px; }
+.remote-host-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-host-meta { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.remote-host-url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remote-host-fp { font-family: ui-monospace, monospace; font-size: 11px; }
+.remote-host-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.remote-host-actions button { min-height: 32px; padding: 4px 10px; border-radius: 8px; }
+.remote-host-actions button:disabled { color: var(--muted); cursor: default; }
+.remote-host-actions .remote-icon-btn {
+  width: 32px; height: 32px; padding: 0; border: 0; background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--muted); cursor: pointer;
+}
+.remote-host-actions .remote-icon-btn:hover { background: var(--panel); color: var(--accent); }
+.remote-host-actions .remote-icon-btn .icon { width: 18px; height: 18px; }
 .ghost.danger { color: var(--danger); }
-.remote-group > .primary, .remote-group > .ghost { width: 100%; margin: 6px 0; }
+.remote-add { display: flex; gap: 8px; margin-top: 12px; }
+.remote-add button { flex: 1; min-height: 40px; }
+.remote-add-hint { margin: 8px 2px 0; font-size: 12px; }
 .remote-pair { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
 .remote-pair-title { margin: 0; font-size: 18px; }
 .remote-pair-text { margin: 0; color: var(--text); line-height: 1.5; }

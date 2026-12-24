@@ -31,7 +31,7 @@
   <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M6 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 18 18z" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2" fill="none"/><path d="M4 21a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
-  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a12 12 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M10 18h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
   <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" stroke="currentColor" stroke-width="2" fill="none"/><path d="M17 8a5 5 0 0 1 0 8" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
   <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
@@ -91,7 +91,6 @@
       <button id="sidebar-mode-people" class="sidebar-mode-btn" role="tab" data-ui="sidebar-mode" data-ui-key="people">人与群<span id="talk-badge" class="talk-badge hidden"></span></button>
     </div>
     <div id="sidebar-agents" class="sidebar-pane">
-      <button id="runtime-switch" data-feature="remote" data-ui="runtime-switch" aria-label="运行端"><svg class="icon small"><use href="#i-phone"/></svg><span id="runtime-switch-name">本机</span><svg class="icon small runtime-switch-chevron"><use href="#i-chevron"/></svg></button>
       <div id="sidebar-search">
         <svg class="icon small"><use href="#i-search"/></svg>
         <input id="sidebar-search-input" type="search" placeholder="搜索对话" autocomplete="off">
@@ -552,6 +551,7 @@
     <div id="composer" class="mode-normal">
       <div id="composer-strip" class="hidden" data-ui="composer-strip">
         <div id="composer-strip-scroll" data-ui="composer-strip-scroll">
+          <button id="strip-device-chip" class="strip-chip hidden" data-ui="strip-device-chip" data-feature="remote"><svg class="icon small"><use href="#i-phone"/></svg><span id="strip-device-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <button id="strip-agent-btn" class="strip-chip hidden" data-ui="strip-agent"><svg class="icon small"><use href="#i-sparkle"/></svg><span id="strip-agent-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <button id="deep-think-toggle" class="strip-chip feature-toggle" aria-pressed="false" aria-label="深度思考" title="深度思考"><svg class="icon small"><use href="#i-bulb"/></svg></button>
           <button id="smart-search-toggle" class="strip-chip feature-toggle" aria-pressed="false" aria-label="智能搜索" title="智能搜索" data-ui="smart-search"><svg class="icon small"><use href="#i-globe"/></svg><span>智能搜索</span></button>
@@ -563,7 +563,6 @@
           <div id="strip-folder-status" class="strip-status-item hidden" data-ui="strip-folder-status"></div>
           <button id="strip-workspace-btn" class="strip-chip hidden" data-ui="strip-workspace"><svg class="icon small"><use href="#i-folder"/></svg><span id="strip-workspace-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <div id="strip-status" class="hidden" data-ui="strip-status"></div>
-          <div id="strip-device-status" class="strip-status-item hidden" data-ui="strip-device-status"></div>
         </div>
       </div>
       <div id="mention-list" class="hidden" data-ui="mention-list"></div>
@@ -610,16 +609,6 @@
     </div>
   </div>
 
-  <div id="runtime-sheet" data-feature="remote" class="hidden" data-ui-layer="sheet:runtime">
-    <div id="runtime-sheet-panel">
-      <div class="sheet-header">
-        <span id="runtime-sheet-title">选择运行端</span>
-        <button id="runtime-sheet-close" class="icon-btn" aria-label="关闭"><svg class="icon"><use href="#i-close"/></svg></button>
-      </div>
-      <div id="runtime-sheet-list"></div>
-    </div>
-  </div>
-
   <div id="project-sheet" class="hidden" data-ui-layer="sheet:project">
     <div id="project-sheet-panel">
       <div class="sheet-header">
@@ -646,10 +635,10 @@
     </div>
   </div>
 
-  <!-- Pick who answers a new conversation (tap the title before the first message). -->
+  <!-- Bottom picker shared by agent / runtime / workspace selection. -->
   <div id="agent-picker" class="hidden" data-ui-layer="sheet:agent-picker">
     <section class="panel">
-      <h3>这个对话交给谁</h3>
+      <h3 id="agent-picker-title">这个对话交给谁</h3>
       <div id="agent-picker-list"></div>
     </section>
   </div>

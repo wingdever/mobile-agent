@@ -233,6 +233,7 @@
 | **composer** | 底部输入区，按输入方式呈现常态与内容态两种状态 |
 | **composer-strip?** | 输入区顶部的单行横向滚动工具条，承载 Agent 选择、深度思考、智能搜索、附件入口与状态提示；默认收起，单击 `plus-btn` 切换，键盘弹出或展开输入区时隐藏 |
 | **composer-strip-scroll** | 工具条的横向滚动容器，条目不换行 |
+| **strip-device-chip?** | 运行端选择入口，显示「本机」（Mobile）或「远程」（Remote），未连接时追加「未连接」；点击打开 `agent-picker` |
 | **strip-agent-btn?** | Agent 选择入口，显示「自动选择」「交给 <名称>」或目录绑定文案；点击弹出底部 `agent-picker` |
 | **deep-think-toggle?** | 深度思考开关，默认启用并高亮；关闭时 `chat.send` 写入 `effort="none"` 禁用思维链；侧页或隐藏开关设置下不显示 |
 | **smart-search-toggle?** | 智能搜索开关，点击检查联网 provider 后启用并高亮；设置页不显示 |
@@ -241,7 +242,6 @@
 | **strip-workspace-btn?** | 远程运行端的工作区目录选择，显示当前工作区名，点击弹出「电脑上的工作区」面板；已有会话中禁用 |
 | **strip-status?** | 状态提示容器 |
 | **strip-status-item*** | 单条状态提示，如「转写中…」「需要麦克风权限，点输入框开启」 |
-| **strip-device-status?** | 远程运行端的设备状态提示，显示当前电脑名，未连接时追加「未连接」 |
 | **input-bar** | 输入条，承载文本框与覆盖其上的操作按钮 |
 | **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮 |
 | **input-textarea?** | 文本输入框，空态提示「说点什么」，高度随内容自动增长至 120px，展开态填满整个编辑层；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音 |
@@ -275,8 +275,9 @@
 | **nav-label** | 标签文字 |
 | **account-avatar** | 侧栏底边栏左侧的账号头像，点击进入「我的」标签页 |
 | **account-name** | 侧栏底边栏左侧的账号昵称，点击进入「我的」标签页 |
-| **runtime-switch** | 侧栏最上方的运行端切换：图标与名称显示当前是本机还是哪台电脑（电脑时强调色描边），点击打开 `runtime-sheet` |
-| **runtime-sheet?** | 底部上拉面板：本机与已配对电脑（各自在线 / 离线），选中即切换；最后一项「＋ 添加电脑」进入 设置 › 连接 › 电脑。也用于选择电脑上的工作区 |
+| **agent-picker?** | 底部上拉选择器，含 `agent-picker-title` 与 `agent-picker-list`，三处共用：选 agent、选运行端（本机与已配对电脑，末项「＋ 添加电脑」进入 设置 › 连接 › 电脑）、选电脑上的工作区 |
+| **remote-address?** | 手动地址输入框（带 `data-ui-protected`），填电脑 IP:端口或跨网隧道 host:port；点 `remote-connect` 调 `remoteProbe` 进入指纹核对 |
+| **remote-fp-ok?** | 指纹核对页的「一致，继续」按钮，调 `remotePair` 等待电脑上允许；「不一致」按钮 `remote-fp-bad` 取消配对 |
 | **sidebar-search** | 侧栏顶部搜索框：`sidebar-search-input` 按标题筛选下方会话（忽略大小写），无匹配时显示 `sidebar-search-empty` |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
@@ -329,7 +330,6 @@
 ```text
 app-shell
 ├─ sidebar
-│  ├─ runtime-switch
 │  ├─ sidebar-search
 │  │  └─ sidebar-search-input
 │  ├─ sidebar-sections
@@ -534,15 +534,15 @@ app-shell
 │  │  │  └─ composer
 │  │  │     ├─ composer-strip?
 │  │  │     │  └─ composer-strip-scroll
+│  │  │     │     ├─ strip-device-chip?
 │  │  │     │     ├─ strip-agent-btn?
 │  │  │     │     ├─ deep-think-toggle?
 │  │  │     │     ├─ smart-search-toggle?
 │  │  │     │     ├─ attach*
 │  │  │     │     ├─ strip-folder-status?
 │  │  │     │     ├─ strip-workspace-btn?
-│  │  │     │     ├─ strip-status?
-│  │  │     │     │  └─ strip-status-item*
-│  │  │     │     └─ strip-device-status?
+│  │  │     │     └─ strip-status?
+│  │  │     │        └─ strip-status-item*
 │  │  │     ├─ mention-list?
 │  │  │     ├─ attachment-tags
 │  │  │     └─ input-wrap
@@ -592,7 +592,7 @@ app-shell
 │     ├─ file-read-btn
 │     ├─ file-content
 │     └─ file-import-input
-├─ runtime-sheet?
+├─ agent-picker?
 ├─ project-sheet?
 │  ├─ project-sheet-panel
 │  │  ├─ sheet-header
@@ -703,7 +703,7 @@ app-shell
 
 输入框分为常态与内容态，右侧 `plus-btn`、`send-btn` 与 `input-expand-btn` 为 36px 圆形实底按钮，单行时上下各留 4px 居中、多行时贴底：常态只显示 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留。键盘弹出时 `plus-btn` 隐藏且输入框右侧留白收窄至 48px，展开输入区时 `plus-btn` 隐藏。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
 
-- **composer-strip**：输入区顶部的单行横向滚动工具条，默认收起，单击 `plus-btn` 切换（＋ ↔ ×，状态持久化），依次承载 `strip-agent-btn`、`deep-think-toggle`、`smart-search-toggle`、五个附件入口与状态条目。用户展开后由临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则工具条与 `plus-btn` 同时隐藏、输入框右留白收窄至 48px，收起后按用户设置恢复）与展开输入区覆盖。设置页不显示 `plus-btn` 与按钮类条目，只有状态项时可显。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「交给 <名称>」或目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。点击弹出底部 `agent-picker` 选择目标智能体；在已有会话中切离原 agent 后发送下一条消息时，保留当前草稿并开新会话按新目标分派（其它 agent 建对应会话、界面助手执行界面操作、自动选择路由新对话）；切回原 agent 则取消切换，消息仍发给当前会话。`strip-folder-status` 在本机且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-workspace-btn` 与 `strip-device-status` 仅远程运行端显示：前者显示当前工作区名，点击上拉切换（已有会话禁用）；后者显示当前电脑名，连接失败时以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
+- **composer-strip**：输入区顶部的单行横向滚动工具条，默认收起，单击 `plus-btn` 切换（＋ ↔ ×，状态持久化），依次承载 `strip-device-chip`、`strip-agent-btn`、`deep-think-toggle`、`smart-search-toggle`、五个附件入口与状态条目。用户展开后由临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则工具条与 `plus-btn` 同时隐藏、输入框右留白收窄至 48px，收起后按用户设置恢复）与展开输入区覆盖。设置页不显示 `plus-btn` 与按钮类条目，只有状态项时可显。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「交给 <名称>」或目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。点击弹出底部 `agent-picker` 选择目标智能体；在已有会话中切离原 agent 后发送下一条消息时，保留当前草稿并开新会话按新目标分派（其它 agent 建对应会话、界面助手执行界面操作、自动选择路由新对话）；切回原 agent 则取消切换，消息仍发给当前会话。`strip-folder-status` 在本机且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-device-chip` 显示「本机」（Mobile）或「远程」（Remote），点击打开 `agent-picker` 选择具体电脑或添加电脑，已有会话中只提示新对话生效；`strip-workspace-btn` 仅远程运行端显示当前工作区名，点击上拉切换（已有会话禁用）。连接失败时 chip 以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
 - **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
 - **speak-toggle**：聊天页顶栏的数据管理入口，按当前会话身份切换图标与文案，并在会话身份或工作区路径变化时同步。ideas-agent 显示灯泡图标并打开灵感记忆页，record-agent 显示记录图标并打开日常记录页，todo-agent 显示勾选图标并打开待办页，workspace-agent 显示文件夹图标并切到云盘「设备目录」子页；普通对话隐藏该按钮。经此入口进入数据页时记下返回目标，该页的返回按钮或系统返回键回到原会话的聊天页，而非标签页列表；打开其它会话、新建会话或切换标签时清除该目标。单条助手消息的语音播放由操作行的 `speak-btn` 承担。
 - **reasoning-collapse-btn**：思考块展开后显示在内容右下角，点击折叠该块并同步把消息的展开状态置为折叠，流式重绘不再重新展开；点击横栏摘要仍可再次展开。
@@ -737,10 +737,10 @@ app-shell
 - **voice-retry-btn**：调 `voice.transcribe` 重新转写并回显。
 - **voice-detail-export-btn / voice-export-all-btn**：调 `exportVoice`，参数为当前 id 的数组或空数组（全部）；`VoiceExporter` 把每条录音的音频、`raw.txt`、`corrected.txt`、`meta.json` 打成 zip，经 `CreateDocument` 让用户另存；取消不产生文件，完成提示已导出。
 - **voice-detail-delete-btn**：以 `confirm-modal` 二次确认后调 `voice.delete`，音频文件一并删除，返回并刷新列表。
-- **runtime-switch** / **runtime-sheet**：当前运行端存在 Kotlin 侧（`filesDir/remote/hosts.json`），启动时经 `remoteState()` 读入 `App.runtime`。切换调 `remoteUse`，随后重新读取 `control.catalog`、智能体、会话列表与电脑的 `workspace.list`，并新建空会话。运行端为电脑时，`core.js` 把会话类命令（`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.list/get`、`workspace.list`、`control.catalog/describe`）经 `remoteCall` 发往电脑，其余（设置、文件、笔记、记录、语音等）仍在本机。只在一端有的功能按 catalog 显隐：无 `route.list` 时不显示「自动选择」与「界面助手」，设置页的应用管家输入框隐藏，智能体卡片不可长按编辑；本机专属智能体（note、record 等）在电脑上不可新建会话。会话列表按电脑的工作区分组；打开历史时只显示 `source` 为 `user` 的用户消息（电脑注入的提醒不显示），没有 `reply_id` 的工具调用归到该步最后一条回复。停止经 `remoteCancel` 关闭连接；工具确认在 catalog 有 `interactions.approve` 时用它作答。
-- **remote-chip**：新对话时点开 `runtime-sheet` 列出电脑的工作区，选择按电脑记在 `localStorage`；新会话以 `session.create {workspace_id, name, profile_id}` 建立。
+- **agent-picker**：当前运行端存在 Kotlin 侧（`filesDir/remote/hosts.json`），启动时经 `remoteState()` 读入 `App.runtime`。由会话工具条的 `strip-device-chip` 打开，列出「本机」（Mobile）与已配对电脑（各自显示电脑名），选中即切换。切换调 `remoteUse`，随后重新读取 `control.catalog`、智能体、会话列表与电脑的 `workspace.list`，并新建空会话。运行端为电脑时，`core.js` 把会话类命令（`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.list/get`、`workspace.list`、`control.catalog/describe`）经 `remoteCall` 发往电脑，其余（设置、文件、笔记、记录、语音等）仍在本机。只在一端有的功能按 catalog 显隐，智能体候选按当前设备过滤：device 为本机时显示「自动选择」与「界面助手」及本机内置智能体，device 为远程电脑时只显示电脑 `agent.list` 的智能体；设置页的应用管家输入框隐藏，智能体卡片不可长按编辑；本机专属智能体（ideas、record 等）在远程不可新建会话。会话列表按电脑的工作区分组；打开历史时只显示 `source` 为 `user` 的用户消息（电脑注入的提醒不显示），没有 `reply_id` 的工具调用归到该步最后一条回复。停止经 `remoteCancel` 关闭连接；工具确认在 catalog 有 `interactions.approve` 时用它作答。
+- **remote-chip**：新对话时点开 `agent-picker` 列出电脑的工作区，选择按电脑记在 `localStorage`；新会话以 `session.create {workspace_id, name, profile_id}` 建立。
 - **runtime-banner**：电脑调用返回 `offline` 或 `host_changed` 时出现；任一电脑调用成功后收起。「重试」调 `remotePing`，「重新配对」进入 设置 › 连接 › 电脑。
-- **footer-scan-btn** 与「扫码添加」：调 `remoteScan` 打开相机扫码（zxing），二维码为 `{v, url, host, code}`，随即 `remotePair(url, host, code)`；主机指纹不符报「身份已改变」，配对码过期报相应提示。「手动输入地址」先 `remoteProbe` 读出主机指纹供核对，确认后 `remotePair(url, 指纹, "")` 并等待电脑上允许（120 秒）。「忘记」调 `remoteForget`：电脑在线时同时撤销本机授权。
+- **footer-scan-btn** 与「扫码添加」：调 `remoteScan` 打开相机扫码（zxing），二维码为 `{v, url, host, code}`，随即 `remotePair(url, host, code)`；主机指纹不符报「身份已改变」，配对码过期报相应提示。「手动输入地址」(`remote-manual`) 显示 `remote-address` 输入框，填局域网 `IP:端口` 或跨网 L4 隧道入口 `host:port`，`remote-connect` 先 `remoteProbe` 读出主机指纹供核对，`remote-fp-ok` 确认后 `remotePair(url, 指纹, "")` 并等待电脑上允许（120 秒），`remote-fp-bad` 取消。「忘记」调 `remoteForget`：电脑在线时同时撤销本机授权。
 - **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers/` 下的 `llm.json` 等配置、`permissions.json`、`workspaces/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。设置 › ADB 项打开时由 `cloud.js` 的 `renderAdbSettings` 生成 `cloud-adb-status`、`cloud-adb-toggle` 与 `phone-access-list`，并调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。监听开关下是 `cloud-adb-press-protected-toggle`「允许桌面按受保护的控件」（`setDeviceLinkPressProtected`，存 `DeviceLinkSettings.pressProtected`）：默认开（device-link 只在用户开启后监听手机本机回环、经 adb 才能连入，而 adb 本来就能点屏幕），本身受保护（只有用户能拨），停止监听不改它；开着时 device-link 的 `device.ui.tree` 给受保护节点也列出动作、`device.ui.act` 可以执行，界面助手始终不能；`data-ui-secret` 的内容照旧不可读，要屏幕锁确认的操作照旧要人确认。开发时的用法见仓库根的 `AGENTS.md` 与 `scripts/device-ui.py`。手机为被动 responder，不主动连接桌面。
 - **dedicated-pick-btn**：调用 `window.Agent.pickStorageDir` 打开 SAF `ACTION_OPEN_DOCUMENT_TREE`，绑定后 URI 权限持久化；`cloud-dedicated` 用 `storage.access` 的 `status`／`list`／`read`／`import`（scope 为 `dedicated`）浏览、读取、导入；`dedicated-reset-btn` 调 `dedicated.reset` 解除绑定；`dedicated-up-btn` 返回上级目录。
 - **cloud-device**：用 `storage.access` 的 `status`（scope 为 `managed`）取条目与当前项，`managed.activate` 设当前、`managed.remove` 移除；当前目录的浏览、读取、导入走 `list`／`read`／`import`（scope 为 `managed`），`device-up-btn` 返回上级目录。预置条目为 Download 本身。
@@ -751,7 +751,7 @@ app-shell
 
 **设置与服务**
 
-- **功能（features）**：设置 › 应用 › 功能（`features.js`，Kotlin `config/Features.kt`）：用户可关掉的功能，每项一个开关（`feature-<名>`，带 `data-ui-protected`）：`people`（人与群：身份、联系人、群组、中继、交流与通知；关掉后侧栏无「智能体 | 人与群」切换、「我的」页无交流、联系人、群组，设置无「社交」与底边栏通知按钮，停止中继实时连接与后台取件）、`remote`（电脑：关掉后侧栏无运行端切换、设置无「电脑」，对话回到本机）、`ssh`（设置无 SSH，智能体页无 SSH 智能体）、`files`（设置无「文件」）、`adb`（设置无 ADB，停止 device-link 监听）、`serving`（设置无「对外服务」，停止服务）。关掉只是隐藏并停止，数据与设置都在。页面元素以 `data-feature="<名>"` 标记，`body.feature-off-<名>` 把它们 `display:none`，所以也不出现在 device-ui 树里，`screen actions` 也不列它们的 `nav:`。从未设过的功能默认看是否已在用（配对过电脑、有身份、配了 SSH、device-link 已开、对外服务已开；文件默认开），第一次读到即存下。
+- **功能（features）**：设置 › 应用 › 功能（`features.js`，Kotlin `config/Features.kt`）：用户可关掉的功能，每项一个开关（`feature-<名>`，带 `data-ui-protected`）：`people`（人与群：身份、联系人、群组、中继、交流与通知；关掉后侧栏无「智能体 | 人与群」切换、「我的」页无交流、联系人、群组，设置无「社交」与底边栏通知按钮，停止中继实时连接与后台取件）、`remote`（电脑，英文 Remote：关掉后侧栏无运行端切换、设置无「电脑」，对话回到本机）、`ssh`（设置无 SSH，智能体页无 SSH 智能体）、`files`（设置无「文件」）、`adb`（设置无 ADB，停止 device-link 监听）、`serving`（设置无「对外服务」，停止服务）。关掉只是隐藏并停止，数据与设置都在。页面元素以 `data-feature="<名>"` 标记，`body.feature-off-<名>` 把它们 `display:none`，所以也不出现在 device-ui 树里，`screen actions` 也不列它们的 `nav:`。从未设过的功能默认看是否已在用（配对过电脑、有身份、配了 SSH、device-link 已开、对外服务已开；文件默认开），第一次读到即存下。
 - **settings-row**：点击渲染 `settings-item-page`，`settings-item-title` 取该项名称，`settings-item-body` 承载该项控件；顶栏左角由 `fold-btn` 变为 `back-btn`。
 - **theme-option**：背景项三选一，写入 localStorage 的 `theme` 并切换 `data-theme`；「跟随系统」按 `prefers-color-scheme` 解析，系统主题变化时自动跟随。
 - **toast**：初始化时以 `session.list` 探测服务，失败弹出「等待服务…」；其它操作的结果与错误（「错误: …」）都以 toast 弹出，新的替换旧的。

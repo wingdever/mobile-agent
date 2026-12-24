@@ -33,3 +33,4 @@ Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼�
 - P2 端侧模型的选型、量化、上下文长度与最低内存门槛。
 - 身份：有屏幕锁的手机上的确认流程（BiometricPrompt / 锁屏确认页）尚未真机验证。
 - 中继：公网 https 中继（非 adb reverse）上的真机互通，两台真手机之间互连，均尚未做。
+- 点 `strip-device-chip` 选取运行端后 Android WebView 弹出软键盘：logcat 显示 `focusout BUTTON.runtime-option > null` 后约 300ms 焦点落到 `input-textarea`，视口缩小 326px；选 `strip-agent-btn` 无此现象。待从 WebView 原生输入连接与焦点恢复机制排查。

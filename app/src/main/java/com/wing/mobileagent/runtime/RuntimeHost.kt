@@ -112,7 +112,7 @@ class RuntimeHost(context: Context) {
     val phone = PhoneCommands(AndroidPhoneDevice(context), phoneAccess::isOn)
     /** The one SSH host (Settings › SSH), for the ssh_* tools and the settings page. */
     val ssh = SshClient(SshSettings(context))
-    /** Paired computers and the connection to them (Settings › Connect › Computers). */
+    /** Paired computers and the connection to them (Settings › Connect › Remote). */
     val remoteHosts = com.wing.mobileagent.remote.RemoteHosts(java.io.File(context.filesDir, "remote/hosts.json"))
     val remote = com.wing.mobileagent.remote.RemoteClient(remoteHosts)
     /** The user's identity on this phone (Settings › Identity); on the bridge only, never RPC. */

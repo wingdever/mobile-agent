@@ -430,7 +430,7 @@
     state.sessionTitle = "Mobile Agent";
     // The first message goes through the router unless the setting says main.
     // Auto routing is this phone's; a computer's chats start with its main agent.
-    state.agentKind = App.chatSettings.newAgent === "main" || !App.offers("route.list") ? "chat" : "auto";
+    state.agentKind = App.chatSettings.newAgent === "main" || App.isRemote() ? "chat" : "auto";
     state.returnToRouter = false;
     state.pendingWorkspacePath = "";
     state.activeWorkspacePath = "";

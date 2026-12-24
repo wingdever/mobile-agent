@@ -10,6 +10,7 @@
 
   function openAgentPicker() {
     App.closeOverlay();
+    $("agent-picker-title").textContent = App.t("这个对话交给谁");
     var list = $("agent-picker-list");
     list.textContent = "";
     var current = onChatPage()
@@ -208,14 +209,13 @@
       workspaceBtn.disabled = !!state.sessionId;
     }
 
-    var deviceStatus = $("strip-device-status");
-    deviceStatus.classList.toggle("hidden", !remote);
-    if (remote) {
-      var banner = $("runtime-banner");
-      var offline = !!banner && !banner.classList.contains("hidden");
-      deviceStatus.classList.toggle("offline", offline);
-      deviceStatus.textContent = App.runtime.name + (offline ? App.t(" 未连接") : "");
-    }
+    var deviceChip = $("strip-device-chip");
+    deviceChip.classList.toggle("hidden", onSettingsPage());
+    var banner = $("runtime-banner");
+    var offline = !!banner && !banner.classList.contains("hidden");
+    deviceChip.classList.toggle("offline", offline);
+    deviceChip.querySelector("use").setAttribute("href", remote ? "#i-desktop" : "#i-phone");
+    $("strip-device-label").textContent = (remote ? App.t("远程") : App.t("本机")) + (offline ? " " + App.t("未连接") : "");
 
     var statusBox = $("strip-status");
     statusBox.textContent = "";
@@ -230,7 +230,7 @@
 
     var collapsed = !!state.composerStripCollapsed;
     var hasItems = !onSettingsPage() || !folderStatus.classList.contains("hidden") ||
-      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden");
+      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceChip.classList.contains("hidden");
     $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
 
     $("composer").classList.toggle("keyboard-open", keyboardOpen);

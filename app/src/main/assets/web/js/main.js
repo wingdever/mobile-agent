@@ -21,6 +21,10 @@
     $("strip-workspace-btn").onclick = function () {
       if (!state.sessionId) App.openWorkspaceSheet();
     };
+    $("strip-device-chip").onclick = function () {
+      if (state.sessionId) App.setStatus(App.t("切换运行端会开始新对话"), true);
+      App.openRuntimeSheet();
+    };
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
     // Scan pairs this phone with a computer's agent (remote.js).
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };

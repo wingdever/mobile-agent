@@ -1,5 +1,5 @@
 // Remote: a paired computer's agent as the runtime (ledger/plans/remote-agent.md).
-// The sidebar switch, the runtime sheet, Settings › Connect › Computers with
+// The sidebar switch, the runtime sheet, Settings › Connect › Remote with
 // pairing, the workspace chip for a computer's new chats, and the banner when
 // the computer cannot be reached. Which calls go to the computer is decided
 // in core.js (App.runsRemotely); what a computer offers, by control.catalog.
@@ -65,7 +65,6 @@
       fingerprint: (s && s.fingerprint) || "",
     };
     document.body.classList.toggle("remote", App.isRemote());
-    renderSwitch();
     syncComposer();
   }
 
@@ -92,23 +91,32 @@
     });
   }
 
-  // ---- sidebar switch and sheet ----
+  // ---- runtime / workspace picker (shares #agent-picker with agent selection) ----
 
-  function renderSwitch() {
-    var node = $("runtime-switch");
-    if (!node) return;
-    var remote = App.isRemote();
-    node.querySelector("use").setAttribute("href", remote ? "#i-desktop" : "#i-phone");
-    $("runtime-switch-name").textContent = remote ? App.runtime.name : App.t("本机");
+  function openRuntimeSheet(title) {
+    App.closeOverlay();
+    $("agent-picker-title").textContent = title || App.t("选择运行端");
+    $("agent-picker").classList.remove("hidden");
+  }
+
+  function closeRuntimeSheet() {
+    $("agent-picker").classList.add("hidden");
   }
 
   function openSheet() {
-    var list = $("runtime-sheet-list");
+    App.closeOverlay();
+    renderRuntimeOptions();
+    openRuntimeSheet();
+  }
+
+  function renderRuntimeOptions() {
+    $("agent-picker-title").textContent = App.t("选择运行端");
+    var list = $("agent-picker-list");
     list.textContent = "";
     var options = [{ fingerprint: "", name: App.t("本机"), local: true }].concat(App.runtime.hosts);
     options.forEach(function (h) {
       var row = button("", "runtime-option", "runtime-option", function () {
-        $("runtime-sheet").classList.add("hidden");
+        closeRuntimeSheet();
         if ((h.fingerprint || "") === App.runtime.current) return;
         switchRuntime(h.fingerprint).catch(showError);
       });
@@ -121,19 +129,13 @@
       icon.appendChild(use);
       row.appendChild(icon);
       row.appendChild(el("span", "runtime-option-name", h.name));
-      var status = el("span", "runtime-option-status", h.local ? "" : App.t("检查中…"));
-      row.appendChild(status);
       list.appendChild(row);
-      if (!h.local) ping(h.fingerprint).then(function (online) {
-        status.textContent = online ? App.t("在线") : App.t("离线");
-        status.classList.toggle("online", online);
-      });
     });
     list.appendChild(button(App.t("＋ 添加电脑"), "runtime-option runtime-add", "runtime-add", function () {
-      $("runtime-sheet").classList.add("hidden");
+      closeRuntimeSheet();
       openSettings();
+      renderManual();
     }));
-    $("runtime-sheet").classList.remove("hidden");
   }
 
   function ping(fingerprint) {
@@ -168,15 +170,14 @@
   };
 
   function openWorkspaceSheet() {
-    var list = $("runtime-sheet-list");
+    var list = $("agent-picker-list");
     list.textContent = "";
-    $("runtime-sheet-title").textContent = App.t("电脑上的工作区");
     if (!App.remoteWorkspaces.length) list.appendChild(el("p", "placeholder-note", App.t("电脑上还没有工作区")));
     var current = App.remoteWorkspaceId();
     App.remoteWorkspaces.forEach(function (w) {
       var row = button("", "runtime-option", "workspace-option", function () {
         try { localStorage.setItem(workspaceKey(), String(w.id)); } catch (e) {}
-        $("runtime-sheet").classList.add("hidden");
+        closeRuntimeSheet();
         syncChip();
       });
       row.dataset.uiKey = w.folder_name || String(w.id);
@@ -185,7 +186,7 @@
       row.appendChild(el("span", "runtime-option-status", w.absolute_path || w.folder_path || ""));
       list.appendChild(row);
     });
-    $("runtime-sheet").classList.remove("hidden");
+    openRuntimeSheet(App.t("电脑上的工作区"));
   }
 
   // The chip in the chat header says where this chat runs: the computer and
@@ -242,7 +243,7 @@
   };
   App.onRemoteSuccess = hideBanner;
 
-  // ---- Settings › Connect › Computers ----
+  // ---- Settings › Connect › Remote ----
 
   function openSettings() {
     App.openSettingsPage();
@@ -258,13 +259,25 @@
     return group;
   }
 
-  function line(parent, label, value, actionText, onAction) {
-    var row = el("div", "remote-line");
-    row.appendChild(el("span", "remote-label", label));
-    row.appendChild(el("span", "remote-value", value));
-    if (actionText) row.appendChild(button(actionText, "ssh-mini", "remote-action", onAction));
-    parent.appendChild(row);
-    return row;
+  function icon(name) {
+    var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "icon small");
+    var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#" + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function iconAction(actionIcon, actionTitle, onAction) {
+    var btn = el("button", "remote-icon-btn", "");
+    btn.dataset.ui = "remote-action";
+    btn.dataset.uiKey = actionIcon.replace(/^i-/, "");
+    btn.setAttribute("data-ui-protected", "");
+    btn.title = actionTitle;
+    btn.setAttribute("aria-label", actionTitle);
+    btn.appendChild(icon(actionIcon));
+    btn.onclick = onAction;
+    return btn;
   }
 
   function renderSettings(container) {
@@ -272,31 +285,53 @@
     var root = container || body();
     root.textContent = "";
     var me = section(root, App.t("本机"));
-    line(me, App.t("名称"), App.runtime.deviceName, App.t("修改"), function () {
+    var selfCard = el("div", "remote-host");
+    var selfHead = el("div", "remote-host-head");
+    selfHead.appendChild(icon("i-phone"));
+    selfHead.appendChild(el("span", "remote-host-name", App.runtime.deviceName));
+    selfHead.appendChild(el("span", "runtime-option-status", App.t("本机")));
+    selfCard.appendChild(selfHead);
+    var selfMeta = el("div", "remote-host-meta");
+    selfMeta.appendChild(el("span", "remote-host-fp", App.t("指纹") + " " + shortFingerprint(App.runtime.fingerprint)));
+    selfCard.appendChild(selfMeta);
+    var selfActions = el("div", "remote-host-actions");
+    selfActions.appendChild(iconAction("i-edit", App.t("修改"), function () {
       var name = window.prompt(App.t("配对时告诉电脑的名字"), App.runtime.deviceName);
       if (name == null) return;
       bridge("remoteSetDeviceName", [name]).then(function (s) { applyState(s); renderSettings(); }).catch(showError);
-    });
-    line(me, App.t("指纹"), shortFingerprint(App.runtime.fingerprint), App.t("复制"), function () {
+    }));
+    selfActions.appendChild(iconAction("i-copy", App.t("复制"), function () {
       copy(App.runtime.fingerprint);
-    });
+    }));
+    selfCard.appendChild(selfActions);
+    me.appendChild(selfCard);
 
     var computers = section(root, App.t("电脑"));
-    if (!App.runtime.hosts.length) computers.appendChild(el("p", "placeholder-note", App.t("还没有配对的电脑")));
+    if (!App.runtime.hosts.length) {
+      var empty = el("div", "remote-empty");
+      empty.appendChild(el("p", "remote-empty-text", App.t("还没有配对的电脑")));
+      computers.appendChild(empty);
+    }
     App.runtime.hosts.forEach(function (h) {
       var card = el("div", "remote-host");
+      var isCurrent = h.fingerprint === App.runtime.current;
+      if (isCurrent) card.classList.add("current");
       var head = el("div", "remote-host-head");
+      head.appendChild(icon("i-desktop"));
       head.appendChild(el("span", "remote-host-name", h.name));
       var status = el("span", "runtime-option-status", App.t("检查中…"));
       head.appendChild(status);
       card.appendChild(head);
-      card.appendChild(el("div", "remote-host-meta", h.url.replace(/^https:\/\//, "")));
-      card.appendChild(el("div", "remote-host-meta", App.t("主机指纹 ") + shortFingerprint(h.fingerprint)));
+      var meta = el("div", "remote-host-meta");
+      meta.appendChild(el("span", "remote-host-url", h.url.replace(/^https:\/\//, "")));
+      meta.appendChild(el("span", "remote-host-fp", App.t("主机指纹 ") + shortFingerprint(h.fingerprint)));
+      card.appendChild(meta);
       var actions = el("div", "remote-host-actions");
-      var isCurrent = h.fingerprint === App.runtime.current;
-      actions.appendChild(button(isCurrent ? App.t("当前") : App.t("设为当前"), "ghost", "remote-use", function () {
+      var useBtn = button(isCurrent ? App.t("当前") : App.t("设为当前"), "ghost", "remote-use", function () {
         if (!isCurrent) switchRuntime(h.fingerprint).then(function () { renderSettings(); }).catch(showError);
-      }));
+      });
+      if (isCurrent) useBtn.disabled = true;
+      actions.appendChild(useBtn);
       actions.appendChild(button(App.t("重命名"), "ghost", "remote-rename", function () {
         var name = window.prompt(App.t("电脑名称"), h.name);
         if (name == null) return;
@@ -320,10 +355,11 @@
       });
     });
 
-    var add = section(root, null);
+    var add = el("div", "remote-add");
     add.appendChild(button(App.t("扫码添加"), "primary", "remote-scan", scan));
     add.appendChild(button(App.t("手动输入地址"), "ghost", "remote-manual", function () { renderManual(); }));
-    root.appendChild(el("p", "placeholder-note", App.t("在电脑上打开 agent 的 设置 › 远程访问 › 添加手机，扫它显示的二维码。")));
+    root.appendChild(add);
+    root.appendChild(el("p", "placeholder-note remote-add-hint", App.t("在电脑上打开 agent 的 设置 › 远程访问 › 添加手机，扫它显示的二维码。")));
   }
 
   function copy(text) {
@@ -452,14 +488,6 @@
   // ---- wiring ----
 
   function bind() {
-    if ($("runtime-switch")) $("runtime-switch").onclick = function () {
-      $("runtime-sheet-title").textContent = App.t("选择运行端");
-      openSheet();
-    };
-    if ($("runtime-sheet-close")) $("runtime-sheet-close").onclick = function () { $("runtime-sheet").classList.add("hidden"); };
-    if ($("runtime-sheet")) $("runtime-sheet").onclick = function (event) {
-      if (event.target === $("runtime-sheet")) $("runtime-sheet").classList.add("hidden");
-    };
     if ($("remote-chip")) $("remote-chip").onclick = function () { if (!state.sessionId) openWorkspaceSheet(); };
   }
 
@@ -472,5 +500,6 @@
   App.renderRemoteSettings = renderSettings;
   App.loadRemoteWorkspaces = loadWorkspaces;
   App.openWorkspaceSheet = openWorkspaceSheet;
+  App.openRuntimeSheet = openSheet;
   App.bindRemote = bind;
 })(window.App = window.App || {});

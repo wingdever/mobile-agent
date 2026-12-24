@@ -8,15 +8,15 @@
 composer
 ├─ composer-strip
 │  └─ composer-strip-scroll
+│     ├─ strip-device-chip?
 │     ├─ strip-agent-btn?
 │     ├─ deep-think-toggle?
 │     ├─ smart-search-toggle?
 │     ├─ attach* (image/file/camera/voice/video)
 │     ├─ strip-folder-status?
 │     ├─ strip-workspace-btn?
-│     ├─ strip-status?
-│     │  └─ strip-status-item*
-│     └─ strip-device-status?
+│     └─ strip-status?
+│        └─ strip-status-item*
 ├─ mention-list?
 ├─ attachment-tags
 └─ input-bar
@@ -27,7 +27,7 @@ composer
       └─ send-btn?
 ```
 
-`composer-strip-scroll` 单行横向滚动，条目不换行、不省略按钮；操作类 chip 在前，只读状态项在后。远程运行端专用的 `strip-workspace-btn` 与 `strip-device-status` 仅在 `App.isRemote()` 时渲染；本机目录提示 `strip-folder-status` 仅在 `!App.isRemote()` 且存在绑定目录时渲染。
+`composer-strip-scroll` 单行横向滚动，条目不换行、不省略按钮；操作类 chip 在前，只读状态项在后。`strip-device-chip` 在对话页与智能体/云盘/我的侧页显示（设置页除外）；远程运行端专用的 `strip-workspace-btn` 仅在 `App.isRemote()` 时渲染；本机目录提示 `strip-folder-status` 仅在 `!App.isRemote()` 且存在绑定目录时渲染。
 
 ## 2. 显隐规则
 
@@ -81,9 +81,11 @@ Agent 选择入口，在对话页、智能体/云盘/我的侧页显示（设置
 
 远程运行端的工作区目录选择，仅 `App.isRemote()` 时显示，位于 `strip-folder-status` 之后。文案为当前工作区名，没有工作区时显示「电脑上还没有工作区」。点击从底部弹出「电脑上的工作区」上拉面板选择并持久化到当前电脑；已有会话中按钮禁用，工作区随会话固定。
 
-### 3.8 `strip-device-status`
+### 3.8 `strip-device-chip`
 
-远程运行端的设备状态提示，仅 `App.isRemote()` 时显示，位于 `strip-status` 之后。文案为当前电脑名称，`runtime-banner` 可见时追加「未连接」并以危险色显示；连接恢复后自动回到普通状态色。
+运行端选择入口，位于工具条首位，`strip-agent-btn` 之前。本机运行端显示「本机」（Mobile），远程运行端显示「远程」（Remote）；`runtime-banner` 可见时追加「未连接」并以危险色显示，连接恢复后自动回到普通状态色。
+
+点击打开 `agent-picker`，列出「本机」与已配对电脑的具体名称供选择，也可从「添加电脑」进入手动地址与扫码配对。已有会话中点击只提示切换在新对话生效，不把当前会话发往另一台电脑。
 
 ## 4. 横向滑动隔离
 
@@ -110,5 +112,5 @@ Agent 选择入口，在对话页、智能体/云盘/我的侧页显示（设置
 - 文件页设备目录：显示目录绑定文案，点击面板可切换目标。
 - 长按录音后：工具条展开时出现「转写中…」提示，结束后消失。
 - 打开 Files 分组下绑定设备目录的会话：Agent 显示「交给 Files」，并显示「目录 · <当前目录名>」；打开面板时 Files 项带勾。从云盘目录新建会话时同样显示两项。
-- 本机运行时不显示远程工作区选择和设备状态；切到配对电脑后显示当前工作区与电脑名称，点击工作区可上拉切换（已有会话中禁用）；电脑连接失败时设备状态显示「未连接」且恢复后消失。
+- 本机运行时工具条显示「本机」、不显示远程工作区选择；点 `strip-device-chip` 可打开 `agent-picker` 添加电脑并切到远程，切到配对电脑后 chip 显示「远程」、工作区按钮显示当前工作区，点击工作区可上拉切换（已有会话中禁用）；电脑连接失败时 chip 显示「未连接」且恢复后消失。已有会话中点 chip 只提示新对话生效，不把当前会话发往另一台电脑。
 - `composer-strip-scroll` 内容不溢出时，在条上从左向右滑动可照常拉出侧栏；内容溢出需要滚动时，在滚动区内左右滑动只滚动条内内容、不拉出侧栏。

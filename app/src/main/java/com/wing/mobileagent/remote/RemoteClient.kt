@@ -60,10 +60,18 @@ private class PinningTrustManager(private val expected: String?) : X509TrustMana
  * `/api/call` as the local runtime (JSON, or SSE for streaming commands).
  */
 class RemoteClient(private val hosts: RemoteHosts) {
+    private data class PinnedClient(val http: OkHttpClient, val trust: PinningTrustManager)
+
     private val calls = ConcurrentHashMap<String, Call>()
+    /** One TLS client per pinned host key, reusing TCP connections and TLS sessions. */
+    private val clients = ConcurrentHashMap<String, PinnedClient>()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
-    private fun client(expected: String?): Pair<OkHttpClient, PinningTrustManager> {
+    private fun client(expected: String?): PinnedClient =
+        if (expected == null) newClient(null)
+        else clients.getOrPut(expected) { newClient(expected) }
+
+    private fun newClient(expected: String?): PinnedClient {
         val trust = PinningTrustManager(expected)
         val ssl = SSLContext.getInstance("TLS").apply { init(arrayOf(RemoteIdentity.keyManager()), arrayOf(trust), null) }
         val http = OkHttpClient.Builder()
@@ -72,7 +80,7 @@ class RemoteClient(private val hosts: RemoteHosts) {
             .connectTimeout(6, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.SECONDS)  // turns and pairing approval can take long
             .build()
-        return http to trust
+        return PinnedClient(http, trust)
     }
 
     private fun failure(e: IOException, trust: PinningTrustManager, expected: String?): Exception {

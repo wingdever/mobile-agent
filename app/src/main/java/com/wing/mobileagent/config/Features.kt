@@ -45,7 +45,7 @@ class Features(
     }
 
     companion object {
-        /** Paired computers as the runtime (the sidebar's "This phone / Add computer" selector). */
+        /** Paired computers as the runtime (the composer strip's device chip and runtime sheet). */
         const val REMOTE = "remote"
         /** People: identity, contacts, groups, relay, Talk, notifications. */
         const val PEOPLE = "people"
