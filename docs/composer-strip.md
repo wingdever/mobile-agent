@@ -50,7 +50,7 @@ Agent 选择入口，在对话页、智能体/云盘/我的侧页显示（设置
 - 文件页绑定设备目录：显示「在「<目录名>」中 · <工作区智能体名>」，不可清除（由页面决定）。
 - 聊天页绑定设备目录（`state.activeWorkspacePath` 或 `state.pendingWorkspacePath`）：显示「交给 Files」，对应工作区智能体，不受会话 `profile_id` 影响。
 
-点击后从底部弹出 `agent-picker` 上拉面板，列出 `App.pickableAgents()`，当前选中项带勾（绑定目录的会话勾选 Files）。选中某项调用 `App.setNewChatAgent(kind)` 并关闭面板：新对话下决定首条消息交给谁；在已有会话中切换时记入 `state.pendingAgentSwitch`，发送下一条消息时保留草稿、开新会话并按新目标分派——其它 agent 新建对应会话，界面助手执行界面操作，自动选择由后端路由到新对话。面板内的「自动选择」项用于清除指定。
+点击后从底部弹出 `agent-picker` 上拉面板，列出 `App.pickableAgents()`，当前选中项带勾（绑定目录的会话勾选 Files）。选中某项调用 `App.setNewChatAgent(kind)` 并关闭面板：新对话下决定首条消息交给谁；在已有会话中切离原 agent 时记入 `state.pendingAgentSwitch`，发送下一条消息时保留草稿、开新会话并按新目标分派——其它 agent 新建对应会话，界面助手执行界面操作，自动选择由后端路由到新对话；切回原会话的 agent 则取消待生效切换，消息仍发给当前会话。面板内的「自动选择」项用于清除指定。
 
 ### 3.2 `deep-think-toggle`
 
