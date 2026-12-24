@@ -32,13 +32,13 @@ keystore 不进仓库（`.gitignore` 已忽略 `*.jks`）。它决定了后续�
 
 ## 发版
 
-1. 打 tag 并推到 Gitee：`git tag vX.Y.Z && git push origin main --tags`。
-2. 等镜像同步到 GitHub，Actions 自动构建并创建 Release，APK 出现在 Assets 中。
+1. 在 `app/build.gradle.kts` 递增 `versionCode` 与 `versionName`，同步 F-Droid 的元数据与变更日志。
+2. 打 tag 并推到 Gitee：`git tag vX.Y.Z && git push origin main --tags`。
+3. 等镜像同步到 GitHub，Actions 自动构建并创建 Release，APK 出现在 Assets 中。
 
-`versionCode` 取 `v*` tag 的数量，`versionName` 取 tag 去掉 `v`。两者由 workflow
-通过 `VERSION_CODE` / `VERSION_NAME` 环境变量注入；本地构建不带这两个变量时回退到
-`1` / `0.1.0`。因此 tag 要顺序递增，已发布的 tag 不删除、不重打，否则 `versionCode`
-会倒退。
+`versionCode` 与 `versionName` 定义在 `app/build.gradle.kts`，是仓库内唯一的版本来源；
+workflow 与 F-Droid 都从该文件读取，构建不依赖环境变量注入。tag 命名为 `v<versionName>`，
+`versionCode` 逐版递增；已发布的 tag 不删除、不重打。
 
 ## 构建约束
 
