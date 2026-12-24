@@ -285,7 +285,7 @@
     return row;
   }
 
-  function makeBlock(cls, label, body, defaultOpen) {
+  function makeBlock(cls, label, body, defaultOpen, onToggle) {
     var details = document.createElement("details");
     details.className = cls;
     details.dataset.ui = cls.replace(/-block$/, "");
@@ -294,6 +294,8 @@
     summary.dataset.ui = "expand";
     summary.innerHTML = '<svg class="icon small reasoning-chevron"><use href="#i-chevron"/></svg><span></span>';
     summary.querySelector("span").textContent = label;
+    // The browser toggles details.open after click, so read the old value now.
+    if (onToggle) summary.onclick = function () { onToggle(!details.open); };
     var content = document.createElement("div");
     content.className = "block-content";
     content.textContent = body || "";
@@ -304,6 +306,8 @@
 
   function renderMessages() {
     var box = $("message-list");
+    var prevScrollTop = box.scrollTop;
+    var atBottom = box.scrollHeight - prevScrollTop - box.clientHeight < 48;
     var welcome = $("welcome-state");
     if (welcome) welcome.classList.toggle("hidden", state.messages.length > 0);
     box.querySelectorAll(".message").forEach(function (node) { node.remove(); });
@@ -324,12 +328,14 @@
         return;
       }
       if (m.role === "system") {
-        row.appendChild(makeBlock("system-block", App.t("系统提示"), m.content || "", false));
+        row.appendChild(makeBlock("system-block", App.t("系统提示"), m.content || "", !!m.blockExpanded,
+          function (open) { m.blockExpanded = open; }));
         box.appendChild(row);
         return;
       }
       if (m.role === "tool") {
-        row.appendChild(makeBlock("tool-result-block", App.t("工具结果"), m.content || "", true));
+        row.appendChild(makeBlock("tool-result-block", App.t("工具结果"), m.content || "", m.blockExpanded !== false,
+          function (open) { m.blockExpanded = open; }));
         box.appendChild(row);
         return;
       }
@@ -396,7 +402,8 @@
         m.toolCalls.forEach(function (call) {
           var body = App.t("参数：") + (call.arguments || "{}");
           if (call.result) body += App.t("\n结果：") + call.result;
-          var block = makeBlock("tool-call-block state-" + (call.state || "over"), App.t("调用工具 · ") + (call.name || ""), body, false);
+          var block = makeBlock("tool-call-block state-" + (call.state || "over"), App.t("调用工具 · ") + (call.name || ""), body, !!call.expanded,
+            function (open) { call.expanded = open; });
           row.appendChild(block);
         });
       }
@@ -410,7 +417,8 @@
       box.appendChild(row);
     });
     if (state.busy && !state.stopped) box.appendChild(turnStatusRow());
-    box.scrollTop = box.scrollHeight;
+    if (!state.busy || atBottom) box.scrollTop = box.scrollHeight;
+    else box.scrollTop = prevScrollTop;
   }
 
   /* ---------- 回合状态：阶段、计时、停止 ---------- */
