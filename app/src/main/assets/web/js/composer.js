@@ -60,10 +60,9 @@
     var show = onChatPage() || (onSettingsPage() && !App.isRemote()) || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
-    // On a computer the placeholder says where the message goes.
     $("input-textarea").placeholder = onSettingsPage()
       ? App.t("问问应用管家…")
-      : App.isRemote() ? App.t("发给 ") + App.runtime.name + "…" : App.t("说点什么，@ 指定智能体");
+      : App.t("说点什么");
     syncSearchToggle();
     App.syncSendButton();
     syncComposerStrip();
@@ -227,8 +226,10 @@
     }
     statusBox.classList.toggle("hidden", !voiceStatus);
 
+    var deepThinkVisible = onChatPage() && !document.body.classList.contains("hide-deep-think");
     var hasItems = !$("strip-agent-btn").classList.contains("hidden") || !folderStatus.classList.contains("hidden") ||
-      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden");
+      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceStatus.classList.contains("hidden") ||
+      deepThinkVisible;
     var collapsed = !!state.composerStripCollapsed;
     $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
   }

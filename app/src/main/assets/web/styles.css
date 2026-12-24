@@ -553,6 +553,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
   border: 0; background: transparent; color: var(--muted); cursor: pointer;
 }
 #strip-toggle-btn .icon { transform: rotate(-90deg); }
+#composer.side #deep-think-toggle, body.hide-deep-think #composer #deep-think-toggle { display: none; }
 /* @ 指定智能体 */
 #mention-list {
   display: flex; flex-direction: column; max-height: 40vh; overflow-y: auto;
@@ -587,7 +588,7 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #input-textarea {
   width: 100%; min-width: 0; min-height: 44px; resize: none; max-height: 120px; overflow-y: auto;
   border: 1px solid var(--line); border-radius: 18px;
-  padding: 10px 152px 10px 12px; font: inherit; line-height: 24px;
+  padding: 9px 96px 9px 12px; font: inherit; line-height: 24px;
   background: var(--bg); color: var(--text);
 }
 #composer.side #input-textarea { padding-right: 104px; }
@@ -597,30 +598,25 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #composer.expanded #search-chip, #composer.expanded #attachment-tags { display: none; }
 #composer.expanded #input-bar, #composer.expanded #input-wrap { flex: 1; min-height: 0; display: flex; }
 #composer.expanded #input-textarea { height: 100% !important; max-height: none; border-radius: 12px; }
-/* 输入区操作按钮统一 44px 圆形实底，展开钮在右上角，其余贴底 */
-#composer #input-expand-btn, #composer #deep-think-toggle,
-#composer #plus-btn, #composer #send-btn {
+/* 输入区操作按钮统一 36px 圆形实底，与 36px 上边栏同高；展开钮在右上角，其余贴底 */
+#composer #input-expand-btn, #composer #plus-btn, #composer #send-btn {
   position: absolute; z-index: 2;
-  width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0;
   display: flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%; cursor: pointer;
 }
+#composer #input-expand-btn .icon, #composer #plus-btn .icon, #composer #send-btn .icon { width: 20px; height: 20px; }
 #composer #input-expand-btn {
-  top: 2px; right: 4px; background: var(--panel); color: var(--muted);
+  top: 4px; right: 6px; background: var(--panel); color: var(--muted);
 }
 #composer.expanded #input-expand-btn .icon { transform: rotate(-90deg); }
-/* 右侧操作组贴底：深度思考 → ＋ → 发送 */
-#composer #deep-think-toggle, #composer #plus-btn {
-  bottom: 2px; background: var(--panel); color: var(--muted);
+/* 右侧操作组贴底：＋ → 发送 */
+#composer #plus-btn {
+  bottom: 4px; right: 6px; background: var(--panel); color: var(--muted);
 }
-#composer #deep-think-toggle { right: 100px; }
-#composer #deep-think-toggle.active { color: var(--accent); background: var(--user-bubble); }
-#composer.side #deep-think-toggle, body.hide-deep-think #composer #deep-think-toggle { display: none; }
-#composer #plus-btn { right: 4px; }
-#composer.mode-content #plus-btn, #composer.busy #plus-btn { right: 52px; }
-#composer #send-btn { display: none; bottom: 2px; right: 4px; background: var(--accent); color: #fff; }
+#composer.mode-content #plus-btn, #composer.busy #plus-btn { right: 48px; }
+#composer #send-btn { display: none; bottom: 4px; right: 6px; background: var(--accent); color: #fff; }
 #composer.mode-content #send-btn, #composer.busy #send-btn { display: flex; }
-#send-btn .icon { width: 22px; height: 22px; }
 #send-btn[disabled] { opacity: .5; cursor: default; }
 
 /* 设置页与设置项子页 */

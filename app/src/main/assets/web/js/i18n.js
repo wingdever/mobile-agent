@@ -186,7 +186,6 @@
     "帮我写一段周报": "Draft my weekly report",
     "解释一个概念": "Explain a concept",
     "整理一份计划": "Put together a plan",
-    "说点什么，@ 指定智能体": "Say something, @ to pick an agent",
     "深度思考": "Deep thinking",
     "添加文件": "Add file",
     "发送": "Send",
