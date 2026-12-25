@@ -40,7 +40,7 @@ data class T9nProviderConfig(
     val name: String,
     val base_url: String? = null,
     val api_key: String? = null,
-    val model: String? = null,
+    val models: List<ModelConfig> = emptyList(),
     val description: String? = null,
 )
 
@@ -187,12 +187,12 @@ class ProviderRegistry(
         val provider = if (!providerName.isNullOrBlank()) {
             listT9n().firstOrNull { it.name == providerName }
         } else {
-            listT9n().firstOrNull { !it.model.isNullOrBlank() }
+            listT9n().firstOrNull { p -> p.models.any { it.enabled } }
         } ?: throw IllegalStateException(tr("未配置 T9N provider，请先在设置中添加 T9N Provider", "No T9N provider; add one in Settings first"))
 
-        val model = provider.model?.trim()
+        val model = provider.models.firstOrNull { it.enabled }?.name?.trim()
         if (model.isNullOrEmpty()) {
-            throw IllegalStateException(tr("T9N provider ${provider.name} 缺少 model", "T9N provider ${provider.name} has no model"))
+            throw IllegalStateException(tr("T9N provider ${provider.name} 没有可用模型", "T9N provider ${provider.name} has no enabled model"))
         }
         val baseUrl = provider.base_url?.trim()?.trimEnd('/')
         if (baseUrl.isNullOrEmpty()) {

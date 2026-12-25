@@ -503,7 +503,7 @@
   var PROVIDER_TYPES = [
     { type: "llm", label: App.t("LLM Provider（对话）"), note: App.t("模型每行一个：名称,是否启用；调用 <base_url>/chat/completions") },
     { type: "asr", label: App.t("ASR Provider（语音转写）"), note: App.t("示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions") },
-    { type: "t9n", label: App.t("T9N Provider（翻译，配置占位）"), note: App.t("翻译调用暂未接入，先保存配置：name/base_url/api_key/model") },
+    { type: "t9n", label: App.t("T9N Provider（翻译，配置占位）"), note: App.t("翻译调用暂未接入，先保存配置：name/base_url/api_key/models（含 name 与 enabled，首个 enabled:true 生效）") },
     { type: "web", label: App.t("WEB Provider（联网服务）"), note: App.t("model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用") },
   ];
 
@@ -631,11 +631,207 @@
       var info = document.createElement("div");
       info.className = "provider-info";
       info.appendChild(infoTag(App.t("接口"), item.base_url));
-      var modelText = type === "llm"
-        ? (item.models || []).map(function (m) { return m.name; }).join(App.t("、"))
-        : (item.model || "");
-      info.appendChild(infoTag(type === "web" ? App.t("类型") : App.t("模型"), modelText));
+      if (type !== "t9n") {
+        var modelText = type === "llm"
+          ? (item.models || []).map(function (m) { return m.name; }).join(App.t("、"))
+          : (item.model || "");
+        info.appendChild(infoTag(type === "web" ? App.t("类型") : App.t("模型"), modelText));
+      }
       card.appendChild(info);
+
+      if (type === "t9n") {
+        if (!Array.isArray(item.models)) {
+          item.models = item.model ? [{ name: item.model, enabled: true }] : [];
+          delete item.model;
+        }
+        var models = item.models;
+        var modelSection = document.createElement("div");
+        modelSection.className = "provider-models";
+        modelSection.dataset.ui = "model-list";
+
+        var modelHead = document.createElement("div");
+        modelHead.className = "provider-models-head";
+        var modelLabel = document.createElement("span");
+        modelLabel.textContent = App.t("模型");
+        modelHead.appendChild(modelLabel);
+        var addModel = document.createElement("button");
+        addModel.className = "provider-model-add";
+        addModel.dataset.ui = "model-add";
+        addModel.type = "button";
+        addModel.textContent = App.t("+ 添加");
+        modelHead.appendChild(addModel);
+        modelSection.appendChild(modelHead);
+
+        var activeRow = null;
+        function closeRevealed() {
+          if (!activeRow) return;
+          activeRow.classList.remove("revealed");
+          var inner = activeRow.querySelector(".provider-model-inner");
+          if (inner) inner.style.transform = "";
+          activeRow = null;
+        }
+        function deleteModelAt(index) {
+          confirmAction(
+            App.t("确定删除模型？"),
+            function () { models.splice(index, 1); renderProviderForm(); },
+            App.t("删除模型"),
+          );
+        }
+        function modelInputRow(opts) {
+          var row = document.createElement("div");
+          row.className = "provider-model-input-row";
+          var input = providerInput(opts.initial || "", App.t("模型名"));
+          input.dataset.ui = "model-input";
+          var confirm = document.createElement("button");
+          confirm.className = "provider-model-btn";
+          confirm.dataset.ui = "model-confirm";
+          confirm.type = "button";
+          confirm.textContent = opts.label;
+          var cancel = document.createElement("button");
+          cancel.className = "provider-model-btn " + opts.cancelClass;
+          cancel.dataset.ui = opts.cancelUi;
+          cancel.type = "button";
+          cancel.textContent = opts.cancelLabel;
+          function close() { row.remove(); if (opts.onCancel) opts.onCancel(); }
+          confirm.onclick = function () {
+            var name = input.value.trim();
+            if (!name) return;
+            opts.onCommit(name, close);
+          };
+          cancel.onclick = close;
+          input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { e.preventDefault(); confirm.onclick(); }
+            if (e.key === "Escape") (opts.onEscape || close)();
+          });
+          row.appendChild(input);
+          row.appendChild(confirm);
+          row.appendChild(cancel);
+          return row;
+        }
+
+        models.forEach(function (m, mi) {
+          var itemEl = document.createElement("div");
+          itemEl.className = "provider-model-item";
+          itemEl.dataset.ui = "model";
+          itemEl.dataset.uiKey = m.name || String(mi);
+
+          var reveal = document.createElement("div");
+          reveal.className = "provider-model-delete-reveal";
+          var remove = document.createElement("button");
+          remove.className = "provider-model-reveal-btn";
+          remove.dataset.ui = "delete";
+          remove.type = "button";
+          remove.setAttribute("aria-label", App.t("删除模型"));
+          remove.innerHTML = '<svg class="icon"><use href="#i-delete"/></svg>';
+          remove.onclick = function () { deleteModelAt(mi); };
+          reveal.appendChild(remove);
+
+          var inner = document.createElement("div");
+          inner.className = "provider-model-inner";
+          var toggle = document.createElement("input");
+          toggle.type = "checkbox";
+          toggle.checked = m.enabled === true;
+          toggle.dataset.ui = "model-enabled";
+          toggle.setAttribute("aria-label", App.t("启用模型"));
+          toggle.onchange = function () { m.enabled = toggle.checked; };
+          var nameSpan = document.createElement("span");
+          nameSpan.className = "provider-model-name";
+          nameSpan.dataset.ui = "model-edit";
+          nameSpan.textContent = m.name || "—";
+          nameSpan.onclick = function () {
+            closeRevealed();
+            inner.textContent = "";
+            inner.appendChild(modelInputRow({
+              initial: m.name,
+              label: App.t("保存"),
+              onCommit: function (name) {
+                if (name !== m.name && models.some(function (x) { return x.name === name; })) {
+                  placeholder(App.t("模型已存在"));
+                  return;
+                }
+                m.name = name;
+                renderProviderForm();
+              },
+              cancelLabel: App.t("删除"),
+              cancelClass: "danger",
+              cancelUi: "delete",
+              onCancel: function () { deleteModelAt(mi); },
+              onEscape: renderProviderForm,
+            }));
+          };
+          inner.appendChild(toggle);
+          inner.appendChild(nameSpan);
+
+          var startX = 0, startY = 0, baseX = 0, dragging = false, decided = false;
+          itemEl.addEventListener("touchstart", function (event) {
+            if (event.touches.length !== 1 || inner.querySelector(".provider-model-input-row")) return;
+            startX = event.touches[0].clientX;
+            startY = event.touches[0].clientY;
+            baseX = itemEl.classList.contains("revealed") ? -64 : 0;
+            dragging = true;
+            decided = false;
+          }, { passive: true });
+          itemEl.addEventListener("touchmove", function (event) {
+            if (!dragging || event.touches.length !== 1) return;
+            var dx = event.touches[0].clientX - startX;
+            var dy = event.touches[0].clientY - startY;
+            if (!decided) {
+              if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+              if (Math.abs(dy) > Math.abs(dx)) { dragging = false; return; }
+              decided = true;
+              closeRevealed();
+            }
+            if (event.cancelable) event.preventDefault();
+            var x = Math.max(-64, Math.min(0, baseX + dx));
+            inner.style.transition = "none";
+            inner.style.transform = "translateX(" + x + "px)";
+          }, { passive: false });
+          function finishSwipe() {
+            if (!dragging) return;
+            dragging = false;
+            inner.style.transition = "";
+            var match = /translateX\((-?\d+)px\)/.exec(inner.style.transform);
+            var x = match ? Number(match[1]) : (itemEl.classList.contains("revealed") ? -64 : 0);
+            if (x <= -32) {
+              closeRevealed();
+              itemEl.classList.add("revealed");
+              inner.style.transform = "translateX(-64px)";
+              activeRow = itemEl;
+            } else {
+              itemEl.classList.remove("revealed");
+              inner.style.transform = "";
+            }
+          }
+          itemEl.addEventListener("touchend", finishSwipe);
+          itemEl.addEventListener("touchcancel", finishSwipe);
+
+          itemEl.appendChild(reveal);
+          itemEl.appendChild(inner);
+          modelSection.appendChild(itemEl);
+        });
+
+        var addRow = null;
+        addModel.onclick = function () {
+          if (addRow) { addRow.remove(); addRow = null; return; }
+          closeRevealed();
+          addRow = modelInputRow({
+            label: App.t("添加"),
+            onCommit: function (name) {
+              if (models.some(function (m) { return m.name === name; })) { placeholder(App.t("模型已存在")); return; }
+              models.push({ name: name, enabled: true });
+              renderProviderForm();
+            },
+            cancelLabel: App.t("取消"),
+            cancelClass: "cancel",
+            cancelUi: "model-cancel",
+            onCancel: function () { addRow = null; },
+          });
+          modelSection.appendChild(addRow);
+          var input = addRow.querySelector("input");
+          if (input) input.focus();
+        };
+        card.appendChild(modelSection);
+      }
 
       var keySection = document.createElement("div");
       keySection.className = "provider-key-section";
@@ -779,12 +975,18 @@
           option.dataset.uiKey = preset.name;
           option.textContent = preset.displayName + App.t("（") + preset.model + App.t("）");
           option.onclick = function () {
-            var fresh = { name: preset.name, base_url: preset.base_url, api_key: "", model: preset.model };
+            var fresh = { name: preset.name, base_url: preset.base_url, api_key: "" };
             if (kind.type === "llm") {
+              fresh.model = preset.model;
               fresh.models = [{ name: preset.model, fee: "unknown", enabled: true }];
               fresh.reasoning_param = null;
             } else if (kind.type === "asr") {
+              fresh.model = preset.model;
               fresh.language = preset.language || "";
+            } else if (kind.type === "t9n") {
+              fresh.models = [{ name: preset.model, enabled: true }];
+            } else {
+              fresh.model = preset.model;
             }
             draft[kind.type].push(fresh);
             state.providerChoosing = null;

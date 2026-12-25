@@ -591,7 +591,7 @@
     "示例：name=free-asr，base_url=https://api.siliconflow.cn/v1，model=FunAudioLLM/SenseVoiceSmall，language 留空；调用 <base_url>/audio/transcriptions":
       "Example: name=free-asr, base_url=https://api.siliconflow.cn/v1, model=FunAudioLLM/SenseVoiceSmall, language empty; calls <base_url>/audio/transcriptions",
     "T9N Provider（翻译，配置占位）": "T9N provider (translation, config only)",
-    "翻译调用暂未接入，先保存配置：name/base_url/api_key/model": "Translation calls aren't wired up yet; save the config for now: name/base_url/api_key/model",
+    "翻译调用暂未接入，先保存配置：name/base_url/api_key/models（含 name 与 enabled，首个 enabled:true 生效）": "Translation calls aren't wired up yet; save the config for now: name/base_url/api_key/models (name + enabled; first enabled:true wins)",
     "WEB Provider（联网服务）": "WEB provider (web services)",
     "model 填接口类型：bocha / tavily / brave / searxng（自建，可不填 Key）；对话里打开「智能搜索」后使用":
       "Set model to the API type: bocha / tavily / brave / searxng (self-hosted, key optional); used when Web search is on in a chat",
@@ -613,6 +613,12 @@
     "、": ", ",
     "类型": "Type",
     "模型": "Model",
+    "+ 添加": "+ Add",
+    "启用模型": "Enable model",
+    "删除模型": "Delete model",
+    "确定删除模型？": "Delete this model?",
+    "模型名": "Model name",
+    "模型已存在": "Model already exists",
     "填写 API Key": "Enter API key",
     "显示": "Show",
     "隐藏": "Hide",

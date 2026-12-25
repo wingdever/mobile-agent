@@ -778,6 +778,22 @@ body.hide-tools .tool-call-block, body.hide-tools .tool-result-block { display: 
 .provider-info-tag { display: contents; color: var(--text); }
 .provider-info-key { color: var(--muted); white-space: nowrap; }
 .provider-info-tag > span:last-child { word-break: break-all; }
+.provider-models { border-top: 1px solid var(--line); padding: 8px 0 10px; }
+.provider-models-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.provider-model-add { border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.provider-model-item { position: relative; overflow: hidden; border-radius: 6px; touch-action: pan-y; }
+.provider-model-inner { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 6px; background: var(--bg); transition: transform .2s; }
+.provider-model-item.revealed .provider-model-inner { transform: translateX(-64px); }
+.provider-model-delete-reveal { position: absolute; top: 0; right: 0; bottom: 0; width: 64px; display: flex; align-items: center; justify-content: center; background: var(--danger); }
+.provider-model-reveal-btn { width: 100%; height: 100%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.provider-model-reveal-btn .icon { width: 18px; height: 18px; }
+.provider-model-toggle { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+.provider-model-name { flex: 1; min-width: 0; word-break: break-all; color: var(--text); font-size: 13px; cursor: pointer; }
+.provider-model-input-row { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.provider-model-input-row input.field { flex: 1; min-width: 0; }
+.provider-model-btn { border: 0; background: transparent; color: var(--accent); font-size: 12px; cursor: pointer; padding: 4px; flex: none; }
+.provider-model-btn.cancel { color: var(--muted); }
+.provider-model-btn.danger { color: var(--danger); }
 .provider-key-section { border-top: 1px solid var(--line); padding-top: 8px; }
 .apikey-row { display: flex; align-items: center; gap: 8px; }
 .apikey-row input.field { flex: 1; min-width: 0; }

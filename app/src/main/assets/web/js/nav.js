@@ -431,6 +431,10 @@
 
     function eligible(target) {
       if (target && target.closest && target.closest("input, textarea")) return false;
+      // Swipe-to-delete rows own horizontal gestures; never start the sidebar drag on them.
+      if (target && target.closest && target.closest(
+        ".provider-model-item, .todos-item, .records-item, .ideas-item, .voice-item, .conversation-item"
+      )) return false;
       var stripScroll = $("composer-strip-scroll");
       if (stripScroll && stripScroll.scrollWidth > stripScroll.clientWidth + 1 &&
           target && target.closest && target.closest("#composer-strip-scroll")) return false;

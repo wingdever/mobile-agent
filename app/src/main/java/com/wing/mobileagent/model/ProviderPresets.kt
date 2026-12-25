@@ -25,7 +25,7 @@ object ProviderPresets {
         ProviderPreset("web", "bocha", tr("博查", "Bocha"), "https://api.bochaai.com/v1", "bocha"),
         ProviderPreset("web", "tavily", "Tavily", "https://api.tavily.com", "tavily"),
         ProviderPreset("web", "brave", "Brave Search", "https://api.search.brave.com/res/v1", "brave"),
-        ProviderPreset("t9n", "bilibili", tr("哔哩哔哩", "Bilibili"), "https://index-translate.bilibili.com/v1", "Index-Translate-35B-A3B"),
+        ProviderPreset("t9n", "bilibili", tr("哔哩哔哩", "Bilibili"), "https://index-translate.bilibili.com/v1", "Index-Translate-2B"),
     )
 
     fun forType(type: String): List<ProviderPreset> = presets.filter { it.type == type }

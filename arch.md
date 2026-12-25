@@ -424,6 +424,6 @@ Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档�
 - H5 默认经 JS Bridge 与运行时通信，不经 HTTP；WebView 导航被限制在内置资源，避免 Bridge 暴露给外部页面。页面缩放被禁用，图表查看由 H5 自行处理局部缩放。
 - 自有静态资源为 `index.html`、`styles.css`、`app.js`，用相对路径兼容 file:// 与 HTTP 两种宿主。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并 gitignore，不占仓库空间；HttpAdapter 提供 `/vendor/<file>` 只读路由供 HTTP 宿主加载。
 - 模型输出以事件对象回调，Bridge 与 SSE 共用 `reasoning / token / approval-request / result / error` 形状。
-- provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json` / `asr.json` / `t9n.json`，各自顶层数组：LLM 按 `models[].enabled` 选模型，ASR/T9N 按 `model` 选（T9N 仅配置占位）。ASR 请求仅当 provider 配置 `language` 时才带该字段，以兼容硅基流动等不接受 `language` 的服务。各服务接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护。
+- provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json` / `asr.json` / `t9n.json`，各自顶层数组：LLM 与 T9N 按 `models[].enabled` 选模型，ASR 按 `model` 选（T9N 仅配置占位）。ASR 请求仅当 provider 配置 `language` 时才带该字段，以兼容硅基流动等不接受 `language` 的服务。各服务接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护。
 - 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树；路径均做规范化校验，越界拒绝。
 - 断网时可浏览、管理会话和文件，不能生成回复。

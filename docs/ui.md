@@ -293,13 +293,21 @@
 | **provider-subpage*** | 单个子页容器（id 为 `provider-subpage-<type>`），非当前子页加 `hidden`；配置类子页含该类说明、provider 卡片、添加与高级 JSON 按钮，TTS 占位子页只有说明文案 |
 | **provider-subhead*** | 配置类子页顶部副标题行（对话模型/语音识别/翻译）与右侧「高级 JSON」文字链；TTS 占位子页只有副标题 |
 | **provider-advanced-link*** | 打开当前类别高级 JSON 弹层的文字链 |
-| **provider-card*** | 单条 provider 卡片：标题行（供应商显示名 + 状态徽章 + 删除按钮），信息区为接口/模型小标签行，底部独立 API Key 区（屏蔽输入框 + 编辑/显示/粘贴/复制四个 SVG 图标按钮）；name/base_url/model 不在卡片编辑，走高级 JSON |
+| **provider-card*** | 单条 provider 卡片：标题行（供应商显示名 + 状态徽章 + 删除按钮），信息区为接口小标签行（LLM/ASR/WEB 另含模型/类型行），T9N 另含模型列表区，底部独立 API Key 区（屏蔽输入框 + 编辑/显示/粘贴/复制四个 SVG 图标按钮）；name/base_url 不在卡片编辑，走高级 JSON |
+| **provider-model-list** | T9N provider 卡片内的模型列表区，标题行显示「模型」与「+ 添加」按钮 |
+| **provider-model*** | 模型列表中的一行，左滑露出删除按钮；点按模型名进入内联编辑 |
+| **provider-model-enabled*** | 模型行的启用复选框，切换该模型的 `enabled` |
+| **provider-model-edit*** | 模型名，点按后该行切换为内联编辑输入行 |
+| **provider-model-delete*** | 删除模型：左滑露出的红色底 + `#i-delete` SVG 按钮，或编辑态的「删除」文字按钮；点击后确认删除 |
+| **provider-model-add** | 展开模型名输入行，用于添加新模型；同时收起已左滑的行 |
+| **provider-model-input?** | 添加 / 编辑模型的名称输入框，回车确认；添加态 Esc 收起、编辑态 Esc 恢复原行 |
+| **provider-model-confirm?** / **provider-model-cancel?** | 确认添加或保存改名 / 添加态收起输入行；模型名重复时以 toast 提示 |
 | **apikey-icon-btn*** | API Key 区的图标按钮：编辑（`i-edit`，聚焦并全选）、显示（`i-eye`/`i-eye-off`，切换明文/密文）、粘贴（`i-paste`，经 Bridge `getClipboard` 读剪贴板——`file://` 宿主用 `ClipboardManager`，HTTP 宿主回退 `navigator.clipboard`；读到后弹确认「确定使用剪贴板信息覆盖密钥？」、确认按钮「覆盖」才填入）、复制（`i-copy`，写入剪贴板） |
 | **provider-badge*** | 状态徽章：`已配置`（api_key 非空）/ `待填 Key`（api_key 空） |
 | **provider-empty?** | 无 provider 时的引导空态卡：类别图标 + 文案（如「还没有语音识别供应商」）+「添加供应商」按钮 |
 | **provider-add-btn*** | 添加供应商主按钮，展开该类预设选择 |
 | **provider-save-bar** | 吸底的统一「保存配置」栏，仅 provider 设置项出现 |
-| **provider-chooser?** | 点「+ 添加」后在当前子页展开的供应商选择列表，每项来自该类预设（显示名 + 默认模型），点选即带出 name/base_url/model 并生成待填 key 的 provider |
+| **provider-chooser?** | 点「+ 添加」后在当前子页展开的供应商选择列表，每项来自该类预设（显示名 + 默认模型），点选即带出 name/base_url 与待填 key 的 provider；T9N 生成 `models[]`，其余类型生成 `model` |
 | **provider-readonly*** | provider 卡片内的只读信息行（接口地址、模型） |
 | **provider-remove*** | 删除当前 provider 卡片 |
 | **save-provider-btn** | 保存 provider 表单 |
