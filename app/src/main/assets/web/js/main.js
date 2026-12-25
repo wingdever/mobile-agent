@@ -267,8 +267,8 @@
     App.loadCatalog().then(function () {
       if (App.isRemote() && !App.catalog) App.catalog = {};
       return App.loadAgents();
-    }).then(function () {
-      App.ensureDeviceAgent();
+    }).then(function (agentsLoaded) {
+      if (agentsLoaded) App.ensureDeviceAgent();
       if (App.isRemote()) App.loadRemoteWorkspaces();
     });
     App.loadAppSettings();

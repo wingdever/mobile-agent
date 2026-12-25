@@ -333,7 +333,7 @@
       if (!ok) return;
       resetSessionToggles();
       state.pendingAgentSwitch = "";
-      state.pendingDeviceSwitch = "";
+      state.pendingDeviceSwitch = null;
       state.dataReturnToChat = false;
       state.returnToRouter = false;
       state.sessionId = id;
@@ -435,7 +435,7 @@
     }
     resetSessionToggles();
     state.pendingAgentSwitch = "";
-    state.pendingDeviceSwitch = "";
+    state.pendingDeviceSwitch = null;
     state.sessionDevice = App.runtime.current;
     state.dataReturnToChat = false;
     state.sessionId = null;

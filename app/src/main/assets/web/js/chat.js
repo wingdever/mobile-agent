@@ -31,11 +31,11 @@
     // A pending device (and/or agent) in an open session applies on the next
     // send: keep the draft, start a fresh chat on the target device and check
     // the agent against that device's catalog before dispatching.
-    if (state.pendingDeviceSwitch) {
+    if (App.hasPendingDevice()) {
       var targetDevice = state.pendingDeviceSwitch;
       var switchedAgent = state.pendingAgentSwitch;
       var draft = $("input-textarea").value;
-      state.pendingDeviceSwitch = "";
+      state.pendingDeviceSwitch = null;
       state.pendingAgentSwitch = "";
       App.activateDevice(targetDevice).then(function () {
         state.sessionDevice = targetDevice;
@@ -153,7 +153,9 @@
         App.noteScreen();
       });
     }
-    created.then(function () { return call("chat.send", params, function (event) {
+    created.then(function () {
+      App.rememberDeviceAgent(state.sessionDevice || App.runtime.current, state.agentKind);
+      return call("chat.send", params, function (event) {
       // After a stop the rest of the stream is ignored, except where the chat now lives.
       if (state.stopped && event.type !== "routed") return;
       if (event.type === "routed") {
@@ -165,6 +167,7 @@
           App.openPage("chat");
         }
         state.agentKind = event.agentId === "main" ? "chat" : event.agentId;
+        App.rememberDeviceAgent(state.sessionDevice || App.runtime.current, state.agentKind);
         if (event.agentId !== "main") {
           state.agentNames[event.agentId] = App.t(event.name) || event.agentId;
           App.rememberAgentName(state.sessionDevice || App.runtime.current, event.agentId, state.agentNames[event.agentId]);

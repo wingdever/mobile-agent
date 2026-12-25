@@ -37,12 +37,15 @@
   // agent only when that device actually offers it.
   App.ensureDeviceAgent = function (device) {
     if (state.sessionId || state.messages.length) return;
-    device = device || state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    device = device === undefined ? App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "") : device;
     var wanted = App.deviceAgentOf(device);
     var fallback = device ? "chat" : "auto";
-    state.agentKind = App.agentAvailable(wanted) ? wanted : fallback;
+    var available = App.agentAvailable(wanted);
+    state.agentKind = available ? wanted : fallback;
     state.sessionAgent = state.agentKind;
-    App.rememberDeviceAgent(device, state.agentKind);
+    // Never overwrite a device's remembered agent with a fallback caused by an
+    // unavailable or not-yet-loaded agent.list.
+    if (available) App.rememberDeviceAgent(device, state.agentKind);
     $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
     App.syncDataPageButton();
     App.syncAgentChip();
@@ -58,7 +61,7 @@
     $("agent-picker-title").textContent = App.t("这个对话交给谁");
     // The agent list belongs to the device chip points at, which may still be
     // only pending while the conversation itself runs on another device.
-    var targetDevice = state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    var targetDevice = App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
     var isRemote = !!targetDevice;
     var load = isRemote && targetDevice !== App.runtime.current
       ? App.callOnDevice("agent.list", {}, targetDevice)
@@ -199,7 +202,7 @@
   // Who answers an unsent new chat; a started conversation keeps its agent.
   // The choice is remembered for the device the chip currently points at.
   function setNewChatAgent(kind, name) {
-    var device = state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    var device = App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
     App.rememberDeviceAgent(device, kind);
     if (name) App.rememberAgentName(device, kind, App.t(name) || name);
     if (!onChatPage()) {
@@ -208,8 +211,8 @@
       return;
     }
     if (state.sessionId || state.messages.length) {
-      if (!state.pendingAgentSwitch && !state.pendingDeviceSwitch) state.sessionAgent = state.agentKind;
-      state.pendingAgentSwitch = state.pendingDeviceSwitch
+      if (!state.pendingAgentSwitch && !App.hasPendingDevice()) state.sessionAgent = state.agentKind;
+      state.pendingAgentSwitch = App.hasPendingDevice()
         ? kind
         : (kind === state.sessionAgent ? "" : kind);
     }
@@ -244,8 +247,7 @@
 
   function syncComposerStrip() {
     var folder = composerFolder();
-    var pendingDevice = state.pendingDeviceSwitch || "";
-    var shownDevice = pendingDevice || state.sessionDevice || App.runtime.current || "";
+    var shownDevice = App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
     var shown = App.deviceOf(shownDevice);
     var remote = !shown.local;
     var boundPath = onChatPage() ? (state.activeWorkspacePath || state.pendingWorkspacePath) : "";
@@ -319,17 +321,17 @@
   function syncPendingChatHint() {
     var hint = $("pending-chat-hint");
     if (!hint) return;
-    var show = !onSettingsPage() && !!(state.pendingDeviceSwitch || state.pendingAgentSwitch);
+    var show = !onSettingsPage() && !!(App.hasPendingDevice() || state.pendingAgentSwitch);
     hint.classList.toggle("hidden", !show);
     if (!show) return;
-    var device = App.deviceOf(state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "");
+    var device = App.deviceOf(App.pendingDeviceOr(state.sessionDevice || App.runtime.current || ""));
     var agent = pendingAgentLabel(state.pendingAgentSwitch || state.agentKind);
     $("pending-chat-text").textContent = App.t("下一条消息将开新会话") + " · " + device.name + " · " + agent;
   }
 
   function cancelPendingChat() {
-    if (!state.pendingDeviceSwitch && !state.pendingAgentSwitch) return;
-    state.pendingDeviceSwitch = "";
+    if (!App.hasPendingDevice() && !state.pendingAgentSwitch) return;
+    state.pendingDeviceSwitch = null;
     state.pendingAgentSwitch = "";
     if (state.sessionAgent) state.agentKind = state.sessionAgent;
     $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";

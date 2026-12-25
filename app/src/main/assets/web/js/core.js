@@ -44,7 +44,8 @@
     composerStripCollapsed: true,
     sessionDevice: "",
     sessionAgent: "",
-    pendingDeviceSwitch: "",
+    // null = no pending device; "" = pending switch to this phone.
+    pendingDeviceSwitch: null,
     pendingAgentSwitch: "",
     mermaidSource: "",
     mermaidViewerSource: false,
@@ -234,6 +235,12 @@
   App.runtime = { current: "", name: "", hosts: [], deviceName: "", fingerprint: "" };
   App.browseDevice = "";
   App.isRemote = function () { return !!App.runtime.current; };
+  App.hasPendingDevice = function () {
+    return state.pendingDeviceSwitch !== null && state.pendingDeviceSwitch !== undefined;
+  };
+  App.pendingDeviceOr = function (fallback) {
+    return App.hasPendingDevice() ? state.pendingDeviceSwitch : fallback;
+  };
 
   // Chat-side commands go to the conversation's computer; settings, files, notes,
   // voice and the rest are this phone's and always stay here.

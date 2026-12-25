@@ -117,8 +117,8 @@
       return App.loadCatalog().then(function () {
         if (App.isRemote() && !App.catalog) App.catalog = {};
         return Promise.all([App.loadAgents(), App.isRemote() ? loadWorkspaces() : null]);
-      }).then(function () {
-        App.ensureDeviceAgent(fingerprint);
+      }).then(function (loaded) {
+        if (loaded[0]) App.ensureDeviceAgent(fingerprint);
       });
     });
   }
@@ -177,8 +177,8 @@
     fingerprint = fingerprint || "";
     if (state.sessionId || state.messages.length) {
       if (!state.sessionAgent) state.sessionAgent = state.agentKind;
-      state.pendingDeviceSwitch = fingerprint === state.sessionDevice ? "" : fingerprint;
-      if (state.pendingDeviceSwitch) {
+      state.pendingDeviceSwitch = fingerprint === state.sessionDevice ? null : fingerprint;
+      if (App.hasPendingDevice()) {
         state.pendingAgentSwitch = App.deviceAgentOf(fingerprint);
         state.agentKind = state.pendingAgentSwitch;
       } else {
@@ -190,7 +190,7 @@
       syncComposer();
       return Promise.resolve();
     }
-    state.pendingDeviceSwitch = "";
+    state.pendingDeviceSwitch = null;
     return activateDevice(fingerprint).then(function () {
       state.sessionDevice = fingerprint;
       syncComposer();
@@ -199,7 +199,7 @@
   App.setPendingDevice = setPendingDevice;
 
   function openStripDeviceSheet() {
-    openDeviceSheet(App.t("选择设备"), state.pendingDeviceSwitch || state.sessionDevice, setPendingDevice);
+    openDeviceSheet(App.t("选择设备"), App.pendingDeviceOr(state.sessionDevice), setPendingDevice);
   }
 
   // ---- device picker (shares #agent-picker with agent and workspace selection) ----
@@ -588,6 +588,7 @@
     if (App.featureOn("remote")) return;
     App.browseDevice = "";
     App.browseOffline = false;
+    state.pendingDeviceSwitch = null;
     saveBrowseDevice();
     syncSidebarDevice();
     if (App.runtime && App.isRemote()) switchRuntime("").catch(showError);

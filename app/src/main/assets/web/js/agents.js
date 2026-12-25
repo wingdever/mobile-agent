@@ -193,7 +193,8 @@
       if (state.sessionId && state.agentKind) {
         $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
       }
-    }).catch(function () { renderAgentGrid(); });
+      return true;
+    }).catch(function () { renderAgentGrid(); return false; });
   }
 
   // Tool list is fixed per app build; fetch once.
