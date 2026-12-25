@@ -1,0 +1,5 @@
+- Automatic sync of remote sessions, with chat on online computer agents
+- Remember the last chosen agent per device
+- Multiple models for translation providers, transcribing hint on the input bar
+- Redesigned session search bar, composer strip and other UI tweaks
+- Fixes for chat retry and opening past content

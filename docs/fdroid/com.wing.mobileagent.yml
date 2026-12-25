@@ -17,14 +17,14 @@ RepoType: git
 Repo: https://github.com/wingdever/mobile-agent.git
 
 Builds:
-  - versionName: 0.1.0
-    versionCode: 1
-    commit: v0.1.0
+  - versionName: 0.1.3
+    versionCode: 4
+    commit: v0.1.3
     subdir: app
     gradle:
       - yes
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
-CurrentVersion: 0.1.0
-CurrentVersionCode: 1
+CurrentVersion: 0.1.3
+CurrentVersionCode: 4
