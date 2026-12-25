@@ -209,10 +209,6 @@
     $("mermaid-copy-btn").onclick = function () { App.copyText(state.mermaidSource); };
     $("mermaid-source-btn").onclick = App.toggleMermaidViewerSource;
     $("mermaid-rotate-btn").onclick = App.rotateMermaidViewer;
-    $("sidebar-sessions-refresh").onclick = function () {
-      if (App.remoteSync) App.remoteSync.refresh();
-      else if (App.loadSessions) App.loadSessions().catch(App.showError);
-    };
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) return;
       if (state.tab === "cloud" && state.cloudSub === "device") App.refreshDevice();

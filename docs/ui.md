@@ -278,8 +278,7 @@
 | **remote-address?** | 手动地址输入框（带 `data-ui-protected`），填电脑 IP:端口或跨网隧道 host:port；点 `remote-connect` 调 `remoteProbe` 进入指纹核对 |
 | **remote-fp-ok?** | 指纹核对页的「一致，继续」按钮，调 `remotePair` 等待电脑上允许；「不一致」按钮 `remote-fp-bad` 取消配对 |
 | **sidebar-device-chip?** | `sidebar-search` 内左侧的图标按钮，仅占一个图标宽度（`#i-phone` / `#i-desktop`，带 `data-feature="remote"`），右侧以一条 1px 竖线与搜索区分隔；设备名与离线状态写入 `aria-label` / `title`；点击打开 `agent-picker` 选设备，只换下方会话列表，离线时图标变危险色 |
-| **sidebar-search** | 侧栏顶部搜索框：`sidebar-search-input` 按标题筛选下方会话（忽略大小写），无匹配时显示 `sidebar-search-empty`；右侧 `sidebar-sessions-refresh`（`#i-regenerate`）手动重拉当前设备的 `session.list` 与当前会话轨迹，回到前台时也自动刷新 |
-| **sidebar-sessions-refresh** | `sidebar-search` 内右侧的图标按钮，点击刷新当前浏览设备的会话列表与已打开会话的内容；查看智能体侧栏的会话列表时经 `session.subscribe` 被动接收远程列表变更，与本地快照比对有变化直接应用单行增量，断线后按退避自动重连 |
+| **sidebar-search** | 侧栏顶部一行：`sidebar-device-chip` 以 1px 竖线与搜索区分隔，搜索区含 `sidebar-search-input` 按标题筛选下方会话（忽略大小写）与末尾 `#i-search` 图标，无匹配时显示 `sidebar-search-empty`；回到前台时自动刷新，查看智能体侧栏会话列表时经 `session.subscribe` 被动接收远程变更 |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
 | **footer-scan-btn** | 侧栏底边栏的扫码按钮：扫电脑上 agent 显示的配对二维码，与电脑配对 |
@@ -341,8 +340,7 @@ app-shell
 ├─ sidebar
 │  ├─ sidebar-search
 │  │  ├─ sidebar-device-chip?
-│  │  ├─ sidebar-search-input
-│  │  └─ sidebar-sessions-refresh
+│  │  └─ sidebar-search-input
 │  ├─ sidebar-sections
 │  │  └─ conversation-group-title*
 │  │     └─ conversation-wrap*
