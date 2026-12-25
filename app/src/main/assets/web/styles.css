@@ -560,13 +560,11 @@ textarea.json { min-height: 220px; font-family: ui-monospace, monospace; font-si
 #strip-agent-btn .strip-chevron, #strip-workspace-btn .strip-chevron, #strip-device-chip .strip-chevron { transform: rotate(90deg); }
 #strip-workspace-btn[disabled] { color: var(--muted); cursor: default; }
 #strip-device-chip.offline { color: var(--danger); }
-#strip-status { display: flex; align-items: center; gap: 6px; flex: none; }
-.strip-status-item {
+#strip-folder-status {
   display: inline-flex; align-items: center; height: 36px; padding: 0 12px;
   border-radius: 18px; background: var(--panel); color: var(--muted);
-  font-size: 13px; white-space: nowrap;
+  font-size: 13px; white-space: nowrap; flex: none;
 }
-.strip-status-item.offline { color: var(--danger); }
 #composer.side #deep-think-toggle, body.hide-deep-think #composer #deep-think-toggle { display: none; }
 /* @ 指定智能体 */
 #mention-list {
@@ -730,6 +728,23 @@ body.hide-tools .tool-call-block, body.hide-tools .tool-result-block { display: 
 #voice-overlay.cancel #voice-hint { color: var(--danger); font-weight: 600; }
 #input-wrap.recording { border-color: var(--accent); }
 #input-wrap.recording #input-textarea { -webkit-user-select: none; user-select: none; caret-color: transparent; }
+#input-voice-status {
+  position: absolute; inset: 0; z-index: 3;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 1px solid var(--accent); border-radius: 18px;
+  background: var(--bg); color: var(--accent); font-size: 14px;
+  pointer-events: none;
+  animation: voice-border-pulse 1.2s ease-in-out infinite;
+}
+#composer.expanded #input-voice-status { border-radius: 12px; }
+#input-wrap.transcribing #input-textarea { visibility: hidden; }
+#input-wrap.transcribing #input-expand-btn,
+#input-wrap.transcribing #plus-btn,
+#input-wrap.transcribing #send-btn { display: none; }
+@keyframes voice-border-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59,111,242,.35); }
+  50% { box-shadow: 0 0 0 6px rgba(59,111,242,0); }
+}
 @keyframes voice-pulse {
   0%, 100% { box-shadow: 0 0 0 0 rgba(59,111,242,.5); }
   50% { box-shadow: 0 0 0 12px rgba(59,111,242,0); }

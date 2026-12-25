@@ -16,9 +16,7 @@ composer
 │     ├─ smart-search-toggle?
 │     ├─ attach* (image/file/camera/voice/video)
 │     ├─ strip-folder-status?
-│     ├─ strip-workspace-btn?
-│     └─ strip-status?
-│        └─ strip-status-item*
+│     └─ strip-workspace-btn?
 ├─ mention-list?
 ├─ attachment-tags
 └─ input-bar
@@ -29,7 +27,7 @@ composer
       └─ send-btn?
 ```
 
-`composer-strip-scroll` 单行横向滚动，条目不换行、不省略按钮；操作类 chip 在前，只读状态项在后。`strip-device-chip` 在对话页与智能体/云盘/我的侧页显示（设置页除外）；`strip-workspace-btn` 仅在当前会话或待发设备为电脑时渲染；本机目录提示 `strip-folder-status` 仅在当前对话设备为本机且存在绑定目录时渲染。
+`composer-strip-scroll` 单行横向滚动，条目不换行、不省略按钮；操作类 chip 在前，只读目录提示在后。`strip-device-chip` 在对话页与智能体/云盘/我的侧页显示（设置页除外）；`strip-workspace-btn` 仅在当前会话或待发设备为电脑时渲染；本机目录提示 `strip-folder-status` 仅在当前对话设备为本机且存在绑定目录时渲染。
 
 ## 2. 显隐规则
 
@@ -39,7 +37,7 @@ composer
 - **临时键盘层**：输入法弹出使视口高度相对历史最大高度缩小超过 120px 时，工具条与 `plus-btn` 同时以 `hidden` 隐藏，`input-textarea` 右侧留白从 96px 收窄至 48px；输入法收起后按用户设置层恢复。
 - **展开输入区**：`composer.expanded` 时隐藏工具条与 `plus-btn`，输入区填满编辑层。
 
-设置页的 composer 交给应用管家，不显示 `plus-btn` 与工具条中的按钮类条目（Agent、深度思考、智能搜索与附件入口），只保留只读状态项；无状态项时整条隐藏。
+设置页的 composer 交给应用管家，不显示 `plus-btn` 与 `composer-strip`，整条工具条以 `hidden` 消失。
 
 `pending-chat-hint` 不受工具条收起、键盘弹出与展开输入区控制，只由 `state.pendingDeviceSwitch` 或 `state.pendingAgentSwitch` 决定显隐，在对话页 pending 非空时显示一行。
 
@@ -71,30 +69,21 @@ Agent 选择入口，在对话页、智能体/云盘/我的侧页显示（设置
 
 五个「图标＋短文案」chip：`image`「图片」、`file`「文件」、`camera`「拍照」、`voice`「语音」、`video`「视频」。点击直接调用 `App.handleAttachment(kind)`：图片与文件走 `FileReader.readAsDataURL` 转 base64，经 `transport.importFile(name, data)` 导入（`BridgeTransport` 调 `window.Agent.importFile`，`HttpTransport` 以 `POST /api/import` 上传并携带文件名与 token），成功后在 composer 显示 `attachment-tag`；拍照、语音与视频给出未开放提示，语音输入以长按输入框录音为主。
 
-### 3.5 `strip-status`
-
-状态提示容器，只读、不占据输入焦点：
-
-- 录音/转写期间的提示文案，如「转写中…」「需要麦克风权限，点输入框开启」，渲染为 `strip-status-item`。
-- 工作区绑定提示显示在 `strip-agent-btn` 文案中，不重复显示。
-
-提示为空时不渲染该条目。条目容器按状态增删，供后续状态提示复用同一条横向区域。
-
-### 3.6 `strip-folder-status`
+### 3.5 `strip-folder-status`
 
 当前对话设备为本机时的操作目录提示，仅当前会话或待发设备为本机且 `state.activeWorkspacePath` 或 `state.pendingWorkspacePath` 非空时显示，位于附件入口之后。文案为「目录 · <末级目录名>」，与聊天页顶栏目录徽标同名，只读、不可在条内切换目录。
 
-### 3.7 `strip-workspace-btn`
+### 3.6 `strip-workspace-btn`
 
 电脑设备的工作区目录选择，仅当前会话或待发设备为电脑时显示，位于 `strip-folder-status` 之后。文案为当前工作区名，没有工作区时显示「电脑上还没有工作区」。点击从底部弹出「电脑上的工作区」上拉面板选择并持久化到当前电脑；已有会话中按钮禁用，工作区随会话固定。
 
-### 3.8 `strip-device-chip`
+### 3.7 `strip-device-chip`
 
 会话所在设备与待发设备入口，位于工具条首位，`strip-agent-btn` 之前。文案为「本机」（Mobile）或「远程」（Remote），按当前会话或待发设备取值，不附带设备名与 pending 后缀；具体目标设备名由 `pending-chat-hint` 给出。当前会话或待发设备连不上时，`runtime-banner` 可见，chip 追加「未连接」并以危险色显示，连接恢复后自动回到普通状态色。
 
 新对话中点选设备即设为待发设备，agent chip 跟随显示该设备记忆的智能体，首条消息在该设备建立会话；已有会话中点选只记 `state.pendingDeviceSwitch` 并保留草稿与当前会话，agent chip 同步显示目标设备记忆的智能体，下一条消息在新设备开新会话，选回当前会话设备则恢复原会话 agent 并取消设备与智能体两项 pending。点击打开 `agent-picker`，列出「本机」与已配对电脑的具体名称，当前会话设备与 pending 分别标示；末项「＋ 添加电脑」进入手动地址与扫码配对。待发设备与待发 agent 并存时，先按设备开新会话并加载该设备的能力目录与智能体，再校验待发 agent，不存在则回退到该设备的主智能体。
 
-### 3.9 `pending-chat-hint`
+### 3.8 `pending-chat-hint`
 
 pending 新会话的提示行，位于 `composer` 顶部、`composer-strip` 上方。文案为「下一条消息将开新会话 · <设备名> · <智能体名>」，右侧 `pending-chat-undo` 为「撤销」按钮。`pendingDeviceSwitch` 或 `pendingAgentSwitch` 非空时显示，点「撤销」恢复原会话的 agent、清空两项 pending 并保留草稿，提示行随即消失；切回原设备与原 agent 使两项 pending 清空时同样消失。
 
@@ -109,7 +98,7 @@ pending 新会话的提示行，位于 `composer` 顶部、`composer-strip` 上�
 - 工具条单行高 36px，与输入条间留 8px 间距；条目为 36px 高的圆角胶囊，图标左、文字右，字号 13px。附件 chip 使用短文案，不写成完整菜单行文案。
 - `plus-btn`、发送与展开按钮为 36px 圆形实底；单行输入条高 44px，按钮上下各留 4px，中心与文字行对齐；键盘弹出时 `plus-btn` 隐藏，`input-textarea` 右侧留白收窄至 48px。
 - `pending-chat-hint` 单行 28px，弱色文字，`pending-chat-undo` 为强调色文字按钮；与工具条间留 4px 间距。
-- 颜色使用 `--bg` / `--panel` / `--line` / `--text` / `--accent`；`strip-agent-btn` 为强调色文字，开关激活时用 `--user-bubble` 底色与 `--accent` 文字，`strip-status-item` 为弱色文字。
+- 颜色使用 `--bg` / `--panel` / `--line` / `--text` / `--accent`；`strip-agent-btn` 为强调色文字，开关激活时用 `--user-bubble` 底色与 `--accent` 文字。
 - 所有可见文案走 `App.t("中文")`，并在 `js/i18n.js` 补齐英文。
 
 ## 6. 验收要点
@@ -122,7 +111,7 @@ pending 新会话的提示行，位于 `composer` 顶部、`composer-strip` 上�
 - 对话页新会话：展开后 Agent 显示「自动选择」；点开面板选智能体后变为智能体名，输入并发送即由该智能体回答。
 - 已有会话中切换 agent 后发送：当前草稿保留，消息按新目标进入新会话；切到「界面助手」时执行界面命令而不建会话；切到「自动选择」时由路由产生新对话。
 - 文件页设备目录：显示目录绑定文案，点击面板可切换目标。
-- 长按录音后：工具条展开时出现「转写中…」提示，结束后消失。
+- 长按录音进入转写时：输入条显示「转写中…」并锁定编辑，工具条保持原有收起或展开状态；转写结束后输入条恢复。
 - 打开 Files 分组下绑定设备目录的会话：Agent 显示「Files」，并显示「目录 · <当前目录名>」；打开面板时 Files 项带勾。从云盘目录新建会话时同样显示两项。
 - 本机会话的工具条显示「本机」、不显示电脑工作区选择；点 `strip-device-chip` 可打开 `agent-picker` 添加电脑并设为待发设备，新对话首条消息发往该电脑，工具条显示「远程」与电脑工作区按钮，点击工作区可上拉切换（已有会话中禁用）。已有会话中点 chip 选另一台电脑时保留草稿、由 `pending-chat-hint` 提示目标设备，下一条消息在新电脑开新会话，选回当前设备取消 pending；当前会话或待发设备连接失败时 chip 显示「未连接」且恢复后消失。
 - 各设备记住自己上次选的 agent：在本机选某个智能体后切到电脑，Agent 显示该电脑上次选的智能体（首次为主智能体）；切回本机恢复该智能体名。

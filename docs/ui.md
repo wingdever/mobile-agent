@@ -229,9 +229,9 @@
 | **project-list** | 项目列表容器，当前为空态 |
 | **create-project-btn** | 创建新项目按钮 |
 | **project-sheet-close** | 关闭项目列表 |
-| **composer** | 底部输入区，按输入方式呈现常态与内容态两种状态 |
+| **composer** | 底部输入区，按输入方式呈现常态、内容态与转写态 |
 | **pending-chat-hint?** | `composer` 顶部的一行 pending 提示：「下一条消息将开新会话 · <设备> · <智能体>」，右侧 `pending-chat-undo` 为「撤销」；`pendingDeviceSwitch` 或 `pendingAgentSwitch` 非空时显示，不受工具条收起与键盘弹出影响 |
-| **composer-strip?** | 输入区顶部的单行横向滚动工具条，承载设备 chip、Agent 选择、深度思考、智能搜索、附件入口与状态提示；默认收起，单击 `plus-btn` 切换，键盘弹出或展开输入区时隐藏 |
+| **composer-strip?** | 输入区顶部的单行横向滚动工具条，承载设备 chip、Agent 选择、深度思考、智能搜索与附件入口；默认收起，单击 `plus-btn` 切换，键盘弹出或展开输入区时隐藏 |
 | **composer-strip-scroll** | 工具条的横向滚动容器，条目不换行 |
 | **strip-device-chip?** | 当前会话所在设备与待发设备入口，显示「本机」（Mobile）或「远程」（Remote），未连接时追加「未连接」；具体目标设备名由 `pending-chat-hint` 给出；点击打开 `agent-picker` |
 | **strip-agent-btn?** | 从属于 `strip-device-chip` 的 Agent 选择入口，显示「自动选择」「主智能体」或智能体名（不加「交给 / To」前缀）、目录绑定文案；按设备指纹记忆上次选择，设备变化时跟随目标设备的记忆值；点击弹出底部 `agent-picker` |
@@ -240,11 +240,10 @@
 | **attach*** | 工具条附件入口：`image`「图片」、`file`「文件」、`camera`「拍照」、`voice`「语音」、`video`「视频」，图标＋短文案胶囊；设置页不显示 |
 | **strip-folder-status?** | 本机绑定目录会话的当前操作目录提示，文案为「目录 · <目录名>」，只读 |
 | **strip-workspace-btn?** | 当前会话或待发设备为电脑时的工作区目录选择，显示当前工作区名，点击弹出「电脑上的工作区」面板；已有会话中禁用 |
-| **strip-status?** | 状态提示容器 |
-| **strip-status-item*** | 单条状态提示，如「转写中…」「需要麦克风权限，点输入框开启」 |
 | **input-bar** | 输入条，承载文本框与覆盖其上的操作按钮 |
-| **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮 |
-| **input-textarea?** | 文本输入框，空态提示「说点什么」，高度随内容自动增长至 120px，展开态填满整个编辑层；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音 |
+| **input-wrap** | 文本输入容器，相对定位以承载覆盖其上的操作按钮与转写态状态行 |
+| **input-voice-status?** | 输入条转写态状态行，覆盖输入条，显示动态图标与「转写中…」；转写期间文本框只读并隐藏、右侧按钮隐藏，单行高度不变，展开态铺满展开输入区，结束后恢复原草稿 |
+| **input-textarea?** | 文本输入框，空态提示「说点什么」，高度随内容自动增长至 120px，展开态填满整个编辑层；Enter 换行，发送只通过 `send-btn`；长按超过阈值触发录音，转写期间隐藏并只读 |
 | **input-expand-btn?** | 内容达 3 行时出现在输入区右上角的展开按钮，点击展开为覆盖顶栏的编辑层并切换为折叠按钮，只能手动折叠 |
 | **attachment-tag*** | 已上传附件的文件名标签，带移除按钮 |
 | **plus-btn?** | 输入条右下的工具条开关，单击切换 `composer-strip` 显隐并在 ＋ / × 图标间切换；有内容或生成中时移到发送按钮左侧，键盘弹出、展开输入区与设置页隐藏 |
@@ -543,12 +542,11 @@ app-shell
 │  │  │     │     ├─ smart-search-toggle?
 │  │  │     │     ├─ attach*
 │  │  │     │     ├─ strip-folder-status?
-│  │  │     │     ├─ strip-workspace-btn?
-│  │  │     │     └─ strip-status?
-│  │  │     │        └─ strip-status-item*
+│  │  │     │     └─ strip-workspace-btn?
 │  │  │     ├─ mention-list?
 │  │  │     ├─ attachment-tags
 │  │  │     └─ input-wrap
+│  │  │        ├─ input-voice-status?
 │  │  │        ├─ input-textarea?
 │  │  │        ├─ input-expand-btn?
 │  │  │        ├─ plus-btn
@@ -704,9 +702,9 @@ app-shell
 
 **对话**
 
-输入框分为常态与内容态，右侧 `plus-btn`、`send-btn` 与 `input-expand-btn` 为 36px 圆形实底按钮，单行时上下各留 4px 居中、多行时贴底：常态只显示 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留。键盘弹出时 `plus-btn` 隐藏且输入框右侧留白收窄至 48px，展开输入区时 `plus-btn` 隐藏。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则在 `strip-status-item` 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后 `strip-status-item` 显示「转写中…」，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
+输入框分为常态、内容态与转写态，右侧 `plus-btn`、`send-btn` 与 `input-expand-btn` 为 36px 圆形实底按钮，单行时上下各留 4px 居中、多行时贴底：常态只显示 `plus-btn`；内容态 `plus-btn` 移到 `send-btn` 左侧，生成中 `send-btn` 变为停止按钮且 `plus-btn` 保留；转写态 `input-voice-status` 覆盖输入条显示动态图标与「转写中…」，文本框只读隐藏、右侧按钮隐藏，边框用强调色呼吸动画，单行高度不变、展开态铺满展开输入区，转写结束后恢复原草稿。键盘弹出时 `plus-btn` 隐藏且输入框右侧留白收窄至 48px，展开输入区时 `plus-btn` 隐藏。`send-btn` 发送后清空输入并回到常态。内容达到 3 行时 `input-expand-btn` 出现在输入区右上角，点击展开为覆盖顶栏与消息区的编辑层、输入区填满可用高度，并切换为折叠图标，只能手动折叠。长按 `input-textarea` 超过阈值触发录音：先查麦克风权限，未授予则以 toast 显示提示并引导去应用设置；录音期间显示 `voice-overlay` 计时与「松开结束，上滑取消」，松开后输入条进入转写态，依次调 `voice.create` 与 `voice.transcribe`，结果写入一条记录并弹出 `voice-transcript-modal`。短按与移动超过阈值不触发录音，保持正常文本输入；未聚焦且文本超出输入框时可上下滑动查看，滑动不触发录音和聚焦。
 
-- **composer-strip**：输入区顶部的单行横向滚动工具条，默认收起，单击 `plus-btn` 切换（＋ ↔ ×，状态持久化），依次承载 `strip-device-chip`、`strip-agent-btn`、`deep-think-toggle`、`smart-search-toggle`、五个附件入口与状态条目。用户展开后由临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则工具条与 `plus-btn` 同时隐藏、输入框右留白收窄至 48px，收起后按用户设置恢复）与展开输入区覆盖。设置页不显示 `plus-btn` 与按钮类条目，只有状态项时可显。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「主智能体」或智能体名、目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。agent chip 从属于 `strip-device-chip`，各设备按指纹在 `localStorage` 的 `ui.deviceAgents` 中记住上次选的 agent（本机默认「自动选择」、电脑默认主智能体），设备变化时跟随目标设备的记忆值，用户选 agent 时更新该设备的记忆值。点击弹出底部 `agent-picker` 选择目标智能体；在已有会话中切离原 agent 后发送下一条消息时，保留当前草稿并开新会话按新目标分派（其它 agent 建对应会话、界面助手执行界面操作、自动选择路由新对话）；切回原 agent 则取消切换，消息仍发给当前会话。`strip-folder-status` 在本机对话且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-device-chip` 按当前会话或待发设备显示「本机」/「远程」；新对话下点选设备即设为待发设备，agent chip 跟随显示该设备记忆的智能体，已有会话中点选只记 `state.pendingDeviceSwitch` 并保留草稿、由 `pending-chat-hint` 提示具体目标设备，agent chip 同步显示目标设备记忆的智能体，下一条消息在新设备开新会话，选回当前设备恢复原会话 agent 并取消两项 pending；点击打开 `agent-picker` 选具体设备或添加电脑，待发设备与待发 agent 并存时先按设备开新会话再校验 agent。`strip-workspace-btn` 仅当前会话或待发设备为电脑时显示当前工作区名，点击上拉切换（已有会话禁用）。当前会话或待发设备连接失败时 chip 以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
+- **composer-strip**：输入区顶部的单行横向滚动工具条，默认收起，单击 `plus-btn` 切换（＋ ↔ ×，状态持久化），依次承载 `strip-device-chip`、`strip-agent-btn`、`deep-think-toggle`、`smart-search-toggle` 与五个附件入口。用户展开后由临时键盘态（输入法弹出时视口高度较历史最大值缩小超过 120px 则工具条与 `plus-btn` 同时隐藏、输入框右留白收窄至 48px，收起后按用户设置恢复）与展开输入区覆盖。设置页不显示 `plus-btn` 与工具条。`strip-agent-btn` 在设置页不显示，其余页面显示当前目标（「自动选择」「主智能体」或智能体名、目录绑定文案）；绑定设备目录的聊天会话显示「交给 Files」，与会话 `profile_id` 无关。agent chip 从属于 `strip-device-chip`，各设备按指纹在 `localStorage` 的 `ui.deviceAgents` 中记住上次选的 agent（本机默认「自动选择」、电脑默认主智能体），设备变化时跟随目标设备的记忆值，用户选 agent 时更新该设备的记忆值。点击弹出底部 `agent-picker` 选择目标智能体；在已有会话中切离原 agent 后发送下一条消息时，保留当前草稿并开新会话按新目标分派（其它 agent 建对应会话、界面助手执行界面操作、自动选择路由新对话）；切回原 agent 则取消切换，消息仍发给当前会话。`strip-folder-status` 在本机对话且存在绑定目录时显示「目录 · <目录名>」，与聊天页目录徽标同名，只读。`strip-device-chip` 按当前会话或待发设备显示「本机」/「远程」；新对话下点选设备即设为待发设备，agent chip 跟随显示该设备记忆的智能体，已有会话中点选只记 `state.pendingDeviceSwitch` 并保留草稿、由 `pending-chat-hint` 提示具体目标设备，agent chip 同步显示目标设备记忆的智能体，下一条消息在新设备开新会话，选回当前设备恢复原会话 agent 并取消两项 pending；点击打开 `agent-picker` 选具体设备或添加电脑，待发设备与待发 agent 并存时先按设备开新会话再校验 agent。`strip-workspace-btn` 仅当前会话或待发设备为电脑时显示当前工作区名，点击上拉切换（已有会话禁用）。当前会话或待发设备连接失败时 chip 以危险色追加「未连接」，连接恢复后还原。仅当 `composer-strip-scroll` 内容溢出且在滚动区内起手时，横向滑动交给条内滚动、不触发侧栏拖拽；条目无需滚动时侧栏手势照常。
 - **pending-chat-hint**：`composer` 顶部的一行 pending 提示，文案为「下一条消息将开新会话 · <设备> · <智能体>」，右侧 `pending-chat-undo` 为「撤销」。`pendingDeviceSwitch` 或 `pendingAgentSwitch` 非空时显示，工具条收起或键盘弹出时仍可见；点「撤销」恢复原会话的 agent、清空两项 pending 并保留草稿，提示行消失；切回原设备与原 agent 使两项 pending 清空时同样消失。
 - **deep-think-toggle**：默认启用并高亮，点击可切换；关闭时 `chat.send` 写入 `effort="none"`，模型请求层按 provider 的 `reasoning_param` 转成禁用推理字段（`thinking:{type:disabled}` 或 `reasoning_effort:"none"`），不产生思维链。状态按当前会话维护，切换会话重置回启用。
 - **speak-toggle**：聊天页顶栏的数据管理入口，按当前会话身份切换图标与文案，并在会话身份或工作区路径变化时同步。ideas-agent 显示灯泡图标并打开灵感记忆页，record-agent 显示记录图标并打开日常记录页，todo-agent 显示勾选图标并打开待办页，workspace-agent 显示文件夹图标并切到云盘「设备目录」子页；普通对话隐藏该按钮。经此入口进入数据页时记下返回目标，该页的返回按钮或系统返回键回到原会话的聊天页，而非标签页列表；打开其它会话、新建会话或切换标签时清除该目标。单条助手消息的语音播放由操作行的 `speak-btn` 承担。
@@ -732,7 +730,7 @@ app-shell
 
 **语音转写**
 
-- **input-textarea 长按**：按住超过 450ms 调 `recordPermission` 查权限，未授予时在 `strip-status-item` 显示引导并调 `openAppSettings`；已授权则调 `startRecording` 原生录音，显示 `voice-overlay` 计时与「松开结束，上滑取消」。移动超过阈值取消长按、保持正常输入；未聚焦且文本超出输入框时不拦截 `touchstart`，可上下滑动查看而不聚焦、不录音。松开调 `stopRecording` 拿到 `audioPath`/`audioMime`/`durationMs`，依次调 `voice.create` 与 `voice.transcribe`，`strip-status-item` 显示「转写中…」，完成后弹 `voice-transcript-modal`。无论发送或取消，录音都已落库并出现在语音转写页。
+- **input-textarea 长按**：按住超过 450ms 调 `recordPermission` 查权限，未授予时显示 toast 引导并调 `openAppSettings`；已授权则调 `startRecording` 原生录音，显示 `voice-overlay` 计时与「松开结束，上滑取消」。移动超过阈值取消长按、保持正常输入；未聚焦且文本超出输入框时不拦截 `touchstart`，可上下滑动查看而不聚焦、不录音。松开调 `stopRecording` 拿到 `audioPath`/`audioMime`/`durationMs`，输入条进入转写态显示「转写中…」并锁定编辑，依次调 `voice.create` 与 `voice.transcribe`，完成后恢复输入条并弹 `voice-transcript-modal`。无论发送或取消，录音都已落库并出现在语音转写页。
 - **voice-transcript-modal**：`voice-transcript-input` 初始为修正文本，`voice-transcript-hint` 显示原始转录，失败时显示错误并露 `voice-transcript-retry-btn`。`voice-transcript-send-btn` 先调 `voice.update` 把框内文本写回修正文本，再关闭弹框并填入 `input-textarea` 触发发送；`voice-transcript-cancel-btn` 关闭弹框、不发消息，编辑不写回；`voice-transcript-retry-btn` 调 `voice.transcribe` 刷新弹框内容。
 - **my-voice-menu-item**：「我的」页的语音转写入口，打开 `voice-page`，以 `voice.list` 拉取录音，按 `createdAt` 倒序逐条渲染时间、时长与文本预览，空结果显 `voice-empty`。
 - **voice-item**：单条录音由 `voice-item-inner` 与右侧 `voice-delete-reveal` 组成，左滑露出 SVG 删除图标（`voice-reveal-btn`），吸附后点击弹 `confirm-modal` 二次确认（标题「删除录音」、含不可恢复警示），确认调 `voice.delete` 并刷新列表。左滑手势与灵感记忆一致（竖向滚动优先、点别处收起）；未露出时点条目打开 `voice-detail-page`，以 `voice.get` 回显原始转录（只读）、修正文本与时长，`status` 为 `error` 时露 `voice-retry-row`。
@@ -780,7 +778,7 @@ app-shell
 
 主题由 `data-theme` 决定，默认「跟随系统」按 `prefers-color-scheme` 解析为浅色或深色，选择持久化到 localStorage。浅色主题以黑白为主、蓝色为强调：背景 `#ffffff`，面板 `#f5f6f7`，边框 `#e8eaed`，主文字 `#1f2329`，次文字 `#8f959e`，强调色 `#3b6ff2`，用户气泡 `#eaf1ff`。深色主题：背景 `#101418`，面板 `#181e25`，边框 `#2a323c`，主文字 `#e6ebf0`，次文字 `#8b98a6`，强调色 `#4a86ff`，用户气泡 `#1d2733`。就绪状态色浅色 `#34b37e`、深色 `#5ad18a`。字体使用系统无衬线字体，正文 16px、辅助文字 12px。
 
-`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 单行高 44px、高度随内容增长至 120px（展开态填满编辑层），超出时可上下滑动查看，右侧 `plus-btn` 与 `send-btn` 为 36px 圆形实底、`input-expand-btn` 同为 36px 位于右上角；`composer.expanded` 绝对定位覆盖主舞台并置于浮层之下。`composer-strip` 默认收起，单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`hidden` 类以 `display: none` 隐藏元素。
+`chat-list-topbar`、`chat-topbar`、`page-topbar` 与 `composer` 用背景色并加细分隔线；`bottom-nav` 用面板色背景，选中项图标与文字为强调色，未选中为次文字色。`conversation-item` 用通栏按钮配底部分隔线；`message.user` 用蓝底圆角块右对齐，`message.assistant` 为左对齐纯文本；`entry-btn` 与 `suggestion-chip` 用描边胶囊；`textarea.field` 与 `input.field` 统一边框、圆角与内边距。所有图标用内联 SVG symbol，经 `currentColor` 继承控件文字色，不使用 emoji 字符。`input-wrap` 相对定位，`input-textarea` 单行高 44px、高度随内容增长至 120px（展开态填满编辑层），超出时可上下滑动查看，右侧 `plus-btn` 与 `send-btn` 为 36px 圆形实底、`input-expand-btn` 同为 36px 位于右上角；`composer.expanded` 绝对定位覆盖主舞台并置于浮层之下。`input-wrap.transcribing` 用 `--accent` 边框与呼吸动画，`input-voice-status` 绝对定位覆盖输入条，`input-textarea` 以 `visibility: hidden` 保留高度并设为只读，右侧按钮隐藏。`composer-strip` 默认收起，单行横向滚动并隐藏滚动条，条目为 36px 高的圆角胶囊，按钮 `touch-action: pan-x`。`hidden` 类以 `display: none` 隐藏元素。
 
 ## 7. 文件构成与调用约束
 
@@ -866,7 +864,7 @@ app-shell
 - 智能体页展示 workspace-agent、ideas-agent 与 record-agent 三张卡片，含图标、名称、简介与能力标签；点击 record-agent 新建日常记录会话，另两张点击只提示未开放；搜索、创建与分类控件保持占位行为。
 - 侧栏快捷按钮分三行：主页独占一行；灵感记忆、日常记录、语音转写共占一行；新对话、临时对话、搜索共占一行。
 - 对话列表与侧栏会话列表按 agent 分成 workspace-agent、对话、灵感记忆、日常记录四组，组标题可见、空组不显示；组间与组内均按最后对话时间从近到远排序，最近有对话的组排最前；点击各组会话打开对应身份的聊天页。
-- 聊天页长按输入框录音，松开后转写并弹框：编辑后发送写回修正文本并发出消息，取消不发消息且不写回；短按保持正常输入，移动超阈值不触发录音。未授予麦克风权限时长按显示引导并可跳应用设置。无论发送或取消都生成一条录音记录。
+- 聊天页长按输入框录音，松开后转写并弹框：转写中输入条显示「转写中…」并锁定编辑，工具条保持原有显隐，结束后恢复原草稿；弹框编辑后发送写回修正文本并发出消息，取消不发消息且不写回；短按保持正常输入，移动超阈值不触发录音。未授予麦克风权限时长按以 toast 显示引导并可跳应用设置。无论发送或取消都生成一条录音记录。
 - 语音转写页按时间倒序列出录音，显示时长与文本预览，无记录时为空态且「导出全部」禁用；本页无录音入口。
 - 录音条目左滑露出 SVG 删除图标并吸附，点别处收起、竖向滚动不受影响；点删除弹二次确认，确认后音频与文本一并移除并刷新列表。
 - 「我的」页菜单点击「语音转写」打开语音转写页。

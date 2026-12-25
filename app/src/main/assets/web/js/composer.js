@@ -223,7 +223,6 @@
     App.persistUI();
   }
 
-  var voiceStatus = "";
   var maxViewportHeight = 0;
   var keyboardOpen = false;
 
@@ -286,20 +285,9 @@
     $("strip-device-label").textContent = (remote ? App.t("远程") : App.t("本机")) +
       (offline ? " " + App.t("未连接") : "");
 
-    var statusBox = $("strip-status");
-    statusBox.textContent = "";
-    if (voiceStatus) {
-      var item = document.createElement("span");
-      item.className = "strip-status-item";
-      item.dataset.ui = "strip-status-item";
-      item.textContent = voiceStatus;
-      statusBox.appendChild(item);
-    }
-    statusBox.classList.toggle("hidden", !voiceStatus);
-
     var collapsed = !!state.composerStripCollapsed;
     var hasItems = !onSettingsPage() || !folderStatus.classList.contains("hidden") ||
-      !workspaceBtn.classList.contains("hidden") || !!voiceStatus || !deviceChip.classList.contains("hidden");
+      !workspaceBtn.classList.contains("hidden") || !deviceChip.classList.contains("hidden");
     $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
 
     $("composer").classList.toggle("keyboard-open", keyboardOpen);
@@ -449,8 +437,11 @@
   }
 
   function setVoiceStatus(text) {
-    voiceStatus = text || "";
-    syncComposerStrip();
+    var on = !!text;
+    $("input-wrap").classList.toggle("transcribing", on);
+    $("input-voice-status").classList.toggle("hidden", !on);
+    if (on) $("input-voice-status-text").textContent = text;
+    $("input-textarea").readOnly = on;
   }
 
   var LONG_PRESS_MS = 450;
@@ -559,7 +550,7 @@
     if (state.busy || state.voiceRecording) return;
     if (!window.Agent || !window.Agent.startRecording) { placeholder(App.t("当前环境不支持录音")); return; }
     if (!hasRecordPermission()) {
-      setVoiceStatus(App.t("需要麦克风权限，点输入框开启"));
+      placeholder(App.t("需要麦克风权限，点输入框开启"));
       if (window.Agent.openAppSettings) nativeCall("openAppSettings")();
       return;
     }
