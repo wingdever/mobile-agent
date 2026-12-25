@@ -8,35 +8,92 @@
 
   /* ---------- 新对话：选择智能体 ---------- */
 
+  // Each device remembers the agent last chosen for its new chats.
+  var DEVICE_AGENTS_KEY = "ui.deviceAgents";
+  var AGENT_NAMES_KEY = "ui.deviceAgentNames";
+  var deviceAgents = {};
+  var deviceAgentNames = {};
+  try { deviceAgents = JSON.parse(localStorage.getItem(DEVICE_AGENTS_KEY)) || {}; } catch (e) {}
+  try { deviceAgentNames = JSON.parse(localStorage.getItem(AGENT_NAMES_KEY)) || {}; } catch (e) {}
+  function agentNameKey(device, kind) { return (device || "") + "::" + (kind || ""); }
+  App.rememberAgentName = function (device, kind, name) {
+    if (!kind || !name) return;
+    deviceAgentNames[agentNameKey(device, kind)] = name;
+    state.agentNames[kind] = name;
+    try { localStorage.setItem(AGENT_NAMES_KEY, JSON.stringify(deviceAgentNames)); } catch (e) {}
+  };
+  App.cachedAgentName = function (device, kind) {
+    return deviceAgentNames[agentNameKey(device, kind)] || "";
+  };
+  App.deviceAgentOf = function (fingerprint) {
+    var fp = fingerprint || "";
+    var remembered = deviceAgents[fp];
+    if (remembered) return remembered;
+    if (fp) return "chat";
+    return App.chatSettings && App.chatSettings.newAgent === "main" ? "chat" : "auto";
+  };
+  App.hasRememberedDeviceAgent = function (fingerprint) { return !!deviceAgents[fingerprint || ""]; };
+  // Called once the current device's agent.list has loaded: keeps a remembered
+  // agent only when that device actually offers it.
+  App.ensureDeviceAgent = function (device) {
+    if (state.sessionId || state.messages.length) return;
+    device = device || state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    var wanted = App.deviceAgentOf(device);
+    var fallback = device ? "chat" : "auto";
+    state.agentKind = App.agentAvailable(wanted) ? wanted : fallback;
+    state.sessionAgent = state.agentKind;
+    App.rememberDeviceAgent(device, state.agentKind);
+    $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+    App.syncDataPageButton();
+    App.syncAgentChip();
+  };
+  App.rememberDeviceAgent = function (fingerprint, kind) {
+    if (!kind) return;
+    deviceAgents[fingerprint || ""] = kind;
+    try { localStorage.setItem(DEVICE_AGENTS_KEY, JSON.stringify(deviceAgents)); } catch (e) {}
+  };
+
   function openAgentPicker() {
     App.closeOverlay();
     $("agent-picker-title").textContent = App.t("这个对话交给谁");
-    var list = $("agent-picker-list");
-    list.textContent = "";
-    var current = onChatPage()
-      ? ((state.activeWorkspacePath || state.pendingWorkspacePath) ? "workspace" : state.agentKind)
-      : state.sideAgent;
-    App.pickableAgents().forEach(function (agent) {
-      var kind = agent.id === "main" ? "chat" : agent.id;
-      var button = document.createElement("button");
-      button.className = "agent-option" + (current === kind ? " active" : "");
-      button.dataset.ui = "agent";
-      button.dataset.uiKey = agent.id;
-      button.innerHTML = '<svg class="icon agent-option-icon"><use/></svg>' +
-        '<span class="agent-option-text"><span class="agent-option-name"></span><span class="agent-option-desc"></span></span>' +
-        '<svg class="icon small agent-option-check"><use href="#i-check"/></svg>';
-      button.querySelector(".agent-option-icon use").setAttribute("href", "#" + App.agentIcon(agent.id));
-      button.querySelector(".agent-option-name").textContent = App.t(agent.name) || agent.id;
-      var desc = button.querySelector(".agent-option-desc");
-      if (agent.description) desc.textContent = App.firstSentence(App.t(agent.description));
-      else desc.remove();
-      button.onclick = function () {
-        $("agent-picker").classList.add("hidden");
-        setNewChatAgent(kind);
-      };
-      list.appendChild(button);
-    });
-    $("agent-picker").classList.remove("hidden");
+    // The agent list belongs to the device chip points at, which may still be
+    // only pending while the conversation itself runs on another device.
+    var targetDevice = state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    var isRemote = !!targetDevice;
+    var load = isRemote && targetDevice !== App.runtime.current
+      ? App.callOnDevice("agent.list", {}, targetDevice)
+      : Promise.resolve(null);
+    load.then(function (result) {
+      var list = $("agent-picker-list");
+      list.textContent = "";
+      var agents = result
+        ? ((result && result.main) ? [result.main] : []).concat((result && result.agents) || [])
+        : state.agents;
+      var current = onChatPage()
+        ? ((state.activeWorkspacePath || state.pendingWorkspacePath) ? "workspace" : state.agentKind)
+        : state.sideAgent;
+      App.pickableAgentsFor(isRemote, agents).forEach(function (agent) {
+        var kind = agent.id === "main" ? "chat" : agent.id;
+        var button = document.createElement("button");
+        button.className = "agent-option" + (current === kind ? " active" : "");
+        button.dataset.ui = "agent";
+        button.dataset.uiKey = agent.id;
+        button.innerHTML = '<svg class="icon agent-option-icon"><use/></svg>' +
+          '<span class="agent-option-text"><span class="agent-option-name"></span><span class="agent-option-desc"></span></span>' +
+          '<svg class="icon small agent-option-check"><use href="#i-check"/></svg>';
+        button.querySelector(".agent-option-icon use").setAttribute("href", "#" + App.agentIcon(agent.id));
+        button.querySelector(".agent-option-name").textContent = App.t(agent.name) || agent.id;
+        var desc = button.querySelector(".agent-option-desc");
+        if (agent.description) desc.textContent = App.firstSentence(App.t(agent.description));
+        else desc.remove();
+        button.onclick = function () {
+          $("agent-picker").classList.add("hidden");
+          setNewChatAgent(kind, agent.name);
+        };
+        list.appendChild(button);
+      });
+      $("agent-picker").classList.remove("hidden");
+    }).catch(showError);
   }
 
   /* ---------- 输入框 @ 指定智能体 ---------- */
@@ -140,15 +197,21 @@
   }
 
   // Who answers an unsent new chat; a started conversation keeps its agent.
-  function setNewChatAgent(kind) {
+  // The choice is remembered for the device the chip currently points at.
+  function setNewChatAgent(kind, name) {
+    var device = state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "";
+    App.rememberDeviceAgent(device, kind);
+    if (name) App.rememberAgentName(device, kind, App.t(name) || name);
     if (!onChatPage()) {
       state.sideAgent = kind;
       syncComposerStrip();
       return;
     }
     if (state.sessionId || state.messages.length) {
-      if (!state.pendingAgentSwitch) state.sessionAgent = state.agentKind;
-      state.pendingAgentSwitch = kind === state.sessionAgent ? "" : kind;
+      if (!state.pendingAgentSwitch && !state.pendingDeviceSwitch) state.sessionAgent = state.agentKind;
+      state.pendingAgentSwitch = state.pendingDeviceSwitch
+        ? kind
+        : (kind === state.sessionAgent ? "" : kind);
     }
     state.agentKind = kind;
     $("chat-title").textContent = App.agentTitle(kind) || "Mobile Agent";
@@ -181,7 +244,10 @@
 
   function syncComposerStrip() {
     var folder = composerFolder();
-    var remote = App.isRemote();
+    var pendingDevice = state.pendingDeviceSwitch || "";
+    var shownDevice = pendingDevice || state.sessionDevice || App.runtime.current || "";
+    var shown = App.deviceOf(shownDevice);
+    var remote = !shown.local;
     var boundPath = onChatPage() ? (state.activeWorkspacePath || state.pendingWorkspacePath) : "";
     var label = "";
     var showAgent = !onSettingsPage();
@@ -189,9 +255,9 @@
       label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
     } else if (showAgent) {
       var agent = boundPath ? "workspace" : (composerIsNew() ? composerAgent() : state.agentKind);
-      label = agent && agent !== "auto"
-        ? App.t("交给 ") + (App.agentTitle(agent) || "Mobile Agent")
-        : App.t("自动选择");
+      label = !agent || agent === "auto" ? App.t("自动选择")
+        : agent === "chat" ? App.t("主智能体")
+        : App.agentTitle(agent) || App.t("智能体");
     }
     $("strip-agent-btn").classList.toggle("hidden", !showAgent || !label);
     $("strip-agent-label").textContent = label;
@@ -215,7 +281,8 @@
     var offline = !!banner && !banner.classList.contains("hidden");
     deviceChip.classList.toggle("offline", offline);
     deviceChip.querySelector("use").setAttribute("href", remote ? "#i-desktop" : "#i-phone");
-    $("strip-device-label").textContent = (remote ? App.t("远程") : App.t("本机")) + (offline ? " " + App.t("未连接") : "");
+    $("strip-device-label").textContent = (remote ? App.t("远程") : App.t("本机")) +
+      (offline ? " " + App.t("未连接") : "");
 
     var statusBox = $("strip-status");
     statusBox.textContent = "";
@@ -240,6 +307,34 @@
     var plusLabel = collapsed ? App.t("展开工具条") : App.t("收起工具条");
     plus.setAttribute("aria-label", plusLabel);
     plus.title = plusLabel;
+    syncPendingChatHint();
+  }
+
+  function pendingAgentLabel(kind) {
+    if (kind === "auto" || !kind) return App.t("自动选择");
+    if (kind === "chat") return App.t("主智能体");
+    return App.agentTitle(kind) || App.t("智能体");
+  }
+
+  function syncPendingChatHint() {
+    var hint = $("pending-chat-hint");
+    if (!hint) return;
+    var show = !onSettingsPage() && !!(state.pendingDeviceSwitch || state.pendingAgentSwitch);
+    hint.classList.toggle("hidden", !show);
+    if (!show) return;
+    var device = App.deviceOf(state.pendingDeviceSwitch || state.sessionDevice || App.runtime.current || "");
+    var agent = pendingAgentLabel(state.pendingAgentSwitch || state.agentKind);
+    $("pending-chat-text").textContent = App.t("下一条消息将开新会话") + " · " + device.name + " · " + agent;
+  }
+
+  function cancelPendingChat() {
+    if (!state.pendingDeviceSwitch && !state.pendingAgentSwitch) return;
+    state.pendingDeviceSwitch = "";
+    state.pendingAgentSwitch = "";
+    if (state.sessionAgent) state.agentKind = state.sessionAgent;
+    $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+    App.syncDataPageButton();
+    syncComposerStrip();
   }
 
   function setComposerStripCollapsed(on) {
@@ -603,6 +698,7 @@
   App.autoResizeInput = autoResizeInput;
   App.bindComposerKeyboard = bindComposerKeyboard;
   App.bindVoiceLongPress = bindVoiceLongPress;
+  App.cancelPendingChat = cancelPendingChat;
   App.closeTranscriptModal = closeTranscriptModal;
   App.currentMention = currentMention;
   App.findAgent = findAgent;

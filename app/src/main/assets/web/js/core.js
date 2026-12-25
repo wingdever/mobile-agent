@@ -42,6 +42,9 @@
     deepThink: false,
     search: false,
     composerStripCollapsed: true,
+    sessionDevice: "",
+    sessionAgent: "",
+    pendingDeviceSwitch: "",
     pendingAgentSwitch: "",
     mermaidSource: "",
     mermaidViewerSource: false,
@@ -225,33 +228,44 @@
     entry(event);
   };
 
-  // Where chats run (ledger/plans/remote-agent.md): current is "" for this
-  // phone, otherwise a paired computer's host fingerprint. Filled from the
-  // bridge at startup and on every switch (remote.js).
+  // Where chats run (docs/runtime-switch.md): runtime.current is "" for this
+  // phone, otherwise the conversation's computer host fingerprint. browseDevice
+  // is the sidebar's session-discovery device and is independent of it.
   App.runtime = { current: "", name: "", hosts: [], deviceName: "", fingerprint: "" };
+  App.browseDevice = "";
   App.isRemote = function () { return !!App.runtime.current; };
 
-  // Chat-side commands go to the selected computer; settings, files, notes,
+  // Chat-side commands go to the conversation's computer; settings, files, notes,
   // voice and the rest are this phone's and always stay here.
   var REMOTE_FNS = /^(session\.|message\.|turn\.|interactions\.|chat\.send$|agent\.(list|get)$|workspace\.list$|control\.(catalog|describe)$)/;
   App.runsRemotely = function (fn) { return App.isRemote() && REMOTE_FNS.test(fn); };
 
-  function remoteCall(request, onEvent) {
+  // An explicit fingerprint targets that computer without changing runtime.current;
+  // silent calls (sidebar session discovery) do not toggle the chat's banner.
+  function remoteCall(request, onEvent, fingerprint, silent) {
     return new Promise(function (resolve, reject) {
       var id = request.callId;
       pending[id] = function (event) {
         if (event.type === "result") {
-          if (App.onRemoteSuccess) App.onRemoteSuccess();
+          if (!silent && App.onRemoteSuccess) App.onRemoteSuccess();
           resolve(event.result);
         } else if (event.type === "error") {
           var error = rpcError(event, App.t("调用失败"));
-          if (App.onRemoteFailure) App.onRemoteFailure(error);
+          if (!silent && App.onRemoteFailure) App.onRemoteFailure(error);
           reject(error);
         } else if (onEvent) onEvent(event);
       };
-      window.Agent.remoteCall(JSON.stringify(request), id);
+      if (fingerprint) window.Agent.remoteCallOn(JSON.stringify(request), fingerprint, id);
+      else window.Agent.remoteCall(JSON.stringify(request), id);
     });
   }
+
+  App.callOnDevice = function (fn, params, fingerprint, onEvent) {
+    var request = { fn: fn, params: params || {}, callId: makeId() };
+    var fp = typeof fingerprint === "string" ? fingerprint : "";
+    if (!fp) return App.transport.call(request, onEvent);
+    return remoteCall(request, onEvent, fp, true);
+  };
 
   // callId: pass one to refer to this call later (chat.stop does).
   function call(fn, params, onEvent, callId) {

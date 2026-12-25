@@ -233,16 +233,33 @@
 
     function openSavedSession() {
       if (!saved.sessionId) { showTab(tab); reveal(); return; }
-      App.listSessions().then(function (items) {
-        var found = null;
+      var revealTimer = setTimeout(reveal, 600);
+      function findSaved(items) {
         for (var i = 0; i < items.length; i++) {
-          if (Number(items[i].sessionId) === Number(saved.sessionId)) { found = items[i]; break; }
+          if (Number(items[i].sessionId) === Number(saved.sessionId)) return items[i];
         }
-        if (!found) { showTab(tab); return; }
+        return null;
+      }
+      function openSaved(found) {
         return App.openSession(
-          found.sessionId, found.title, found.workspacePath, found.agentKind,
+          found.sessionId, found.title, found.workspacePath, found.agentKind, found.device,
         );
-      }).catch(function () { showTab(tab); }).then(reveal);
+      }
+      // Local sessions are on the phone's fast bridge; only look on the browsed
+      // computer when the saved session is not here.
+      App.listSessions({}, "").then(function (items) {
+        var found = findSaved(items);
+        if (found) return openSaved(found);
+        if (!App.browseDevice) { showTab(tab); return; }
+        return App.listSessions().then(function (remoteItems) {
+          var hit = findSaved(remoteItems);
+          if (hit) return openSaved(hit);
+          showTab(tab);
+        });
+      }).catch(function () { showTab(tab); }).then(function () {
+        clearTimeout(revealTimer);
+        reveal();
+      });
     }
 
     if (page === "ideas") App.openIdeasPage();

@@ -51,7 +51,7 @@
         restore.onclick = function () {
           call("session.restore", { payload: { id: s.sessionId } }).then(function () {
             placeholder(App.t("已恢复"));
-            App.loadSessions();
+            App.loadSessions().catch(App.showError);
             renderTrash(body);
           }).catch(showError);
         };

@@ -1,79 +1,103 @@
-# 运行端切换与传输适配规格
+# 设备访问与会话归属规格
 
-> 范围：手机 H5 如何把命令交给本机 core 或电脑 agent core，以及远程时手机自身能力的边界。
+> 范围：手机 H5 如何分别浏览各设备的会话、如何与单个会话持续对话，以及手机自身能力的边界。
 > 跨网可达与 L4 隧道见 `docs/remote-tunnel.md`；界面元素见 `docs/ui.md` 与 `docs/composer-strip.md`；当前实现见 `app/src/main/assets/web/js/core.js`、`remote.js`。
 
-## 1 结构
+## 1 两个访问面
 
-手机 H5 只有一个调用入口 `App.call(fn, params, onEvent, callId)`，返回 Promise；事件按 `callId` 关联到对应调用，取消经 `App.stopCall(callId)`。
+设备分为「本机」与已配对电脑（以主机指纹标识）。手机 H5 同时维护两个彼此独立的访问面：
 
-传输适配器有两个，接口同为 `call(request, onEvent)` 与 `cancel(callId)`：
+| 访问面 | 入口 | 调用 | 作用 |
+|---|---|---|---|
+| 会话发现 | 侧栏 `sidebar-device-chip` | 所选设备的 `session.list` | 只替换侧栏会话列表 |
+| 持续对话 | 会话所属设备 | `session.create`、`session.trajectory`、`chat.send` 及事件流、`chat.stop` | 该会话的创建、历史回放与流式轮次 |
 
-| 适配器 | 对端 | 承载 |
-|---|---|---|
-| `BridgeTransport` | 本机 Kotlin core | JS Bridge 直连 `RuntimeHost`，无 HTTP |
-| `RemoteClient` | 已配对电脑上的 agent | `POST /api/call` + SSE，双向 TLS 固定主机指纹；跨网经 L4 隧道 |
+会话发现只决定侧栏展示哪台设备的会话，不影响当前聊天、能力目录、智能体候选、工作区选择或 composer strip 的待发设备。点侧栏里的某条会话时，才按该会话归属设备进入持续对话。
 
 命令按归属显式分两组，不按正则逐条匹配：
 
-- **core 命令**：`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.*`、`workspace.*`、`control.*`。按当前运行端整体交给同一个适配器：本机时全部进 `BridgeTransport`，电脑时全部进 `RemoteClient`。
+- **core 命令**：`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.*`、`workspace.*`、`control.*`。按当前对话的设备整体交给同一个适配器：本机进 `BridgeTransport`，电脑进 `RemoteClient`。
 - **本机命令**：`config.*`、`config.providers.*`、`route.*`、`ui.command`、`asr.once`、`trash.list`、`memory.*`、`ideas.*`、`record.*`、`todo.*`、`voice.*`、`fs.read`、`app.storage`、`storage.access`、`models.capabilities`；以及不经 RPC 的 Bridge 方法（身份、联系人、群组、中继、交流、device-link、SSH、对外服务、远程主机管理、文件导入与目录选择）。始终走本机，属于手机自身能力与设置。
 
-某端独有的命令由 `control.catalog` 决定显隐：H5 用 `App.offers` / `App.accepts` 判断，不以命令名推断另一端有没有实现。
+某端独有的命令由 `control.catalog` 决定显隐：H5 用 `App.offers` / `App.accepts` 判断，不以命令名推断另一端有没有实现。能力目录、智能体候选与电脑工作区按当前会话或待发设备加载。
 
-## 2 运行端切换
+## 2 设备状态与归属
 
-`App.runtime.current` 为空表示本机，否则是已配对电脑的主机指纹。切换动作只改变运行端状态，随后整体重载 `control.catalog`、智能体、会话列表与电脑工作区，并新建空会话。
+- `App.browseDevice`：侧栏当前浏览设备，取值为 `""`（本机）或电脑指纹，持久化在 `localStorage` 的 `ui.browseDevice`，启动时恢复并拉取该设备的会话列表；忘记该电脑或关闭电脑功能时回到本机。只影响会话发现。
+- `state.sessionDevice`：当前会话归属设备，打开会话时取该会话所属设备，新会话在首条消息发出时确定。
+- `state.pendingDeviceSwitch`：composer strip 的待发设备，与 `state.pendingAgentSwitch` 同构。
+- `App.deviceAgents`：按设备指纹记忆的智能体选择表（本机键为 `""`），持久化在 `localStorage` 的 `ui.deviceAgents`；无记录时本机默认「自动选择」，电脑默认主智能体。agent chip 从属于 device chip，设备变化时显示该设备记忆的智能体。
+- 内部适配层 `App.runtime.current` 由对话侧驱动：打开会话或待发设备生效时指向目标设备；会话发现独立读取 `App.browseDevice`。
 
-切换后所有 core 命令走同一适配器；打开历史会话时自动切到该会话所属运行端。一个会话只属于一个 core，不存在跨端会话或本机镜像。
+一个会话只属于一台设备，不存在跨设备会话或本机镜像。侧栏会话列表的每一行都带有所属设备，点开时按该设备建立持续对话，composer strip 显示同一设备。
 
-电脑不在线时 core 命令失败并显示 `runtime-banner`，本机命令照常可用；连接恢复后按 `session.trajectory` 刷新当前会话。
+## 3 侧栏设备 chip（会话发现）
 
-## 3 主动发起访问
+`sidebar-device-chip` 位于侧栏顶部搜索框内左侧，仅占一个图标宽度（`#i-phone` / `#i-desktop`，带 `data-feature="remote"`），当前浏览设备名与离线状态写入 `aria-label` / `title`；离线时图标以危险色显示。
 
-会话工具条的 `strip-device-chip` 是运行端切换的唯一入口，显示「本机」（Mobile）或「远程」（Remote），点击打开 `agent-picker`；面板列出「本机」与已配对电脑的具体名称，选中即切换 `App.runtime.current`，「添加电脑」进入手动地址与扫码配对。
+点击打开 `agent-picker`，列出「本机」与已配对电脑的具体名称，当前浏览项带勾；末项「＋ 添加电脑」进入手动地址与扫码配对。选中某设备只更新 `App.browseDevice` 并重新拉取该设备的 `session.list`，保留当前聊天与 composer strip 的待发设备，不重载能力目录、智能体与工作区。
 
-地址入口填电脑地址，既可以是局域网 `IP:端口`（如 `192.168.1.5:18766`），也可以是跨网 L4 隧道入口 `host:port`；统一补 `https://`。点「连接」后 `remoteProbe` 读取主机指纹并展示供人工核对，核对一致再 `remotePair` 等待电脑上允许（120 秒）；或扫电脑显示的配对二维码 `{v, url, host, code}`（跨网时带 `tunnel`）一次完成。成功后写入 `hosts.json`，可设为当前运行端。
+该设备 `session.list` 返回的行都归属于该设备；侧栏按此标记每行归属，点开时按该归属进入持续对话。拉列表失败时侧栏 chip 图标变危险色、提示「未连接」，当前聊天照常可用。
 
-已有会话中点击 chip 只提示切换在新对话生效，不把当前会话的消息或草稿发往另一台电脑；切回本机或另一台电脑时新建空会话。
+## 4 composer strip 设备 chip（持续对话）
 
-## 4 适配层职责
+`strip-device-chip` 位于工具条首位，按当前会话或待发设备显示「本机」（Mobile）或「远程」（Remote），不附带设备名与 pending 后缀；具体目标设备名由 `pending-chat-hint` 给出。
+
+- 新对话下点选设备即设为待发设备，agent chip 跟随为该设备记忆的智能体（不可用则回退默认），首条消息在该设备建立会话。
+- 已有会话中点选只记 `state.pendingDeviceSwitch` 并保留草稿与当前会话，agent chip 同步显示目标设备记忆的智能体；下一条消息在新设备开新会话、按新设备重载能力目录与智能体。选回当前会话设备则取消设备与智能体两项 pending，agent chip 恢复原会话的智能体。
+- 点击打开 `agent-picker`，列出「本机」与已配对电脑，也可从「＋ 添加电脑」进入手动地址与扫码配对。面板按当前会话设备与 pending 分别标示勾选。
+- 用户在某设备下选择智能体时更新该设备的记忆值。发送时先按设备开新会话并加载该设备的能力目录与智能体，再校验待发 agent 在该设备是否存在，不存在则回退到该设备的主智能体，最后分派消息。
+- `pendingDeviceSwitch` 或 `pendingAgentSwitch` 任一非空时，composer 上方显示一行「下一条消息将开新会话 · <设备> · <智能体>」与「撤销」；点「撤销」或两项 pending 都清空时提示条消失，草稿保留。
+- 当前会话或待发设备连不上时显示 `runtime-banner`，strip chip 追加「未连接」并以危险色显示；连接恢复后按 `session.trajectory` 刷新当前会话，不重放消息。
+- `strip-agent-btn` 弹出智能体列表时按显示设备拉取 `agent.list`：待发设备与当前会话设备不同时直达该电脑，列表只含该电脑的智能体，不显示本机智能体。
+
+## 5 主动发起访问
+
+地址入口填电脑地址，既可以是局域网 `IP:端口`（如 `192.168.1.5:18766`），也可以是跨网 L4 隧道入口 `host:port`；统一补 `https://`。点「连接」后 `remoteProbe` 读取主机指纹并展示供人工核对，核对一致再 `remotePair` 等待电脑上允许（120 秒）；或扫电脑显示的配对二维码 `{v, url, host, code}`（跨网时带 `tunnel`）一次完成。成功后写入 `hosts.json`，可在侧栏或 composer strip 的设备面板中选择。
+
+## 6 适配层职责
 
 - 事件按 `callId` 路由到发起该调用的 Promise；`approval-request` 与 `control.confirm` 的 challenge 在适配层统一消费，业务代码只拿到最终结果。
-- 取消：`App.stopCall(callId)` 调当前 core 适配器的 `cancel`；本机走 `chat.stop`，远程关闭该次 HTTP/SSE 连接，隧道连接保持复用。
+- 取消：`App.stopCall(callId)` 调当前对话设备的适配器 `cancel`；本机走 `chat.stop`，远程关闭该次 HTTP/SSE 连接，隧道连接保持复用。
 - 流式判定以对端响应为准（`text/event-stream` 或 `core.rpc.isStreaming`），H5 不按命令名猜；两端帧形状一致。
 - actor 由对端传输层注入：经 Bridge 调用为本机 UI，经远程为 `remote:<客户端指纹>`（见 `agent-specs/docs/v2/remote/auth.md`）；H5 不传 actor，也不从参数里读。
 
-## 5 本机能力在远程下的呈现
+## 7 本机能力在远程对话下的呈现
 
 设置、身份、联系人、群组、中继、交流、设备目录、ADB/device-link、SSH 与对外服务属于手机本身，入口保留且始终走本机；顶栏副标题与 `runtime-banner` 明确当前对话发往哪台电脑。
 
-电脑没有的命令按 `control.catalog` 隐藏入口：灵感记忆、日常记录、语音转写、回收站、自动路由、界面助手、智能体编辑等；切回本机后恢复。
+电脑没有的命令按 `control.catalog` 隐藏入口：灵感记忆、日常记录、语音转写、回收站、自动路由、界面助手、智能体编辑等；切到本机对话后恢复。
 
-附件导入按运行端选择 `transport.importFile` 的实现：本机调 `window.Agent.importFile`，远程以 `POST /api/import` 上传到电脑；由附件入口决定，不混入命令分流。
+附件导入按对话设备选择 `transport.importFile` 的实现：本机调 `window.Agent.importFile`，远程以 `POST /api/import` 上传到电脑；由附件入口决定，不混入命令分流。
 
-## 6 与 agent UI 的对齐
+## 8 与 agent UI 的对齐
 
 agent 的 UI 通过单一 `core.rpc.handle(fn, params, {onEvent, onCancel, actor})` 入口接入 IPC、HTTP 与远程 HTTPS 三个传输（`core/transports/ipc.js`、`http.js`、`remote.js`、`ui/web/api.js`）。手机侧与之同构：`App.call` 对应 `AgentClient.call`，`BridgeTransport` / `RemoteClient` 对应 IPC / HTTP + Remote，`callId` 事件路由、取消与 challenge 确认一致。
 
 差异是手机同时承载本机 core 与本机设备能力，因此额外保留「本机命令」一组；agent 的远程客户端已按 `ui` 同权，手机无需另外的权限模型。
 
-## 7 改动清单
+## 9 改动清单
 
 | 位置 | 内容 |
 |---|---|
-| `core.js` | 以显式 core 命令归属替代 `REMOTE_FNS` 正则；`App.call` 按运行端选适配器；统一 `callId` 事件路由、取消与 challenge 确认 |
+| `core.js` | 显式 core 命令归属分组；`App.call` 按当前对话设备选适配器；统一 `callId` 事件路由、取消与 challenge 确认 |
 | `RemoteClient.kt` | 实现与 `BridgeTransport` 一致的 `call` / `cancel` 契约，跨网路径沿用 `docs/remote-tunnel.md` |
-| `remote.js` | 切换运行端后整体重载 catalog、智能体、会话与工作区；`agent-picker` 的「添加电脑」复用手动地址与扫码流程 |
-| `composer.js` | 工具条渲染 `strip-device-chip` 并在点击时打开 `agent-picker` |
-| `chat.js` / `sessions.js` | 远程下本机专属入口按 catalog 显隐；附件导入按运行端选实现 |
-| `docs/ui.md` / `docs/composer-strip.md` | chip、地址入口与显隐描述 |
+| `remote.js` | 侧栏浏览设备与对话设备状态分开维护；`agent-picker` 的设备面板与工作区面板复用；手动地址与扫码流程 |
+| `sessions.js` | 会话行带归属设备；会话发现读 `App.browseDevice`，打开会话时按归属设备进入持续对话 |
+| `composer.js` / `chat.js` | `strip-device-chip` 显示当前会话设备与 pending 状态；发送时消费 `pendingDeviceSwitch` 并校验待发 agent |
+| `docs/ui.md` / `docs/composer-strip.md` | 两个 chip、地址入口与显隐描述 |
 | `i18n.js` | 新增可见文案补英文 |
 
-## 8 验收要点
+## 10 验收要点
 
-- 切到电脑后，会话列表、新会话、发送与流式渲染、停止、重开历史、工具审批、重命名与删除全部走电脑；本机不再保存第二份会话真值。
-- 切到电脑后，设置、身份、联系人、中继、设备目录、ADB、SSH 等本机能力照常可用且明确属于本机；电脑没有的入口隐藏，切回本机后恢复。
-- 在会话页点 `strip-device-chip` 可添加电脑并主动发起访问：填 IP:端口或隧道入口、核对指纹、等待电脑允许后切到远程；已有会话中切换只在新对话生效。
-- 电脑断线时 core 命令失败并提示 `runtime-banner`，本机设置仍可打开；恢复后刷新当前会话且不重放消息。
-- 经 L4 隧道跨网访问时，上述行为与局域网直连一致。
+- 侧栏 `sidebar-device-chip` 选本机或某台电脑时只换侧栏会话列表；当前聊天、能力目录、智能体候选、工作区选择与 composer strip 显示都不变。
+- 点侧栏里属于某台电脑的会话，历史与后续流式轮次都走该电脑，composer strip 显示该电脑名；点属于本机的会话则走本机。
+- 侧栏浏览设备连不上时侧栏 chip 图标变危险色并提示「未连接」，当前聊天照常可用。
+- 新对话下点 `strip-device-chip` 选电脑后首条消息发往该电脑，agent chip 显示该电脑上次选的智能体；已有会话中点选只记 pending 并保留草稿，下一条消息在新电脑开新会话，选回当前设备恢复原会话 agent 并取消 pending。
+- 各设备记住自己上次选的 agent，切到另一台设备再切回来时 agent chip 恢复该设备的值；待发设备与待发 agent 并存时按设备开新会话并校验该设备的智能体，目标设备没有该智能体时回退到主智能体。
+- pending 期间 composer 上方显示「下一条消息将开新会话 · <设备> · <智能体>」与「撤销」；点「撤销」恢复原会话 agent、清空两项 pending 并保留草稿，提示条消失。
+- 当前会话或待发设备连不上时显示 `runtime-banner`，恢复后刷新当前会话且不重放消息。
+- 会话归属电脑时，发送与流式渲染、停止、重开历史、工具审批、重命名与删除全部走该电脑；本机不再保存第二份会话真值。
+- 设置、身份、联系人、中继、设备目录、ADB、SSH 等本机能力照常可用且明确属于本机；电脑没有的入口按该设备 catalog 隐藏，切回本机对话后恢复。
+- 在设备面板中填 IP:端口或隧道入口、核对指纹、等待电脑允许后可从侧栏或 strip 选取；已有会话中点 strip chip 只在新对话生效。
+- 主机指纹不符时拒绝连接并提示 `host_changed`；经 L4 隧道跨网访问时上述行为与局域网直连一致。

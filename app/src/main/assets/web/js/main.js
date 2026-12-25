@@ -4,7 +4,7 @@
   "use strict";
   // From core.js (loaded first).
   var $ = App.$, answerPermission = App.answerPermission, applyTheme = App.applyTheme,
-    call = App.call, createBridgeTransport = App.createBridgeTransport,
+    createBridgeTransport = App.createBridgeTransport,
     createHttpTransport = App.createHttpTransport, each = App.each, placeholder = App.placeholder,
     setStatus = App.setStatus, state = App.state;
 
@@ -21,10 +21,9 @@
     $("strip-workspace-btn").onclick = function () {
       if (!state.sessionId) App.openWorkspaceSheet();
     };
-    $("strip-device-chip").onclick = function () {
-      if (state.sessionId) App.setStatus(App.t("切换运行端会开始新对话"), true);
-      App.openRuntimeSheet();
-    };
+    $("pending-chat-undo").onclick = App.cancelPendingChat;
+    $("sidebar-device-chip").onclick = App.openSidebarDeviceSheet;
+    $("strip-device-chip").onclick = App.openStripDeviceSheet;
     each(".new-chat-btn", function (node) { App.newSession(node.id === "chat-new-btn"); });
     // Scan pairs this phone with a computer's agent (remote.js).
     $("footer-scan-btn").onclick = function () { App.toggleSidebar(false); App.remoteScan(); };
@@ -259,18 +258,21 @@
       return;
     }
     App.loadRuntime();
+    state.sessionDevice = App.runtime.current;
+    state.agentKind = App.deviceAgentOf(state.sessionDevice);
+    state.sessionAgent = state.agentKind;
     App.bindRemote();
     App.restoreUI();
-    // Agents and their picker depend on what the runtime offers.
+    // Agents and their picker depend on what the conversation's device offers.
     App.loadCatalog().then(function () {
       if (App.isRemote() && !App.catalog) App.catalog = {};
-      App.loadAgents();
+      return App.loadAgents();
+    }).then(function () {
+      App.ensureDeviceAgent();
       if (App.isRemote()) App.loadRemoteWorkspaces();
     });
     App.loadAppSettings();
-    call("session.list")
-      .catch(function () { setStatus(App.t("等待服务…"), false); });
-    App.loadSessions();
+    App.selectBrowseDevice(App.browseDevice);
   }
 
   init();

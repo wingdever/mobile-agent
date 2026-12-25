@@ -235,7 +235,7 @@ flowchart LR
 
 远端命令面与本地一致，因此同一份 `HttpTransport` 对本机 HttpAdapter 与远端服务通用。H5 的 UI、命令面、事件帧处理不感知传输差异。
 
-## 5.1 控制电脑上的 agent（远程运行端）
+## 5.1 控制电脑上的 agent
 
 手机可以把会话交给已配对电脑上的 agent 运行（设计见 `ledger/plans/remote-agent.md`，认证契约见 agent-specs `docs/v2/remote/auth.md`）。
 
@@ -248,7 +248,7 @@ flowchart LR
 ```
 
 - **身份**：`remote/RemoteIdentity.kt` 在 Android Keystore 生成 ECDSA P-256 密钥（私钥不可导出，自带自签证书），TLS 握手时作为客户端证书出示；指纹为 SPKI 的 SHA-256。
-- **已配对电脑**：`remote/RemoteHosts.kt`，`filesDir/remote/hosts.json` 存本机名称、电脑列表（名称、地址、主机指纹、最近连接）与当前运行端。
+- **已配对电脑**：`remote/RemoteHosts.kt`，`filesDir/remote/hosts.json` 存本机名称、电脑列表（名称、地址、主机指纹、最近连接）与对话侧当前指向的设备。
 - **连接**：`remote/RemoteClient.kt` 只信任配对时记下的主机指纹（`PinningTrustManager`），不做主机名校验；流式结果逐帧转回 H5。连不上报 `offline`，主机指纹不符报 `host_changed`。停止即关闭连接。
 - **分流**：H5 决定哪些命令发往电脑（`core.js` 的 `App.runsRemotely`）：会话、消息、轮次、确认、`chat.send`、智能体读取、工作区列表与 catalog；设置、文件、笔记、记录、语音、SSH 等始终在本机。
 - **桥接方法**（不经 RPC）：`remoteState`、`remoteCall`、`remoteCancel`、`remoteProbe`、`remotePair`、`remoteUse`、`remoteForget`、`remoteRename`、`remoteSetDeviceName`、`remotePing`、`remoteScan`（zxing 扫码）。

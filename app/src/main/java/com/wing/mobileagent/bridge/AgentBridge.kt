@@ -212,16 +212,20 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     @JavascriptInterface
     fun remoteState(): String = remoteStateJson().toString()
 
-    /** One RPC call to the current computer; events stream back like [call]. */
+    /** One RPC call to the conversation's computer; events stream back like [call]. */
     @JavascriptInterface
-    fun remoteCall(requestJson: String, callbackId: String) {
+    fun remoteCall(requestJson: String, callbackId: String) = remoteCallOn(requestJson, "", callbackId)
+
+    /** One RPC call to [fingerprint], or the current computer when blank. */
+    @JavascriptInterface
+    fun remoteCallOn(requestJson: String, fingerprint: String, callbackId: String) {
         val request = runCatching { json.decodeFromString<RpcRequest>(requestJson) }.getOrElse {
             emit(callbackId, RpcEvent("error", errorPayload(RpcException(RpcErrorCode.INVALID_PARAMS, it.message ?: "invalid request"))))
             return
         }
         remoteJob(callbackId) {
-            val target = host.remoteHosts.current()
-                ?: throw RpcException(RemoteErrorCode.OFFLINE, tr("没有选中的电脑", "No computer is selected"))
+            val target = (if (fingerprint.isBlank()) host.remoteHosts.current() else host.remoteHosts.find(fingerprint))
+                ?: throw RpcException(RemoteErrorCode.OFFLINE, if (fingerprint.isBlank()) tr("没有选中的电脑", "No computer is selected") else tr("没有这台电脑", "No such computer"))
             host.remote.call(target, request.fn, request.params, request.callId) { emit(callbackId, it) }
         }
     }

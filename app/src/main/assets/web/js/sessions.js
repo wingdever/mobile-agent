@@ -23,7 +23,7 @@
         var wasCurrent = state.sessionId === sessionId;
         setStatus(App.t("已删除会话"), true);
         if (wasCurrent) newSession();
-        return loadSessions();
+        return loadSessions().catch(showError);
       })
       .catch(showError);
   }
@@ -47,7 +47,7 @@
         state.sessionTitle = title;
         $("chat-title").textContent = title;
       }
-      return loadSessions();
+      return loadSessions().catch(showError);
     }).catch(showError);
   }
 
@@ -98,12 +98,14 @@
   function agentTitle(kind) {
     if (!kind || kind === "chat") return "";
     if (kind === "auto") return App.t("自动选择");
-    return state.agentNames[kind] || kind;
+    return App.cachedAgentName(state.sessionDevice || App.runtime.current, kind) || state.agentNames[kind] || "";
   }
 
   function conversationGroupOf(session) {
-    // On a computer the sessions group by its workspaces (remote.js names them).
-    if (App.isRemote()) return App.remoteWorkspaceName(session.workspaceId) || App.t("对话");
+    // Sessions of the conversation's computer group by its workspaces.
+    if (App.browseDevice && App.browseDevice === App.runtime.current) {
+      return App.remoteWorkspaceName(session.workspaceId) || App.t("对话");
+    }
     var title = agentTitle(session.agentKind);
     if (title) return title;
     return session.workspacePath ? agentTitle("workspace") : App.t("对话");
@@ -167,6 +169,7 @@
       button.dataset.title = s.title || App.t("未命名会话");
       button.dataset.workspace = s.workspacePath || "";
       button.dataset.agent = s.agentKind || "chat";
+      button.dataset.device = s.device || "";
       // Long-press opens the action sheet; exposed to device-link as an action.
       button.dataset.uiActions = "longPress";
       button.__uiActions = {
@@ -190,7 +193,7 @@
           state.suppressClickUntil = Date.now() + 300;
           return;
         }
-        openSession(Number(button.dataset.id), button.dataset.title, button.dataset.workspace, button.dataset.agent);
+        openSession(Number(button.dataset.id), button.dataset.title, button.dataset.workspace, button.dataset.agent, button.dataset.device);
       };
       var pressTimer = null;
       var startX = 0, startY = 0;
@@ -278,7 +281,7 @@
   }
 
   // session.list returns agent's session rows; the UI keeps its own field names.
-  function sessionView(row) {
+  function sessionView(row, device) {
     var agentId = row.profile_id || "main";
     return {
       sessionId: Number(row.id),
@@ -288,12 +291,14 @@
       workspacePath: row.workspace_path || "",
       workspaceId: row.workspace_id == null ? null : Number(row.workspace_id),
       updatedAt: parseTime(row.updated_at),
+      device: device || "",
     };
   }
 
-  function listSessions(params) {
-    return call("session.list", params || {}).then(function (rows) {
-      return (rows || []).map(sessionView);
+  function listSessions(params, device) {
+    var target = device === undefined ? App.browseDevice : device;
+    return App.callOnDevice("session.list", params || {}, target).then(function (rows) {
+      return (rows || []).map(function (row) { return sessionView(row, target); });
     });
   }
 
@@ -301,7 +306,7 @@
     return listSessions().then(function (items) {
       allSessions = items;
       filterConversations();
-    }).catch(showError);
+    });
   }
 
   // The sidebar search box: titles containing the text, case ignored.
@@ -319,21 +324,26 @@
     return null;
   }
 
-  function openSession(id, title, workspacePath, agentKind) {
-    return App.requireDeviceAuthForSession(workspacePath || "").then(function (ok) {
+  function openSession(id, title, workspacePath, agentKind, device) {
+    var owner = device || (App.findSession(id) && App.findSession(id).device) || App.browseDevice || "";
+    return App.activateDevice(owner).then(function () {
+      state.sessionDevice = owner;
+      return App.requireDeviceAuthForSession(workspacePath || "");
+    }).then(function (ok) {
       if (!ok) return;
       resetSessionToggles();
       state.pendingAgentSwitch = "";
+      state.pendingDeviceSwitch = "";
       state.dataReturnToChat = false;
       state.returnToRouter = false;
       state.sessionId = id;
       state.sessionTitle = title || "Mobile Agent";
       state.agentKind = agentKind || "chat";
+      state.sessionAgent = state.agentKind;
       state.pendingWorkspacePath = "";
       state.activeWorkspacePath = workspacePath || "";
       $("chat-title").textContent = state.sessionTitle;
       App.showWorkspaceBadge(App.workspaceNameForPath(workspacePath), false);
-      if (App.syncRemoteChip) App.syncRemoteChip();
       App.syncAgentChip();
       App.renderMentionList();
       // Routing notes come from their own table; a missing list just means none.
@@ -408,7 +418,7 @@
     return listSessions().then(function (items) {
       var found = items.filter(function (s) { return s.sessionId === id; })[0];
       if (!found) { placeholder(App.t("该对话已不存在")); App.loadRouterHistory(); return; }
-      return openSession(id, found.title, found.workspacePath, found.agentKind);
+      return openSession(id, found.title, found.workspacePath, found.agentKind, found.device);
     }).catch(showError);
   }
 
@@ -425,19 +435,20 @@
     }
     resetSessionToggles();
     state.pendingAgentSwitch = "";
+    state.pendingDeviceSwitch = "";
+    state.sessionDevice = App.runtime.current;
     state.dataReturnToChat = false;
     state.sessionId = null;
     state.sessionTitle = "Mobile Agent";
-    // The first message goes through the router unless the setting says main.
-    // Auto routing is this phone's; a computer's chats start with its main agent.
-    state.agentKind = App.chatSettings.newAgent === "main" || App.isRemote() ? "chat" : "auto";
+    // The new chat starts with the agent remembered for its device.
+    state.agentKind = App.deviceAgentOf(state.sessionDevice || App.runtime.current);
+    state.sessionAgent = state.agentKind;
     state.returnToRouter = false;
     state.pendingWorkspacePath = "";
     state.activeWorkspacePath = "";
     state.messages = [];
     $("chat-title").textContent = agentTitle(state.agentKind) || "Mobile Agent";
     App.showWorkspaceBadge("", false);
-    if (App.syncRemoteChip) App.syncRemoteChip();
     App.renderMessages();
     App.toggleSidebar(false);
     App.openPage("chat");
@@ -446,6 +457,7 @@
     App.autoResizeInput();
     if (snapshot) {
       state.agentKind = snapshot.agentKind;
+      state.sessionAgent = state.agentKind;
       state.model = snapshot.model;
       state.deepThink = snapshot.deepThink;
       state.search = snapshot.search;
@@ -482,6 +494,7 @@
   App.findSession = function (id) {
     return allSessions.filter(function (s) { return s.sessionId === Number(id); })[0] || null;
   };
+  App.clearSessions = function () { allSessions = []; filterConversations(); };
   App.closeRevealedConversations = closeRevealedConversations;
   App.filterConversations = filterConversations;
   App.handleSessionAction = handleSessionAction;

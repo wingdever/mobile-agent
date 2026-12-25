@@ -115,12 +115,19 @@
   // Auto routing, the UI assistant and this phone's built-in agents are only
   // offered when the device is this phone; a computer offers its own agent.list.
   var LOCAL_AGENTS = ["auto", "operator", "ideas", "record", "todo", "workspace", "manager", "translator", "ssh"];
-  function pickableAgents() {
-    if (App.isRemote()) {
-      return state.agents.filter(function (agent) { return LOCAL_AGENTS.indexOf(agent.id) < 0; });
-    }
-    return [AUTO_AGENT].concat(state.agents, [UI_AGENT]);
+  function pickableAgentsFor(remote, agents) {
+    var list = agents || state.agents;
+    return remote
+      ? list.filter(function (agent) { return LOCAL_AGENTS.indexOf(agent.id) < 0; })
+      : [AUTO_AGENT].concat(list, [UI_AGENT]);
   }
+  function pickableAgents() { return pickableAgentsFor(App.isRemote()); }
+  App.pickableAgentsFor = pickableAgentsFor;
+  function agentAvailable(kind) {
+    if (!kind || kind === "chat") return true;
+    return pickableAgents().some(function (agent) { return agent.id === kind; });
+  }
+  App.agentAvailable = agentAvailable;
   var LONG_PRESS_EDIT_MS = 550;
 
   // Agent descriptions go on to say what the agent is for and not for (the
@@ -176,9 +183,16 @@
       // agent lists main apart ({main, agents}); this phone lists it with the rest.
       state.agents = ((result && result.main) ? [result.main] : []).concat((result && result.agents) || []);
       state.agents.forEach(function (agent) {
-        if (agent.id !== "main") state.agentNames[agent.id] = App.t(agent.name) || agent.id;
+        if (agent.id !== "main") {
+          state.agentNames[agent.id] = App.t(agent.name) || agent.id;
+          App.rememberAgentName(state.sessionDevice || App.runtime.current, agent.id, state.agentNames[agent.id]);
+        }
       });
       renderAgentGrid();
+      if (App.syncAgentChip) App.syncAgentChip();
+      if (state.sessionId && state.agentKind) {
+        $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+      }
     }).catch(function () { renderAgentGrid(); });
   }
 

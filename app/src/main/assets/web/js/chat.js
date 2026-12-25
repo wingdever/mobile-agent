@@ -28,6 +28,31 @@
   function send() {
     if (!App.onChatPage()) { App.sendFromSidePage(); return; }
     if (state.busy) return;
+    // A pending device (and/or agent) in an open session applies on the next
+    // send: keep the draft, start a fresh chat on the target device and check
+    // the agent against that device's catalog before dispatching.
+    if (state.pendingDeviceSwitch) {
+      var targetDevice = state.pendingDeviceSwitch;
+      var switchedAgent = state.pendingAgentSwitch;
+      var draft = $("input-textarea").value;
+      state.pendingDeviceSwitch = "";
+      state.pendingAgentSwitch = "";
+      App.activateDevice(targetDevice).then(function () {
+        state.sessionDevice = targetDevice;
+        App.newSession();
+        var wanted = switchedAgent || App.deviceAgentOf(targetDevice);
+        state.agentKind = App.agentAvailable(wanted) ? wanted : (targetDevice ? "chat" : "auto");
+        state.sessionAgent = state.agentKind;
+        App.rememberDeviceAgent(targetDevice, state.agentKind);
+        $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+        $("input-textarea").value = draft;
+        App.updateComposerFromInput();
+        App.syncDataPageButton();
+        App.syncAgentChip();
+        send();
+      }).catch(App.showError);
+      return;
+    }
     // Switching the agent in an open session applies on the next send: start a
     // fresh chat so this message goes through the new agent's path (session,
     // UI command or auto routing) instead of the old session.
@@ -126,7 +151,6 @@
         // agent reads the profile from each chat.send; this phone keeps it on the session.
         if (!App.isRemote()) delete params.agentId;
         App.noteScreen();
-        if (App.syncRemoteChip) App.syncRemoteChip();
       });
     }
     created.then(function () { return call("chat.send", params, function (event) {
@@ -141,7 +165,10 @@
           App.openPage("chat");
         }
         state.agentKind = event.agentId === "main" ? "chat" : event.agentId;
-        if (event.agentId !== "main") state.agentNames[event.agentId] = App.t(event.name) || event.agentId;
+        if (event.agentId !== "main") {
+          state.agentNames[event.agentId] = App.t(event.name) || event.agentId;
+          App.rememberAgentName(state.sessionDevice || App.runtime.current, event.agentId, state.agentNames[event.agentId]);
+        }
         $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
         var note = App.routeNote(event);
         state.messages.splice(state.messages.length - 2, 0, { role: "route", content: note });

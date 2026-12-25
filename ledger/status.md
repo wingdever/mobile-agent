@@ -4,7 +4,7 @@
 
 Android 本地客户端，P1 最小可用版本与 agent-specs 的协议层及会话历史语义对齐，源码位于 `app/src/main`。使用 JDK 17 + Android SDK 35 完成一次 assembleDebug。
 
-Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼容流式调用、工具与权限门控；Room 版本 19，会话侧表为 `sessions` / `workspaces` / `turns` / `steps` / `messages` / `calls` / `routes` / `session_forks`，另有 `notes` / `records` / `voice_records`，DAO 按领域拆为 `ChatDao` / `NoteDao` / `RecordDao` / `VoiceDao`。RPC 命令经 `RpcRegistry` 按领域登记（`rpc/commands/`），`control.catalog` 列出它们；错误带 `code`（`rpc/RpcError.kt`，与 agent 同表）。`chat.send` 只认 agent 的参数名加 `search`、`uiCommands` 两个扩展，H5 先查 catalog 再发扩展参数。可把会话交给已配对电脑上的 agent 运行（`remote/`：Keystore 密钥、双向 TLS 固定主机指纹、扫码或手动配对；H5 侧栏切换运行端），已用临时 agent 经 USB 端口转发在真机上端到端验证。`AgentCore` 从本地 surface 回放历史，调用方只提交本轮输入；`session.fork` 按历史边界派生子会话并冻结继承段，父会话后续变化不影响子，与 agent 对齐；assistant 的工具调用落 `calls` 表、思考正文落 `messages.thought` 并经 `session.trajectory` / `message.list` 回传，工具循环中的后续模型请求另起 step；`chat.send` 返回 assistant 消息对象。
+Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼容流式调用、工具与权限门控；Room 版本 19，会话侧表为 `sessions` / `workspaces` / `turns` / `steps` / `messages` / `calls` / `routes` / `session_forks`，另有 `notes` / `records` / `voice_records`，DAO 按领域拆为 `ChatDao` / `NoteDao` / `RecordDao` / `VoiceDao`。RPC 命令经 `RpcRegistry` 按领域登记（`rpc/commands/`），`control.catalog` 列出它们；错误带 `code`（`rpc/RpcError.kt`，与 agent 同表）。`chat.send` 只认 agent 的参数名加 `search`、`uiCommands` 两个扩展，H5 先查 catalog 再发扩展参数。可把会话交给已配对电脑上的 agent 运行（`remote/`：Keystore 密钥、双向 TLS 固定主机指纹、扫码或手动配对；H5 侧栏设备 chip 浏览电脑会话、composer strip 设备 chip 显示会话归属设备与待发设备），已用临时 agent 经 USB 端口转发在真机上端到端验证。`AgentCore` 从本地 surface 回放历史，调用方只提交本轮输入；`session.fork` 按历史边界派生子会话并冻结继承段，父会话后续变化不影响子，与 agent 对齐；assistant 的工具调用落 `calls` 表、思考正文落 `messages.thought` 并经 `session.trajectory` / `message.list` 回传，工具循环中的后续模型请求另起 step；`chat.send` 返回 assistant 消息对象。
 
 自绘 H5 经 WebView 呈现，只渲染并提交本轮输入；新会话先经 `session.create` 取得 `id`（自动选择的经 `routed` 事件），重开会话经 `session.trajectory` 一次取回整个会话。运行时与渲染端传输可替换：默认经 JS Bridge 直连、无 HTTP 与前台服务，按需可开启 HttpAdapter 对外提供运行时；远端命令面与本地一致。审批采用 challenge，provider 配置经独立命令读写，文件面板保留读取与导入。
 
@@ -33,4 +33,4 @@ Kotlin 实现会话 / 轮次 / step 状态机、provider 注册表、OpenAI 兼�
 - P2 端侧模型的选型、量化、上下文长度与最低内存门槛。
 - 身份：有屏幕锁的手机上的确认流程（BiometricPrompt / 锁屏确认页）尚未真机验证。
 - 中继：公网 https 中继（非 adb reverse）上的真机互通，两台真手机之间互连，均尚未做。
-- 点 `strip-device-chip` 选取运行端后 Android WebView 弹出软键盘：logcat 显示 `focusout BUTTON.runtime-option > null` 后约 300ms 焦点落到 `input-textarea`，视口缩小 326px；选 `strip-agent-btn` 无此现象。待从 WebView 原生输入连接与焦点恢复机制排查。
+- 点 `strip-device-chip` 选取设备后 Android WebView 弹出软键盘：logcat 显示 `focusout BUTTON.runtime-option > null` 后约 300ms 焦点落到 `input-textarea`，视口缩小 326px；选 `strip-agent-btn` 无此现象，侧栏 `sidebar-device-chip` 不在输入区旁，需核对是否同样出现。待从 WebView 原生输入连接与焦点恢复机制排查。

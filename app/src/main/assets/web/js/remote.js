@@ -1,8 +1,8 @@
-// Remote: a paired computer's agent as the runtime (ledger/plans/remote-agent.md).
-// The sidebar switch, the runtime sheet, Settings › Connect › Remote with
-// pairing, the workspace chip for a computer's new chats, and the banner when
-// the computer cannot be reached. Which calls go to the computer is decided
-// in core.js (App.runsRemotely); what a computer offers, by control.catalog.
+// Remote: paired computers as session sources and chat runtimes (docs/runtime-switch.md).
+// The sidebar device chip picks which computer's sessions to list; the composer
+// strip device chip shows the current chat's device and stages a pending device
+// for the next chat. The bridge's current runtime follows the conversation,
+// while session discovery addresses the browsed device directly.
 // Part of the H5 app: scripts load in order and share window.App (see index.html).
 (function (App) {
   "use strict";
@@ -53,6 +53,34 @@
 
   // ---- runtime state ----
 
+  var BROWSE_DEVICE_KEY = "ui.browseDevice";
+  App.browseDevice = "";
+  App.browseOffline = false;
+
+  function saveBrowseDevice() {
+    try { localStorage.setItem(BROWSE_DEVICE_KEY, App.browseDevice || ""); } catch (e) {}
+  }
+
+  function restoreBrowseDevice() {
+    var saved = "";
+    try { saved = localStorage.getItem(BROWSE_DEVICE_KEY) || ""; } catch (e) {}
+    if (saved && !(App.runtime.hosts || []).some(function (h) { return h.fingerprint === saved; })) saved = "";
+    App.browseDevice = saved;
+  }
+
+  function deviceOf(fingerprint) {
+    var fp = fingerprint || "";
+    if (!fp) return { fingerprint: "", name: App.t("本机"), local: true };
+    var hosts = (App.runtime && App.runtime.hosts) || [];
+    var host = hosts.filter(function (h) { return h.fingerprint === fp; })[0];
+    return { fingerprint: fp, name: host ? host.name : fp, local: false };
+  }
+  App.deviceOf = deviceOf;
+
+  function syncComposer() {
+    if (App.syncComposer) App.syncComposer();
+  }
+
   function applyState(s) {
     var hosts = (s && s.hosts) || [];
     var current = (s && s.current) || "";
@@ -65,37 +93,120 @@
       fingerprint: (s && s.fingerprint) || "",
     };
     document.body.classList.toggle("remote", App.isRemote());
+    syncSidebarDevice();
     syncComposer();
   }
 
   function loadRuntime() {
     if (!window.Agent || !window.Agent.remoteState) return;
     try { applyState(JSON.parse(window.Agent.remoteState())); } catch (e) { applyState(null); }
+    restoreBrowseDevice();
+    syncSidebarDevice();
   }
 
-  // Everything that depends on the runtime is read again; the open chat
-  // belonged to the old runtime, so a fresh one starts.
-  function switchRuntime(fingerprint) {
-    return bridge("remoteUse", [fingerprint || ""]).then(function (s) {
+  // The conversation's device drives the adapter, catalog, agents and workspaces.
+  function activateDevice(fingerprint) {
+    fingerprint = fingerprint || "";
+    if (fingerprint === App.runtime.current) return Promise.resolve();
+    return bridge("remoteUse", [fingerprint]).then(function (s) {
       applyState(s);
       hideBanner();
       App.catalog = null;
       App.remoteWorkspaces = [];
+      state.agents = [];
       return App.loadCatalog().then(function () {
-        if (App.isRemote() && !App.catalog) App.catalog = {}; // unreachable: offer nothing
-        return Promise.all([App.loadAgents(), App.loadSessions(), App.isRemote() ? loadWorkspaces() : null]);
+        if (App.isRemote() && !App.catalog) App.catalog = {};
+        return Promise.all([App.loadAgents(), App.isRemote() ? loadWorkspaces() : null]);
       }).then(function () {
-        App.newSession();
-        App.toggleSidebar(false);
+        App.ensureDeviceAgent(fingerprint);
       });
     });
   }
+  App.activateDevice = activateDevice;
 
-  // ---- runtime / workspace picker (shares #agent-picker with agent selection) ----
+  // Settings and pairing flows: activate the device and start a fresh chat.
+  function switchRuntime(fingerprint) {
+    return activateDevice(fingerprint).then(function () {
+      App.newSession();
+      App.toggleSidebar(false);
+    });
+  }
+
+  // ---- sidebar device chip (session discovery) ----
+
+  function syncSidebarDevice() {
+    var chip = $("sidebar-device-chip");
+    if (!chip) return;
+    var device = deviceOf(App.browseDevice);
+    chip.classList.toggle("remote", !device.local);
+    chip.classList.toggle("offline", App.browseOffline);
+    chip.querySelector("use").setAttribute("href", device.local ? "#i-phone" : "#i-desktop");
+    var label = device.name + (App.browseOffline ? " " + App.t("未连接") : "");
+    chip.setAttribute("aria-label", label);
+    chip.title = label;
+  }
+  App.syncSidebarDevice = syncSidebarDevice;
+
+  function browseDevice(fingerprint) {
+    fingerprint = fingerprint || "";
+    App.browseDevice = fingerprint;
+    App.browseOffline = false;
+    saveBrowseDevice();
+    syncSidebarDevice();
+    App.clearSessions();
+    return App.loadSessions().then(function () {
+      App.browseOffline = false;
+      syncSidebarDevice();
+    }, function (error) {
+      if (error && (error.code === "offline" || error.code === "host_changed")) {
+        App.browseOffline = true;
+        syncSidebarDevice();
+      }
+      showError(error);
+    });
+  }
+  App.selectBrowseDevice = browseDevice;
+
+  function openSidebarDeviceSheet() {
+    openDeviceSheet(App.t("选择会话所在设备"), App.browseDevice, browseDevice);
+  }
+
+  // ---- composer strip device chip (conversation device + pending) ----
+
+  function setPendingDevice(fingerprint) {
+    fingerprint = fingerprint || "";
+    if (state.sessionId || state.messages.length) {
+      if (!state.sessionAgent) state.sessionAgent = state.agentKind;
+      state.pendingDeviceSwitch = fingerprint === state.sessionDevice ? "" : fingerprint;
+      if (state.pendingDeviceSwitch) {
+        state.pendingAgentSwitch = App.deviceAgentOf(fingerprint);
+        state.agentKind = state.pendingAgentSwitch;
+      } else {
+        state.pendingAgentSwitch = "";
+        state.agentKind = state.sessionAgent;
+      }
+      $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+      App.syncDataPageButton();
+      syncComposer();
+      return Promise.resolve();
+    }
+    state.pendingDeviceSwitch = "";
+    return activateDevice(fingerprint).then(function () {
+      state.sessionDevice = fingerprint;
+      syncComposer();
+    }).catch(showError);
+  }
+  App.setPendingDevice = setPendingDevice;
+
+  function openStripDeviceSheet() {
+    openDeviceSheet(App.t("选择设备"), state.pendingDeviceSwitch || state.sessionDevice, setPendingDevice);
+  }
+
+  // ---- device picker (shares #agent-picker with agent and workspace selection) ----
 
   function openRuntimeSheet(title) {
     App.closeOverlay();
-    $("agent-picker-title").textContent = title || App.t("选择运行端");
+    $("agent-picker-title").textContent = title || App.t("选择设备");
     $("agent-picker").classList.remove("hidden");
   }
 
@@ -103,25 +214,19 @@
     $("agent-picker").classList.add("hidden");
   }
 
-  function openSheet() {
+  function openDeviceSheet(title, selected, onPick) {
     App.closeOverlay();
-    renderRuntimeOptions();
-    openRuntimeSheet();
-  }
-
-  function renderRuntimeOptions() {
-    $("agent-picker-title").textContent = App.t("选择运行端");
+    $("agent-picker-title").textContent = title || App.t("选择设备");
     var list = $("agent-picker-list");
     list.textContent = "";
     var options = [{ fingerprint: "", name: App.t("本机"), local: true }].concat(App.runtime.hosts);
     options.forEach(function (h) {
       var row = button("", "runtime-option", "runtime-option", function () {
         closeRuntimeSheet();
-        if ((h.fingerprint || "") === App.runtime.current) return;
-        switchRuntime(h.fingerprint).catch(showError);
+        onPick(h.fingerprint || "");
       });
       row.dataset.uiKey = h.local ? "local" : h.name;
-      if ((h.fingerprint || "") === App.runtime.current) row.classList.add("active");
+      if ((h.fingerprint || "") === (selected || "")) row.classList.add("active");
       var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("class", "icon small");
       var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
@@ -136,6 +241,7 @@
       openSettings();
       renderManual();
     }));
+    $("agent-picker").classList.remove("hidden");
   }
 
   function ping(fingerprint) {
@@ -150,7 +256,6 @@
     return App.call("workspace.list").then(function (rows) {
       App.remoteWorkspaces = rows || [];
       App.filterConversations();
-      syncChip();
     }).catch(function () {});
   }
 
@@ -178,7 +283,7 @@
       var row = button("", "runtime-option", "workspace-option", function () {
         try { localStorage.setItem(workspaceKey(), String(w.id)); } catch (e) {}
         closeRuntimeSheet();
-        syncChip();
+        syncComposer();
       });
       row.dataset.uiKey = w.folder_name || String(w.id);
       if (Number(w.id) === current) row.classList.add("active");
@@ -189,28 +294,7 @@
     openRuntimeSheet(App.t("电脑上的工作区"));
   }
 
-  // The chip in the chat header says where this chat runs: the computer and
-  // its workspace. Only a new chat can change the workspace.
-  function syncChip() {
-    var chip = $("remote-chip");
-    if (!chip) return;
-    chip.classList.toggle("hidden", !App.isRemote());
-    if (!App.isRemote()) return;
-    var session = state.sessionId && App.findSession ? App.findSession(state.sessionId) : null;
-    var workspaceId = session ? session.workspaceId : App.remoteWorkspaceId();
-    var name = App.remoteWorkspaceName(workspaceId);
-    $("remote-chip-text").textContent = App.runtime.name + (name ? " · " + name : "");
-    chip.disabled = !!state.sessionId;
-  }
-  App.syncRemoteChip = syncChip;
-
-  // composer.js sets the placeholder (it names the computer when remote).
-  function syncComposer() {
-    if (App.syncComposer) App.syncComposer();
-    syncChip();
-  }
-
-  // ---- banner: the computer cannot be reached, or is not the paired one ----
+  // ---- banner: the conversation's computer cannot be reached, or changed ----
 
   function showBanner(error) {
     var banner = $("runtime-banner");
@@ -224,7 +308,7 @@
     action.textContent = changed ? App.t("重新配对") : App.t("重试");
     action.onclick = changed ? openSettings : function () {
       ping(App.runtime.current).then(function (online) {
-        if (online) { hideBanner(); App.loadSessions(); }
+        if (online) { hideBanner(); App.loadSessions().catch(showError); }
         else setStatus(App.t("仍然连不上"), false);
       });
     };
@@ -343,6 +427,12 @@
           bridge("remoteForget", [h.fingerprint]).then(function (r) {
             applyState(r.state);
             if (!r.revoked) setStatus(App.t("电脑上仍保留授权，可在电脑上移除"), true);
+            if (App.browseDevice === h.fingerprint) {
+              App.browseDevice = "";
+              saveBrowseDevice();
+              syncSidebarDevice();
+              App.loadSessions().catch(showError);
+            }
             if (wasCurrent) return switchRuntime("");
           }).then(function () { renderSettings(); }).catch(showError);
         }, App.t("忘记 ") + h.name, App.t("忘记"));
@@ -434,8 +524,8 @@
 
   function paired(name, fingerprint) {
     var box = page(App.t("已配对 ") + name);
-    box.appendChild(el("p", "remote-pair-text", App.t("以后在侧栏顶部就能切到这台电脑，不用再配对。")));
-    box.appendChild(button(App.t("设为当前运行端"), "primary", "remote-use-now", function () {
+    box.appendChild(el("p", "remote-pair-text", App.t("以后在侧栏或工具条的设备面板里就能选这台电脑，不用再配对。")));
+    box.appendChild(button(App.t("设为当前设备"), "primary", "remote-use-now", function () {
       switchRuntime(fingerprint).then(function () { App.showTab("chat"); }).catch(showError);
     }));
     box.appendChild(button(App.t("稍后"), "ghost", "remote-later", function () { renderSettings(); }));
@@ -488,18 +578,24 @@
   // ---- wiring ----
 
   function bind() {
-    if ($("remote-chip")) $("remote-chip").onclick = function () { if (!state.sessionId) openWorkspaceSheet(); };
+    syncSidebarDevice();
   }
 
   App.loadRuntime = loadRuntime;
   App.switchRuntime = switchRuntime;
   // Computers turned off (Settings › Features): back to this phone.
   App.featureListeners.push(function () {
-    if (!App.featureOn("remote") && App.runtime && App.isRemote()) switchRuntime("").catch(showError);
+    if (App.featureOn("remote")) return;
+    App.browseDevice = "";
+    App.browseOffline = false;
+    saveBrowseDevice();
+    syncSidebarDevice();
+    if (App.runtime && App.isRemote()) switchRuntime("").catch(showError);
   });
   App.renderRemoteSettings = renderSettings;
   App.loadRemoteWorkspaces = loadWorkspaces;
   App.openWorkspaceSheet = openWorkspaceSheet;
-  App.openRuntimeSheet = openSheet;
+  App.openSidebarDeviceSheet = openSidebarDeviceSheet;
+  App.openStripDeviceSheet = openStripDeviceSheet;
   App.bindRemote = bind;
 })(window.App = window.App || {});
