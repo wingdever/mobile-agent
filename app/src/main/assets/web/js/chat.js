@@ -275,6 +275,12 @@
         // Stopped before the chat was created: there is no session to find.
         return null;
       }
+      if (result && result.error) {
+        var prefix = assistant.content ? assistant.content + "\n\n" : "";
+        assistant.content = prefix + App.t("[调用失败] ") + result.error;
+        App.flushRender();
+        return null;
+      }
       if (result && typeof result.content === "string") {
         assistant.content = cleanText(result.content);
         if (state.activeWorkspacePath && /绑定的设备目录已移除|device folder this chat is bound to was removed/.test(result.content)) {
