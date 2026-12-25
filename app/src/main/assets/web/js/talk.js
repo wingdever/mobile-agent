@@ -62,6 +62,7 @@
     $("sidebar-agents").classList.toggle("hidden", people);
     $("sidebar-people").classList.toggle("hidden", !people);
     if (people) loadPeople();
+    if (App.remoteSync) App.remoteSync.updateListSubscription();
   }
 
   function peopleShown() { return state.sidebarOpen && App.featureOn("people") && sidebarMode() === "people"; }
@@ -470,7 +471,10 @@
       }).catch(showError);
     };
     // Opening the sidebar on People shows the latest list.
-    App.onSidebarToggle = function (open) { if (open && peopleShown()) loadPeople(); };
+    App.onSidebarToggle = function (open) {
+      if (open && peopleShown()) loadPeople();
+      if (App.remoteSync) App.remoteSync.updateListSubscription();
+    };
     // The switch shows the remembered side; with People off, Agents (and People
     // is remembered for when it comes back).
     App.featureListeners.push(function () {

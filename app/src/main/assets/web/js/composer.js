@@ -46,7 +46,6 @@
     // Never overwrite a device's remembered agent with a fallback caused by an
     // unavailable or not-yet-loaded agent.list.
     if (available) App.rememberDeviceAgent(device, state.agentKind);
-    $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
     App.syncDataPageButton();
     App.syncAgentChip();
   };
@@ -63,7 +62,7 @@
     // only pending while the conversation itself runs on another device.
     var targetDevice = App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
     var isRemote = !!targetDevice;
-    var load = isRemote && targetDevice !== App.runtime.current
+    var load = isRemote && (targetDevice !== App.runtime.current || state.agentsDevice !== targetDevice)
       ? App.callOnDevice("agent.list", {}, targetDevice)
       : Promise.resolve(null);
     load.then(function (result) {
@@ -72,10 +71,23 @@
       var agents = result
         ? ((result && result.main) ? [result.main] : []).concat((result && result.agents) || [])
         : state.agents;
+      if (result) {
+        state.agents = agents;
+        state.agentsDevice = targetDevice;
+      }
       var current = onChatPage()
         ? ((state.activeWorkspacePath || state.pendingWorkspacePath) ? "workspace" : state.agentKind)
         : state.sideAgent;
-      App.pickableAgentsFor(isRemote, agents).forEach(function (agent) {
+      var options = App.pickableAgentsFor(isRemote, agents);
+      if (!options.length) {
+        var empty = document.createElement("p");
+        empty.className = "placeholder-note";
+        empty.textContent = isRemote ? App.t("没有可用的智能体，请检查与电脑的连接") : App.t("暂无智能体");
+        list.appendChild(empty);
+        $("agent-picker").classList.remove("hidden");
+        return;
+      }
+      options.forEach(function (agent) {
         var kind = agent.id === "main" ? "chat" : agent.id;
         var button = document.createElement("button");
         button.className = "agent-option" + (current === kind ? " active" : "");
@@ -217,7 +229,6 @@
         : (kind === state.sessionAgent ? "" : kind);
     }
     state.agentKind = kind;
-    $("chat-title").textContent = App.agentTitle(kind) || "Mobile Agent";
     App.syncDataPageButton();
     syncComposerStrip();
     App.persistUI();
@@ -322,7 +333,6 @@
     state.pendingDeviceSwitch = null;
     state.pendingAgentSwitch = "";
     if (state.sessionAgent) state.agentKind = state.sessionAgent;
-    $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
     App.syncDataPageButton();
     syncComposerStrip();
   }

@@ -93,6 +93,7 @@
       fingerprint: (s && s.fingerprint) || "",
     };
     document.body.classList.toggle("remote", App.isRemote());
+    if (App.remoteSync) App.remoteSync.setDevice(App.runtime.current);
     syncSidebarDevice();
     syncComposer();
   }
@@ -110,10 +111,13 @@
     if (fingerprint === App.runtime.current) return Promise.resolve();
     return bridge("remoteUse", [fingerprint]).then(function (s) {
       applyState(s);
+      state.sessionDevice = fingerprint;
       hideBanner();
+      if (App.remoteSync) App.remoteSync.setDevice(fingerprint);
       App.catalog = null;
       App.remoteWorkspaces = [];
       state.agents = [];
+      state.agentsDevice = "";
       return App.loadCatalog().then(function () {
         if (App.isRemote() && !App.catalog) App.catalog = {};
         return Promise.all([App.loadAgents(), App.isRemote() ? loadWorkspaces() : null]);
@@ -151,6 +155,7 @@
     fingerprint = fingerprint || "";
     App.browseDevice = fingerprint;
     App.browseOffline = false;
+    if (App.remoteSync) App.remoteSync.setBrowseDevice(fingerprint);
     saveBrowseDevice();
     syncSidebarDevice();
     App.clearSessions();
@@ -185,7 +190,6 @@
         state.pendingAgentSwitch = "";
         state.agentKind = state.sessionAgent;
       }
-      $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
       App.syncDataPageButton();
       syncComposer();
       return Promise.resolve();

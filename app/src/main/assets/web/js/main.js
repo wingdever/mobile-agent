@@ -209,8 +209,17 @@
     $("mermaid-copy-btn").onclick = function () { App.copyText(state.mermaidSource); };
     $("mermaid-source-btn").onclick = App.toggleMermaidViewerSource;
     $("mermaid-rotate-btn").onclick = App.rotateMermaidViewer;
+    $("sidebar-sessions-refresh").onclick = function () {
+      if (App.remoteSync) App.remoteSync.refresh();
+      else if (App.loadSessions) App.loadSessions().catch(App.showError);
+    };
     document.addEventListener("visibilitychange", function () {
-      if (!document.hidden && state.tab === "cloud" && state.cloudSub === "device") App.refreshDevice();
+      if (document.hidden) return;
+      if (state.tab === "cloud" && state.cloudSub === "device") App.refreshDevice();
+      if (App.remoteSync) {
+        App.remoteSync.updateListSubscription();
+        App.remoteSync.refresh();
+      }
     });
   }
 
@@ -263,6 +272,7 @@
     state.sessionAgent = state.agentKind;
     App.bindRemote();
     App.restoreUI();
+    App.syncChatTitle();
     // Agents and their picker depend on what the conversation's device offers.
     App.loadCatalog().then(function () {
       if (App.isRemote() && !App.catalog) App.catalog = {};

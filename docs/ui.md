@@ -191,7 +191,7 @@
 | **voice-transcript-send-btn** | 把框内文本写回修正文本并作为本轮消息发送 |
 | **chat-page?** | 聊天页：会话详情，全屏无底部导航 |
 | **chat-topbar** | 聊天页顶栏：折叠按钮、新建、标题与副标题、当前 agent 的数据页入口、更多 |
-| **chat-title** | 当前会话标题，点击下拉会话菜单 |
+| **chat-title** | 当前对话名称：打开历史会话为其 `name`，创建会话时为自动生成的名称（首条消息前 40 字），尚未发起新会话的空对话页为 `New Session`；切换智能体不改变标题，只更新智能体 chip 与 `pending-chat-text` 提示条。点击下拉会话菜单 |
 | **session-menu?** | 会话标题下拉菜单：重命名、复制、归档、删除 |
 | **session-menu-item*** | 单个会话操作项；重命名触发 `rename-modal`，复制/归档未开放，删除项以警示色显示并触发 `confirm-modal` |
 | **speak-toggle** | 当前 agent 的数据管理入口：ideas-agent 显示灯泡图标指向灵感记忆，record-agent 显示记录图标指向日常记录，workspace-agent 显示文件夹图标指向云盘设备目录；普通对话隐藏。图标与文案随会话切换，从该按钮进入的数据页返回时回到原会话页 |
@@ -278,7 +278,8 @@
 | **remote-address?** | 手动地址输入框（带 `data-ui-protected`），填电脑 IP:端口或跨网隧道 host:port；点 `remote-connect` 调 `remoteProbe` 进入指纹核对 |
 | **remote-fp-ok?** | 指纹核对页的「一致，继续」按钮，调 `remotePair` 等待电脑上允许；「不一致」按钮 `remote-fp-bad` 取消配对 |
 | **sidebar-device-chip?** | `sidebar-search` 内左侧的图标按钮，仅占一个图标宽度（`#i-phone` / `#i-desktop`，带 `data-feature="remote"`），右侧以一条 1px 竖线与搜索区分隔；设备名与离线状态写入 `aria-label` / `title`；点击打开 `agent-picker` 选设备，只换下方会话列表，离线时图标变危险色 |
-| **sidebar-search** | 侧栏顶部搜索框：`sidebar-search-input` 按标题筛选下方会话（忽略大小写），无匹配时显示 `sidebar-search-empty` |
+| **sidebar-search** | 侧栏顶部搜索框：`sidebar-search-input` 按标题筛选下方会话（忽略大小写），无匹配时显示 `sidebar-search-empty`；右侧 `sidebar-sessions-refresh`（`#i-regenerate`）手动重拉当前设备的 `session.list` 与当前会话轨迹，回到前台时也自动刷新 |
+| **sidebar-sessions-refresh** | `sidebar-search` 内右侧的图标按钮，点击刷新当前浏览设备的会话列表与已打开会话的内容；查看智能体侧栏的会话列表时经 `session.subscribe` 被动接收远程列表变更，与本地快照比对有变化直接应用单行增量，断线后按退避自动重连 |
 | **sidebar-sections** | 侧边栏会话分组列表 |
 | **sidebar-footer** | 侧栏底边栏：左侧账号头像与昵称，右侧扫码、通知、设置三个按钮 |
 | **footer-scan-btn** | 侧栏底边栏的扫码按钮：扫电脑上 agent 显示的配对二维码，与电脑配对 |
@@ -340,7 +341,8 @@ app-shell
 ├─ sidebar
 │  ├─ sidebar-search
 │  │  ├─ sidebar-device-chip?
-│  │  └─ sidebar-search-input
+│  │  ├─ sidebar-search-input
+│  │  └─ sidebar-sessions-refresh
 │  ├─ sidebar-sections
 │  │  └─ conversation-group-title*
 │  │     └─ conversation-wrap*
@@ -655,7 +657,7 @@ app-shell
 - **页面恢复**：`ui.state` 记录当前标签、下钻页、设置项、会话 ID 与输入草稿。重开应用先恢复草稿，再回到上次的标签与下钻页；聊天页按会话 ID 重新拉取历史；会话已删除或状态损坏时回退到对话标签。输入框内容实时写入草稿，发送或新建会话后清空。
 - **new-chat-btn**：三处入口都重置会话 ID、清空消息数组、收起侧栏、显示聊天页空态并聚焦输入框；聊天页顶栏的入口额外继承当前会话的 `agentKind`、`workspacePath`、`model`、`deepThink`、`search`，灵感记忆会话仍为灵感记忆会话，绑定目录的新会话首条消息仍绑定同一目录；侧栏与会话列表的入口开干净的对话会话。
 - **settings-btn**：侧栏底边栏最右按钮与个人中心入口共用——打开 `settings-page` 并收起 `sidebar`。
-- **chat-title**：点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作：重命名弹出 `rename-modal`，复制/归档未开放，删除项以警示色标识并弹出 `confirm-modal`，确认后调 `session.delete`（含会话名与不可恢复警示），删除当前会话则新建空会话并刷新列表；未保存的新会话提示「尚未保存」。点击菜单外区域收起菜单。
+- **chat-title**：标题由 `App.syncChatTitle` 按 `state.sessionId ? state.sessionTitle : "New Session"` 统一渲染，只在打开会话、创建会话、重命名会话或回到空对话页时更新；点击下拉 `session-menu`；点击 `session-menu-item` 执行对应操作：重命名弹出 `rename-modal`，复制/归档未开放，删除项以警示色标识并弹出 `confirm-modal`，确认后调 `session.delete`（含会话名与不可恢复警示），删除当前会话则新建空会话并刷新列表；未保存的新会话提示「尚未保存」。点击菜单外区域收起菜单。
 
 **会话列表与侧边栏**
 
@@ -747,7 +749,7 @@ app-shell
 - **voice-retry-btn**：调 `voice.transcribe` 重新转写并回显。
 - **voice-detail-export-btn / voice-export-all-btn**：调 `exportVoice`，参数为当前 id 的数组或空数组（全部）；`VoiceExporter` 把每条录音的音频、`raw.txt`、`corrected.txt`、`meta.json` 打成 zip，经 `CreateDocument` 让用户另存；取消不产生文件，完成提示已导出。
 - **voice-detail-delete-btn**：以 `confirm-modal` 二次确认后调 `voice.delete`，音频文件一并删除，返回并刷新列表。
-- **agent-picker**：已配对电脑存在 Kotlin 侧（`filesDir/remote/hosts.json`），启动时经 `remoteState()` 读入 `App.runtime.hosts`。底部上拉面板按入口显示三类内容：设备、智能体与电脑上的工作区。`sidebar-device-chip` 打开设备列表，列出「本机」与已配对电脑（各自显示电脑名），选中只更新 `App.browseDevice` 并重新拉取该设备的 `session.list`，不影响当前聊天与 composer pending；`strip-device-chip` 打开同一设备列表，新对话下设为待发设备，已有会话下记入 `state.pendingDeviceSwitch`，发送下一条消息时按该设备开新会话；`strip-agent-btn` 打开智能体列表，待发设备与当前会话设备不同时直达该设备拉取 `agent.list`；`strip-workspace-btn` 打开工作区列表，选择按电脑记在 `localStorage`，新会话以 `session.create {workspace_id, name, profile_id}` 建立。设备面板末项「＋ 添加电脑」进入手动地址与扫码配对。会话归属电脑时，`core.js` 把 core 命令（`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.list/get`、`workspace.list`、`control.catalog/describe`）经 `remoteCallOn` 发往该电脑，其余（设置、文件、笔记、记录、语音等）仍在本机。能力目录与智能体候选按当前会话或待发设备加载，一端独有的功能按 catalog 显隐，智能体候选按设备过滤：本机显示「自动选择」与「界面助手」及本机内置智能体，电脑只显示其 `agent.list` 的智能体；电脑对话下设置页的应用管家输入框隐藏，智能体卡片不可长按编辑；本机专属智能体（ideas、record 等）不可在电脑新建会话。电脑会话列表按其工作区分组；打开历史时只显示 `source` 为 `user` 的用户消息（电脑注入的提醒不显示），没有 `reply_id` 的工具调用归到该步最后一条回复。停止经 `remoteCancel` 关闭连接；工具确认在 catalog 有 `interactions.approve` 时用它作答。
+- **agent-picker**：已配对电脑存在 Kotlin 侧（`filesDir/remote/hosts.json`），启动时经 `remoteState()` 读入 `App.runtime.hosts`。底部上拉面板按入口显示三类内容：设备、智能体与电脑上的工作区。`sidebar-device-chip` 打开设备列表，列出「本机」与已配对电脑（各自显示电脑名），选中只更新 `App.browseDevice`、重拉该设备的 `session.list` 并订阅其 `session.subscribe` 列表变更，不影响当前聊天与 composer pending；`strip-device-chip` 打开同一设备列表，新对话下设为待发设备，已有会话下记入 `state.pendingDeviceSwitch`，发送下一条消息时按该设备开新会话；`strip-agent-btn` 打开智能体列表，待发设备与当前会话设备不同时直达该设备拉取 `agent.list`；`strip-workspace-btn` 打开工作区列表，选择按电脑记在 `localStorage`，新会话以 `session.create {workspace_id, name, profile_id}` 建立。设备面板末项「＋ 添加电脑」进入手动地址与扫码配对。会话归属电脑时，`core.js` 把 core 命令（`session.*`、`message.*`、`turn.*`、`interactions.*`、`chat.send`、`agent.list/get`、`workspace.list`、`control.catalog/describe`）经 `remoteCallOn` 发往该电脑，其余（设置、文件、笔记、记录、语音等）仍在本机。能力目录与智能体候选按当前会话或待发设备加载，一端独有的功能按 catalog 显隐，智能体候选按设备过滤：本机显示「自动选择」与「界面助手」及本机内置智能体，电脑只显示其 `agent.list` 的智能体；电脑对话下设置页的应用管家输入框隐藏，智能体卡片不可长按编辑；本机专属智能体（ideas、record 等）不可在电脑新建会话。电脑会话列表按其工作区分组；打开历史时只显示 `source` 为 `user` 的用户消息（电脑注入的提醒不显示），没有 `reply_id` 的工具调用归到该步最后一条回复。停止对电脑调 `chat.stop {payload:{session_id}}`，对本机调 `chat.stop {callId}`；工具确认在 catalog 有 `interactions.approve` 时用它作答，`approval-resolved` 到来时收起授权弹窗。
 - **runtime-banner**：当前会话或待发设备的调用返回 `offline` 或 `host_changed` 时出现；该设备调用成功后收起。「重试」调 `remotePing`，「重新配对」进入 设置 › 连接 › 电脑。侧栏拉会话列表失败不走 banner，由 `sidebar-device-chip` 标「未连接」并提示。
 - **footer-scan-btn** 与「扫码添加」：调 `remoteScan` 打开相机扫码（zxing），二维码为 `{v, url, host, code}`，随即 `remotePair(url, host, code)`；主机指纹不符报「身份已改变」，配对码过期报相应提示。「手动输入地址」(`remote-manual`) 显示 `remote-address` 输入框，填局域网 `IP:端口` 或跨网 L4 隧道入口 `host:port`，`remote-connect` 先 `remoteProbe` 读出主机指纹供核对，`remote-fp-ok` 确认后 `remotePair(url, 指纹, "")` 并等待电脑上允许（120 秒），`remote-fp-bad` 取消。「忘记」调 `remoteForget`：电脑在线时同时撤销本机授权。
 - **cloud-subtab**：切换云盘子页；`cloud-storage` 用 `app.storage` 的 `list`／`read` 请求应用私有目录 `filesDir`（含 `providers/` 下的 `llm.json` 等配置、`permissions.json`、`workspaces/` 等），目录时读取 `entries`（name/isDirectory/size）渲染列表，文件时读取 `content` 并显示，超长内容按 `truncated` 标注；`cloud-up-btn` 返回上级目录；`cloud-import-btn` 走 `transport.importFile` 导入后刷新当前目录。设置 › ADB 项打开时由 `cloud.js` 的 `renderAdbSettings` 生成 `cloud-adb-status`、`cloud-adb-toggle` 与 `phone-access-list`，并调 `deviceLinkStatus` 读取 device-link 服务初始状态并渲染：监听中/已停止、是否已连接桌面、对端能力集。连接状态变化由 Kotlin 侧 `DeviceLinkTcpServer` 在握手完成、断开与启停监听时经 `H5UiBridge.emit` 推送到 H5 全局函数 `window.__deviceLinkStatusChanged`，页面据推送实时刷新，不用轮询；`cloud-adb-toggle` 调 `setDeviceLink(enabled)` 启动或停止监听，回调返回最新状态。监听开关下是 `cloud-adb-press-protected-toggle`「允许桌面按受保护的控件」（`setDeviceLinkPressProtected`，存 `DeviceLinkSettings.pressProtected`）：默认开（device-link 只在用户开启后监听手机本机回环、经 adb 才能连入，而 adb 本来就能点屏幕），本身受保护（只有用户能拨），停止监听不改它；开着时 device-link 的 `device.ui.tree` 给受保护节点也列出动作、`device.ui.act` 可以执行，界面助手始终不能；`data-ui-secret` 的内容照旧不可读，要屏幕锁确认的操作照旧要人确认。开发时的用法见仓库根的 `AGENTS.md` 与 `scripts/device-ui.py`。手机为被动 responder，不主动连接桌面。

@@ -146,7 +146,6 @@
     var device = state.sessionDevice || App.runtime.current || "";
     if (!untouched || App.hasRememberedDeviceAgent(device)) return;
     state.agentKind = App.deviceAgentOf(device);
-    $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
     App.syncAgentChip();
   }
 

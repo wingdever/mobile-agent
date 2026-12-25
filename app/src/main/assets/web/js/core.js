@@ -244,7 +244,7 @@
 
   // Chat-side commands go to the conversation's computer; settings, files, notes,
   // voice and the rest are this phone's and always stay here.
-  var REMOTE_FNS = /^(session\.|message\.|turn\.|interactions\.|chat\.send$|agent\.(list|get)$|workspace\.list$|control\.(catalog|describe)$)/;
+  var REMOTE_FNS = /^(session\.|message\.|turn\.|interactions\.|chat\.(send|stop)$|agent\.(list|get)$|workspace\.list$|control\.(catalog|describe)$)/;
   App.runsRemotely = function (fn) { return App.isRemote() && REMOTE_FNS.test(fn); };
 
   // An explicit fingerprint targets that computer without changing runtime.current;
@@ -267,11 +267,55 @@
     });
   }
 
+  function invoke(request, onEvent, target, silent) {
+    var promise = target
+      ? remoteCall(request, onEvent, target, silent === true)
+      : App.transport.call(request, onEvent);
+    promise.callId = request.callId;
+    return promise;
+  }
+
+  // Management commands on the computer can return a confirmation challenge;
+  // consume it here so every caller receives the final result.
+  function confirmControl(result, fn, params, onEvent, target) {
+    if (!result || result.status !== "confirmation_required" || !result.confirmationId || fn === "control.confirm") {
+      return Promise.resolve(result);
+    }
+    return new Promise(function (resolve, reject) {
+      var ok = $("confirm-ok-btn");
+      var cancel = $("confirm-cancel-btn");
+      function restore() {
+        ok.onclick = null;
+        cancel.onclick = function () { $("confirm-modal").classList.add("hidden"); };
+      }
+      $("confirm-title").textContent = App.t("确认执行");
+      var detail = result.preview && result.preview.params ? JSON.stringify(result.preview.params) : "";
+      $("confirm-text").textContent = (result.summary || result.command || fn) + (detail ? "\n" + detail : "");
+      ok.textContent = App.t("允许");
+      ok.onclick = function () {
+        $("confirm-modal").classList.add("hidden");
+        restore();
+        invoke({ fn: "control.confirm", params: { confirmationId: result.confirmationId }, callId: makeId() }, onEvent, target)
+          .then(resolve, reject);
+      };
+      cancel.onclick = function () {
+        $("confirm-modal").classList.add("hidden");
+        restore();
+        reject(new Error(App.t("已取消")));
+      };
+      $("confirm-modal").classList.remove("hidden");
+    });
+  }
+
   App.callOnDevice = function (fn, params, fingerprint, onEvent) {
     var request = { fn: fn, params: params || {}, callId: makeId() };
     var fp = typeof fingerprint === "string" ? fingerprint : "";
-    if (!fp) return App.transport.call(request, onEvent);
-    return remoteCall(request, onEvent, fp, true);
+    var raw = invoke(request, onEvent, fp, true);
+    var promise = raw.then(function (result) {
+      return confirmControl(result, fn, params, onEvent, fp);
+    });
+    promise.callId = raw.callId;
+    return promise;
   };
 
   // callId: pass one to refer to this call later (chat.stop does).
@@ -281,14 +325,21 @@
       if (event.type === "approval-request") showPermission(event);
       else if (onEvent) onEvent(event);
     };
-    if (App.runsRemotely(fn)) return remoteCall(request, handler);
-    return App.transport.call(request, handler);
+    var target = App.runsRemotely(fn) ? App.runtime.current : "";
+    var raw = invoke(request, handler, target);
+    var promise = raw.then(function (result) {
+      return confirmControl(result, fn, params, handler, target);
+    });
+    promise.callId = raw.callId;
+    return promise;
   }
 
-  // Stops a running call: agent stops a turn when its connection closes; this
-  // phone's runtime takes chat.stop.
+  // Stops a running call: the remote runtime takes chat.stop by session so any
+  // UI can stop a turn started by another; this phone's runtime takes callId.
   App.stopCall = function (callId) {
-    if (App.isRemote()) { window.Agent.remoteCancel(callId); return Promise.resolve(); }
+    if (App.isRemote()) {
+      return call("chat.stop", { payload: { session_id: App.state.sessionId } });
+    }
     return call("chat.stop", { callId: callId });
   };
 
@@ -317,6 +368,12 @@
     text.appendChild(detail);
     $("permission-modal").classList.remove("hidden");
   }
+
+  App.resolvePermissionCard = function resolvePermissionCard(id) {
+    if (state.pendingPerm == null || String(state.pendingPerm) !== String(id)) return;
+    state.pendingPerm = null;
+    $("permission-modal").classList.add("hidden");
+  };
 
   function answerPermission(approved) {
     var id = state.pendingPerm;

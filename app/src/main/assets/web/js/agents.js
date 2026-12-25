@@ -65,7 +65,7 @@
     if (!text || state.busy) return;
     App.newSession();
     state.agentKind = "auto";
-    $("chat-title").textContent = App.agentTitle("auto");
+    App.syncChatTitle();
     $("input-textarea").value = text;
     $("router-input").value = "";
     state.routerPending = true;
@@ -112,13 +112,13 @@
   // Hidden from agent.list (it never owns a conversation), but addressable:
   // a message to it runs as a UI command instead of starting a chat.
   var UI_AGENT = { id: "operator", name: App.t("界面助手"), description: App.t("打开页面、切换开关") };
-  // Auto routing, the UI assistant and this phone's built-in agents are only
-  // offered when the device is this phone; a computer offers its own agent.list.
-  var LOCAL_AGENTS = ["auto", "operator", "ideas", "record", "todo", "workspace", "manager", "translator", "ssh"];
+  // Auto routing and the UI assistant are phone-only pseudo-agents; a computer's
+  // agent.list is authoritative, including profiles whose id also exists on the phone.
+  var PSEUDO_AGENTS = ["auto", "operator"];
   function pickableAgentsFor(remote, agents) {
     var list = agents || state.agents;
     return remote
-      ? list.filter(function (agent) { return LOCAL_AGENTS.indexOf(agent.id) < 0; })
+      ? list.filter(function (agent) { return PSEUDO_AGENTS.indexOf(agent.id) < 0; })
       : [AUTO_AGENT].concat(list, [UI_AGENT]);
   }
   function pickableAgents() { return pickableAgentsFor(App.isRemote()); }
@@ -179,9 +179,11 @@
   }
 
   function loadAgents() {
+    var device = App.runtime.current || "";
     return call("agent.list").then(function (result) {
       // agent lists main apart ({main, agents}); this phone lists it with the rest.
       state.agents = ((result && result.main) ? [result.main] : []).concat((result && result.agents) || []);
+      state.agentsDevice = device;
       state.agents.forEach(function (agent) {
         if (agent.id !== "main") {
           state.agentNames[agent.id] = App.t(agent.name) || agent.id;
@@ -190,11 +192,14 @@
       });
       renderAgentGrid();
       if (App.syncAgentChip) App.syncAgentChip();
-      if (state.sessionId && state.agentKind) {
-        $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
-      }
       return true;
-    }).catch(function () { renderAgentGrid(); return false; });
+    }).catch(function (error) {
+      state.agents = [];
+      state.agentsDevice = "";
+      renderAgentGrid();
+      showError(error);
+      return false;
+    });
   }
 
   // Tool list is fixed per app build; fetch once.

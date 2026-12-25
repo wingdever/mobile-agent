@@ -319,12 +319,12 @@
       App.resetSessionToggles();
       state.dataReturnToChat = false;
       state.sessionId = null;
-      state.sessionTitle = "Mobile Agent";
+      state.sessionTitle = "New Session";
       state.agentKind = "workspace";
       state.returnToRouter = false;
       state.pendingWorkspacePath = path;
       state.messages = [];
-      $("chat-title").textContent = App.agentTitle("workspace");
+      App.syncChatTitle();
       App.syncAgentChip();
       showWorkspaceBadge(name, false);
       App.renderMessages();

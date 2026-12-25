@@ -20,6 +20,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
@@ -62,6 +63,7 @@ private class PinningTrustManager(private val expected: String?) : X509TrustMana
 class RemoteClient(private val hosts: RemoteHosts) {
     private data class PinnedClient(val http: OkHttpClient, val trust: PinningTrustManager)
 
+    private val uiId = UUID.randomUUID().toString()
     private val calls = ConcurrentHashMap<String, Call>()
     /** One TLS client per pinned host key, reusing TCP connections and TLS sessions. */
     private val clients = ConcurrentHashMap<String, PinnedClient>()
@@ -136,6 +138,7 @@ class RemoteClient(private val hosts: RemoteHosts) {
             put("fn", fn)
             put("params", params)
             callId?.let { put("callId", it) }
+            put("uiId", uiId)
         }.toString()
         val call = http.newCall(Request.Builder().url("$url/api/call").post(body.toRequestBody(jsonType)).build())
         callId?.let { calls[it] = call }

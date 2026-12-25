@@ -44,7 +44,6 @@
         state.agentKind = App.agentAvailable(wanted) ? wanted : (targetDevice ? "chat" : "auto");
         state.sessionAgent = state.agentKind;
         App.rememberDeviceAgent(targetDevice, state.agentKind);
-        $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
         $("input-textarea").value = draft;
         App.updateComposerFromInput();
         App.syncDataPageButton();
@@ -62,7 +61,6 @@
       state.pendingAgentSwitch = "";
       App.newSession();
       state.agentKind = switched;
-      $("chat-title").textContent = App.agentTitle(switched) || "Mobile Agent";
       $("input-textarea").value = draft;
       App.updateComposerFromInput();
       App.syncDataPageButton();
@@ -113,7 +111,6 @@
 
     if (!state.sessionId && state.pendingWorkspacePath && state.agentKind !== "workspace") {
       state.agentKind = "workspace";
-      $("chat-title").textContent = App.agentTitle("workspace");
     }
     // chat.send takes agent's parameters; this app's own (search, uiCommands)
     // only go where the runtime lists them (control.catalog).
@@ -147,6 +144,8 @@
         ? Promise.reject(new Error(App.t("请先选择电脑上的工作区")))
         : call("session.create", { payload: payload })).then(function (row) {
         state.sessionId = Number(row.id);
+        state.sessionTitle = row.name || text.slice(0, 40);
+        App.syncChatTitle();
         params.sessionId = state.sessionId;
         // agent reads the profile from each chat.send; this phone keeps it on the session.
         if (!App.isRemote()) delete params.agentId;
@@ -172,7 +171,8 @@
           state.agentNames[event.agentId] = App.t(event.name) || event.agentId;
           App.rememberAgentName(state.sessionDevice || App.runtime.current, event.agentId, state.agentNames[event.agentId]);
         }
-        $("chat-title").textContent = App.agentTitle(state.agentKind) || "Mobile Agent";
+        state.sessionTitle = text.slice(0, 40);
+        App.syncChatTitle();
         var note = App.routeNote(event);
         state.messages.splice(state.messages.length - 2, 0, { role: "route", content: note });
         App.syncDataPageButton();
