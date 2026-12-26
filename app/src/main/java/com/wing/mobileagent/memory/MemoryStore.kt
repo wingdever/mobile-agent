@@ -5,6 +5,10 @@ import com.wing.mobileagent.config.tr
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import java.io.File
+import java.io.IOException
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 @Serializable
 data class MemoryItem(val id: Long, val text: String, val createdAt: Long, val updatedAt: Long = createdAt)
@@ -74,7 +78,20 @@ class MemoryStore(private val file: File, private val clock: () -> Long = System
         file.parentFile?.mkdirs()
         val tmp = File(file.path + ".tmp")
         tmp.writeText(json.encodeToString(serializer, items))
-        check(tmp.renameTo(file)) { tr("保存记忆失败", "Saving memory failed") }
+        try {
+            try {
+                Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } catch (e: IOException) {
+            throw IllegalStateException(tr("保存记忆失败", "Saving memory failed"), e)
+        }
     }
 
     companion object {
