@@ -1,6 +1,6 @@
 # mobile-agent 架构
 
-Android 端离线自足的 agent 客户端：本地运行 core，云端只提供模型 API，不连远程 agent 服务。与 agent 按 agent-specs 对齐语义，不共用代码。运行时与渲染终端通过可替换的传输模块连接，契约固定、传输可插拔。
+移动端智能代理：本地运行时（需接入模型端点），并支持与计算机上的智能体运行时以及各种其它服务联通。与 agent 按 agent-specs 对齐语义，不共用代码。运行时与渲染端通过可替换的传输模块连接，契约固定、传输可插拔。
 
 ## 0. 生态位置
 
@@ -89,9 +89,9 @@ flowchart TB
 
 要点：
 - 契约层只有 `RpcRequest`、`RpcRouter.handle()`、`RpcEvent`，`RpcRouter` 是纯 Kotlin 函数，不依赖传输。
-- 默认无服务器、无前台服务；对外提供运行时是显式开启的可选能力。
+- 默认不自建服务器、不启动前台服务；对外提供运行时与联通外部服务是显式开启的能力。
 - 不用 Compose、JS Bridge 之外的内置浏览器、PTY、MCP stdio。
-- `StorageAccess` 通过 SAF 授权目录树访问应用外文件，URI 权限持久化，不申请所有文件访问等危险权限。
+- `StorageAccess` 分两类：SAF 授权目录树（URI 权限持久化）与「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`，经 File API 访问设备目录，默认预置 Download）；`storage.access` 按 `scope` 分流，绑定设备目录的会话执行工具前校验授权，未授权则提示去开启、不调用模型。
 
 ## 1.1 双向控制：core 服务面与 UI 服务面
 
@@ -425,5 +425,5 @@ Workspace 路径经规范化校验，越界拒绝。用户文件经系统文档�
 - 自有静态资源为 `index.html`、`styles.css`、`app.js`，用相对路径兼容 file:// 与 HTTP 两种宿主。第三方库放在 `web/vendor/`（marked、DOMPurify、mermaid），由 `scripts/fetch-vendor.sh` 下载并 gitignore，不占仓库空间；HttpAdapter 提供 `/vendor/<file>` 只读路由供 HTTP 宿主加载。
 - 模型输出以事件对象回调，Bridge 与 SSE 共用 `reasoning / token / approval-request / result / error` 形状。
 - provider 接入按 agent 注册表实现，鉴权为 Bearer Token；网络安全配置仅在对外 HTTP 模式需要。provider 配置按用途拆为三个独立文件，放在 `providers/` 目录：`llm.json` / `asr.json` / `t9n.json`，各自顶层数组：LLM 与 T9N 按 `models[].enabled` 选模型，ASR 按 `model` 选（T9N 仅配置占位）。ASR 请求仅当 provider 配置 `language` 时才带该字段，以兼容硅基流动等不接受 `language` 的服务。各服务接口差异与默认声明由 agent 侧 `providers/{llm,asr,t9n}/` 适配器维护。
-- 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树；路径均做规范化校验，越界拒绝。
-- 断网时可浏览、管理会话和文件，不能生成回复。
+- 文件访问分三级：`fs.read` 仅 workspace，`app.storage` 覆盖 `filesDir`，`storage.access` 访问 SAF 授权目录树或 `MANAGE_EXTERNAL_STORAGE` 授权的设备目录；路径均做规范化校验，越界拒绝。
+- 本地运行时断网时可浏览、管理会话和文件，不能生成回复。

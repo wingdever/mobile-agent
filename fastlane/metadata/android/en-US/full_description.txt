@@ -1,4 +1,4 @@
-<p>Mobile Agent runs an AI agent on your phone. The agent core, your chats and your files stay on the device. Only the model API you choose is in the cloud.</p>
+<p>Mobile Agent runs an AI agent runtime on your phone. By default your chats and files stay on the device; connect a model endpoint to run it, and optionally link to an agent runtime on a computer or other services you choose.</p>
 
 <p><b>Features</b></p>
 <ul>
