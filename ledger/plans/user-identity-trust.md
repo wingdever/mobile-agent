@@ -192,13 +192,13 @@ flowchart LR
 }
 ```
 
-- `type: "verify"`：我确认 `to` 这把钥匙属于这个人（`level` 1；撤回为 0）。U2 起，联系人标为已核验（当面或比对 id）时自动签 `level: 1`，取消核验时签 `level: 0`。
+- `type: "verify"`：我确认 `to` 这把钥匙属于这个人（`level` 1；撤回为 0）。信赖传递起，联系人标为已核验（当面或比对 id）时自动签 `level: 1`，取消核验时签 `level: 0`。
 - `type: "rely"`：我信赖 `to`。`level`：`-1` 不信任、`0` 未表态（即撤回）、`1` 有限信赖、`2` 完全信赖。
 - `scope`：信赖的领域，第一期只用 `*`；之后可加 `agents`（他分享的智能体）、`skills` 等。
 - 同一 `from → to`、同一 `type` 与 `scope`，`at` 最新者生效，本地只存这一条；撤回即签一条 `level: 0`。
 - 备注（如「大学同学，做事靠谱」）只存本地，不进签名对象：签进去就无法在分享时去掉而不破坏签名。
 - 暂不设 `expires`；需要时以新版本加入。
-- 分享范围按对象设定（我对某人的 rely 与 verify 一起）：仅自己（默认）或分享给联系人（进我的声明包，U3 已实现）；「公开」与「只给指定联系人」等有了发布与点对点通道再加。
+- 分享范围按对象设定（我对某人的 rely 与 verify 一起）：仅自己（默认）或分享给联系人（进我的声明包，声明互换已实现）；「公开」与「只给指定联系人」等有了发布与点对点通道再加。
 
 ## 7. 信任计算
 
@@ -254,7 +254,7 @@ flowchart TB
 ```
 
 - 一次「互换」= 双方各自发出名片与对方可见的声明集，按 `at` 合并。
-- 声明包（U3 已实现）：`{"v":1,"type":"bundle","card":{…},"statements":[…]}`，以文本经系统分享发出，对方在「粘贴名片」框贴入即可（自动识别名片或声明包）。包本身不签名：名片与每条声明各自已签，分享因此不需要私钥。收下时名片按「未核验」收为联系人（已是联系人则按名片规则更新），只收名片主人自己签的、验签通过且比本地新的声明，其余跳过并计数。
+- 声明包（声明互换已实现）：`{"v":1,"type":"bundle","card":{…},"statements":[…]}`，以文本经系统分享发出，对方在「粘贴名片」框贴入即可（自动识别名片或声明包）。包本身不签名：名片与每条声明各自已签，分享因此不需要私钥。收下时名片按「未核验」收为联系人（已是联系人则按名片规则更新），只收名片主人自己签的、验签通过且比本地新的声明，其余跳过并计数。
 - 第一期不转发：声明包只带发出者自己的声明。别人转来的第三方声明（C 对 D 的）留待以后；届时同样验签入库并标出转来者，推导时只按签名者算。
 - 移除联系人时一并忘掉其声明；移除本人身份时一并删掉我签过的声明。
 - 相隔两地的联系人经中继互换，见 `relay.md`；「公开」范围的声明如何发布未定，中继只做点对点转交。
@@ -272,7 +272,7 @@ flowchart LR
 ```
 
 - 第一期的实际用途：联系人与核验状态、信赖声明与推导视图。
-- 智能体可只读查询（U4 已实现：`contact_list`、`contact_trust`，权限 allow，内置智能体都不带、由用户勾选），不能签发或改动声明；签发是用户本人在界面上的动作，确认键为 `data-ui-protected`。用户写的信赖备注不给智能体。
+- 智能体可只读查询（信任提示已实现：`contact_list`、`contact_trust`，权限 allow，内置智能体都不带、由用户勾选），不能签发或改动声明；签发是用户本人在界面上的动作，确认键为 `data-ui-protected`。用户写的信赖备注不给智能体。
 - 导入别人分享的智能体 / 技能时按信任显示提醒：应用目前没有分享智能体的功能，等它做出来（分享内容由作者身份签名）再接上。
 
 ## 10. 实现落点
@@ -325,22 +325,22 @@ erDiagram
     }
 ```
 
-- 存储：本人身份（私钥密文与名片）在私有 SharedPreferences `identity`，与 SSH 设置同样不在 filesDir 下（U0 已实现，见 `arch.md` §5.2）；联系人、证明与声明用 Room 新增 `contacts` / `proofs` / `attestations`，DAO `TrustDao`；私钥以要求屏幕锁确认的 Keystore AES 密钥加密保存（§2.2）。U1P 先把他人的 GitHub 证明放在 `contacts` 行上（`proofAccount`/`proofAccountId`/`proofUrl`/`proofState`/`proofCheckedAt`，每人一个），本人的证明在 prefs `proofs`；`proofs` 表等到支持多种载体时再建。
+- 存储：本人身份（私钥密文与名片）在私有 SharedPreferences `identity`，与 SSH 设置同样不在 filesDir 下（自证身份已实现，见 `arch.md` §5.2）；联系人、证明与声明用 Room 新增 `contacts` / `proofs` / `attestations`，DAO `TrustDao`；私钥以要求屏幕锁确认的 Keystore AES 密钥加密保存（§2.2）。账户背书先把他人的 GitHub 证明放在 `contacts` 行上（`proofAccount`/`proofAccountId`/`proofUrl`/`proofState`/`proofCheckedAt`，每人一个），本人的证明在 prefs `proofs`；`proofs` 表等到支持多种载体时再建。
 - 核心：`trust/` 包，`IdentityKeys`（密钥、签名与校验、派生）、`KeyFile`（PEM 导入导出）、`Signed`（名片与签名对象）、`IdentityStore`（本机保存）、`Attestations`（验签、合并、生效规则）、`TrustGraph`（第 7 节计算，纯 Kotlin，可单测）、`Proofs`（证明签名与校验、GitHub 设备流与 gist 读写）。
-- 会签名、导出私钥或改动身份的操作只在 JS bridge 上（U0：`identityState`/`identityCreate`/`identityImport`/`identityRename`/`identityExport`/`identityRemove`），不进 RPC，HTTP 对外服务与 device-link 碰不到；只读查询日后可进 RPC。
+- 会签名、导出私钥或改动身份的操作只在 JS bridge 上（自证身份：`identityState`/`identityCreate`/`identityImport`/`identityRename`/`identityExport`/`identityRemove`），不进 RPC，HTTP 对外服务与 device-link 碰不到；只读查询日后可进 RPC。
 - RPC（本端扩展，登记到 agent-specs `fixtures/v1/impl/mobile-agent.json`，标 `extension`）：`identity.get`、`identity.card`、`proof.list`、`proof.publish`、`proof.withdraw`、`proof.check`、`contact.list`、`contact.add`（收名片，或按 `github:<用户名>` 查证明取名片）、`contact.update`（备注名、核验）、`contact.remove`、`trust.set`、`trust.list`、`trust.explain`、`trust.export` / `trust.import`（互换包）。
-- 界面：没有身份时给「创建身份」与「已有身份」（导入密钥文件：选择文件或粘贴、口令、昵称）；有身份时为名片二维码、昵称、短 id 与完整 id、导出密钥文件（口令）、移除（U0 已实现，见 `docs/ui.md`）；「我的」页顶部显示昵称与短 id，点开即身份页；会签名、导出或移除的控件为 `data-ui-protected`，随后按需弹系统确认（屏幕锁 / 生物识别）；身份卡下「账户证明」（已发布的账户与状态、「绑定 GitHub」、撤回）；「我的」页「联系人」（U1 已实现：扫码、粘贴名片、备注名、核验、移除，见 `docs/ui.md`；U1P 再加「按 GitHub 用户名」）；联系人详情显示核验状态与账户证明（「github:wing · 已校验 / 已撤回 / 密钥已变」）、我的信赖、推导信任与路径、他分享给我的声明。
+- 界面：没有身份时给「创建身份」与「已有身份」（导入密钥文件：选择文件或粘贴、口令、昵称）；有身份时为名片二维码、昵称、短 id 与完整 id、导出密钥文件（口令）、移除（自证身份已实现，见 `docs/ui.md`）；「我的」页顶部显示昵称与短 id，点开即身份页；会签名、导出或移除的控件为 `data-ui-protected`，随后按需弹系统确认（屏幕锁 / 生物识别）；身份卡下「账户证明」（已发布的账户与状态、「绑定 GitHub」、撤回）；「我的」页「联系人」（互认名片已实现：扫码、粘贴名片、备注名、核验、移除，见 `docs/ui.md`；账户背书再加「按 GitHub 用户名」）；联系人详情显示核验状态与账户证明（「github:wing · 已校验 / 已撤回 / 密钥已变」）、我的信赖、推导信任与路径、他分享给我的声明。
 - 约定：agent 也消费时，名片、声明与 id 写入 agent-specs v2 `docs/v2/identity/`。
 
 ## 11. 分期
 
 ```mermaid
 flowchart LR
-    U0["U0 身份<br/>密钥对 · 密钥文件 · id · 昵称 · 名片二维码"] --> U1["U1 联系人<br/>扫码 / 分享收名片 · 核验 · 备注名"]
-    U1 --> U1P["U1P 账户证明<br/>GitHub 发布 · 按用户名加联系人"]
-    U1P --> U2["U2 信赖<br/>签发声明 · 信任计算 · 路径解释"]
-    U2 --> U3["U3 互换<br/>声明分享范围 · 互换包 · 第三方声明入库"]
-    U3 --> U4["U4 用途<br/>分享智能体 / 技能的信任提示 · 智能体只读查询"]
+    U0["自证身份<br/>密钥对 · 密钥文件 · id · 昵称 · 名片二维码"] --> U1["互认名片<br/>扫码 / 分享收名片 · 核验 · 备注名"]
+    U1 --> U1P["账户背书<br/>GitHub 发布 · 按用户名加联系人"]
+    U1P --> U2["信赖传递<br/>签发声明 · 信任计算 · 路径解释"]
+    U2 --> U3["声明互换<br/>声明分享范围 · 互换包 · 第三方声明入库"]
+    U3 --> U4["信任提示<br/>分享智能体 / 技能的信任提示 · 智能体只读查询"]
     U2 -.远程.-> L1["经中继互换<br/>relay.md"]
     U0 -.经中继.-> L2["同一身份多设备的自同步<br/>relay.md §7.1"]
     U4 -.后期.-> L4["丢失恢复<br/>联系人担保"]
