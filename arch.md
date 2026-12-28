@@ -190,7 +190,7 @@ sequenceDiagram
     H->>B: call(chat.send, params with effort/search)
     B->>G: window.Agent.call
     G->>C: handle(request, emit)
-    C->>DB: 建 session/turn/step，落 user 消息
+    C->>DB: 建 session 尾巴与分组，落 user 消息
     C->>M: streamChat(target, messages, tools, effort)
     M->>Cloud: POST /chat/completions (stream)
     Cloud-->>M: SSE 分片
@@ -201,11 +201,11 @@ sequenceDiagram
         C->>T: execute(call) + 权限判定
         C->>M: streamChat (follow-up)
     end
-    C->>DB: 落 assistant 消息，收尾 turn/step
+    C->>DB: 落 assistant 消息，前移尾巴指针
     C-->>H: result 事件 = assistant 消息对象
 ```
 
-调用方只提交本轮输入；历史由 core 从 Room 回放，assistant 的工具调用从 `calls` 表还原。每次模型请求另起 step。`effort` 由深度思考开关决定，关闭时为 `none`；模型层按 provider 的 `reasoning_param` 转成 `thinking:{type:disabled}` 或 `reasoning_effort:"none"`，从而不产生思维链。
+调用方只提交本轮输入（重生成时省略 `messages`）；历史由 core 沿尾巴从 Room 的消息链回放，assistant 的工具调用从 `calls` 表还原。每次模型请求另起 step。`effort` 由深度思考开关决定，关闭时为 `none`；模型层按 provider 的 `reasoning_param` 转成 `thinking:{type:disabled}` 或 `reasoning_effort:"none"`，从而不产生思维链。
 
 ## 4. 对外服务模式
 
@@ -272,19 +272,20 @@ flowchart LR
 
 | 命令 | 职责 |
 |---|---|
-| `chat.send` | 对话 + 工具循环；参数含 `messages`、可选 `sessionId`/`model`/`effort`/`search`/`agentId`（旧名 `agent`）；`agentId:"auto"` 由路由选择，先推送 `routed` 事件 |
+| `chat.send` | 对话 + 工具循环；参数含 `messages`（重生成时省略）、可选 `sessionId`/`model`/`effort`/`search`/`agentId`（旧名 `agent`）；`agentId:"auto"` 由路由选择，先推送 `routed` 事件；结果附 `tail_message_id` / `last_user_message_id` |
 | `agent.list` | 列出 Agent Profile（id/name/description/tools），main 在首位；隐藏 profile 不列出 |
 | `agent.get` / `agent.upsert` / `agent.delete` | 应用内编辑智能体：读完整 profile（含 builtin/custom）、写用户目录、删用户目录（内置项即恢复默认） |
 | `agent.tools` / `agent.draft` | 可选工具清单（含分组）；一句话由模型起草 name/description/instructions/tools，不保存 |
 | `ui.command` | 界面助手执行一条语音/文字指令，每步推送 `ui-step` 事件；不建会话、不落库 |
 | `trash.list` | 回收站：列出（含到期时间） |
+| `session.discard` / `session.branch` | `session.discard {session_id}` 把尾巴标为废弃，不再追加也不出现在 `session.list`；`session.branch {session_id, from_message_id}` 从链上已有消息分出新尾巴，返回新会话行；两者配合 `chat.send` 省略 `messages` 完成重新生成 |
 | `session.delete` / `session.update` / `session.restore` | 同 agent，参数以 `payload` 包裹：`{id, hard?}` 缺省移入回收站、`hard: true` 彻底删除；`{id, name}` 改标题；`{id}` 从回收站恢复 |
 | `route.recent` | 最近的路由记录（含会话标题与消息摘要），供自动选择页列出 |
 | `route.list` | 一个会话的路由记录（agentId/name/reason/routed/stepId），供重开会话时显示路由提示 |
 | `asr.once` | 转写一段刚录的音频后删除它（语音指令用）；已保存为语音记录的文件拒绝 |
 | `control.catalog` / `control.describe` | 能力发现，形状同 agent：命令描述 `{name, domain, params?}`，`params` 为只列参数名的 JSON Schema。H5 启动时取一次（`App.loadCatalog`），用一端独有的命令或参数前以 `App.offers` / `App.accepts` 判断（如 `chat.send` 的 `search`、`uiCommands`） |
 | 错误 | `error` 事件与 HTTP 失败响应为 `{error, code}`，`code` 见 `rpc/RpcError.kt`（`unknown_command` / `invalid_params` / `permission_denied` / `not_found` / `cancelled` / `internal`，同 agent `core/rpc/errors.js`）；`require` 失败即 `invalid_params`，实体不存在抛 `notFound(...)`。H5 的 `Error` 带 `code` |
-| `session.list` / `session.trajectory` / `session.create` / `message.list` | 客户端读会话的路径，形状同 agent（agent-specs `docs/v1/rpc/commands.md`「结果形状」）：会话行数组（`id`/`name`/`profile_id`/`updated_at`…，另带 `model`/`workspace_path`）；整个会话的 turns → steps → messages + calls（工具结果在调用的 `result`）；新建会话 `{payload: {name, profile_id, workspace_path?}}` 返回会话行，H5 拿到 `id` 再 `chat.send`（自动选择除外：id 随 `routed` 事件给出）；单个 step 的消息行。实体行字段为下划线形式，时间戳为 UTC `YYYY-MM-DD HH:mm:ss.fff`，轮次状态投影为 `running`/`succeeded` |
+| `session.list` / `session.trajectory` / `session.create` / `message.list` | 客户端读会话的路径，形状同 agent（agent-specs `docs/v1/rpc/commands.md`「结果形状」）：未废弃的尾巴行数组（`id`/`name`/`profile_id`/`updated_at`…，另带 `tail_message_id`/`discarded_at`/`model`/`workspace_path`）；沿尾巴回溯并投影为 turns → steps → messages + calls（工具结果在调用的 `result`，消息行带 `id`）；新建会话 `{payload: {name, profile_id, workspace_path?}}` 返回会话行，H5 拿到 `id` 再 `chat.send`（自动选择除外：id 随 `routed` 事件给出）；单个 step 的消息行。实体行字段为下划线形式，时间戳为 UTC `YYYY-MM-DD HH:mm:ss.fff`，轮次状态投影为 `succeeded` |
 | `models.capabilities` | 按 provider/model 查能力 |
 | `fs.read` | 读 workspace 文件；传目录时返回 `entries`（name/isDirectory/size） |
 | `app.storage` | 浏览应用私有目录 `filesDir`；`op` 为 `list`/`read`，供应用内存储子页使用 |
@@ -340,20 +341,41 @@ flowchart LR
 
 ```mermaid
 erDiagram
-    SESSION ||--o{ TURN : has
+    SESSION }o--o| MESSAGE : "tail"
+    MESSAGE |o--o{ MESSAGE : "prev"
+    MESSAGE ||--o{ CALL : "reply"
     SESSION ||--o{ ROUTE : "routed by"
-    TURN ||--o{ STEP : has
-    STEP ||--o{ MESSAGE : has
+    MESSAGE ||--o{ ANCHOR : "covers until"
 
     SESSION {
         long id PK
         string title
         string model
+        long tailMessageId
         string agentKind
         string profileSnapshot
+        long discardedAt
         long deletedAt
         long createdAt
         long updatedAt
+    }
+    MESSAGE {
+        long id PK
+        long prevMessageId
+        long turnId
+        long stepId
+        int turnSeq
+        int stepSeq
+        string role
+        string content
+        string toolCallId
+        long createdAt
+    }
+    ANCHOR {
+        long id PK
+        long coversUntilMessageId
+        string summary
+        long createdAt
     }
     ROUTE {
         long id PK
@@ -364,40 +386,17 @@ erDiagram
         bool routed
         string candidates
     }
-    TURN {
-        long id PK
-        long sessionId FK
-        string status
-        long startedAt
-        long endedAt
-    }
-    STEP {
-        long id PK
-        long turnId FK
-        int seq
-        string status
-        long startedAt
-        long endedAt
-    }
-    MESSAGE {
-        long id PK
-        long stepId FK
-        string role
-        string content
-        string toolCallId
-        long createdAt
-    }
 ```
 
 另有 `calls`（assistant 消息的工具调用，挂 `replyId`）、`workspaces`（设备目录绑定，`folderPath` 唯一）与四张独立表 `ideas`、`records`、`todos`、`voice_records`。
 
-逻辑字段与关系对齐 agent，表结构自行设计。外键级联删除，按 session/turn/step 建索引。
+会话行是消息链的一条尾巴，多个尾巴可共享前缀；`turn_id` / `step_id` 是消息上的分组标记，轮次与步骤由分组字段投影。外键级联删除，按 `prevMessageId` / `turnId` / `stepId` 建索引。
 
 **存储分层**：Room 的 DAO 按领域拆分，上层只依赖自己那一份，测试替身也随之变小（参照 agent `core/storage/repositories/` 的按域划分）：
 
 | DAO | 表 | 使用方 |
 |---|---|---|
-| `ChatDao` | sessions（含回收站）、workspaces、turns、steps、messages、calls、routes | `ConversationStore`、`AgentCore`、`SessionTrash`、`AppTools` |
+| `ChatDao` | sessions（含回收站）、workspaces、messages、compaction_anchors、calls、routes | `ConversationStore`、`AgentCore`、`SessionTrash`、`AppTools` |
 | `IdeasDao` | ideas | `IdeasStore` |
 | `TodoDao` | todos | `TodoStore` |
 | `RecordDao` | records | `RecordStore` |

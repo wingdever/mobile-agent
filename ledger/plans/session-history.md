@@ -10,19 +10,19 @@
 
 命令名为 agent 的 `<domain>.<verb>` 子集，请求形状为 `fn / params / callId`，事件形状为 `token / approval-request / result / error`，另有与 agent 同名同形的 `reasoning / system-prompt / step-start / tool_call / tool_result / turn-end`（agent-specs `docs/v1/rpc/events.md`）。契约由 `RpcRequest`、`RpcRouter.handle`（委托 `RpcRegistry`）、`RpcEvent` 承载，保持纯 Kotlin，不依赖任何传输。远端命令面与本地一致。
 
-`chat.send` 的 `messages` 只承载本轮输入（最后一条 `user`），历史由运行时从本地 surface 回放；结果为 assistant 消息对象，不返回 `stepId` / `sessionId` / `messageId`。bare 形态、`contextMessages` 注入与压缩按 agent-specs 标为子集；`session.fork` 与 fork 继承冻结已对齐规范，重试经 `boundary: "before-last-user"` 派生子会话。
+`chat.send` 的 `messages` 只承载本轮输入（最后一条 `user`），省略时从当前尾巴指向的用户消息之后生成回复；历史由运行时从本地消息链回放，结果为 assistant 消息对象并附 `tail_message_id` / `last_user_message_id`。`session.discard` 标废弃旧尾巴，`session.branch` 从用户消息分出新尾巴，重新生成由此复用用户输入。压缩用独立的 `compaction_anchors` 表按 `covers_until_message_id` 截断回放；契约见 `docs/conversation/message-chain.md`。
 
 ### 运行时侧
 
 `RuntimeHost` 在 Application 作用域持有 core 依赖图，对外暴露 `handle(request, emit)`。`DirectAdapter` 把 JS Bridge 调用接入该入口。`HttpAdapter` 为可选模块，按需创建，提供 RPC 与默认 H5 静态资源；其它前端经同一命令面接入，需 token 鉴权与 CORS 来源限制。前台 Service 仅在开启对外服务时启动，作为生命周期壳。
 
-`AgentCore` 按 step / message 顺序回放本地 surface 作为模型历史，assistant 的工具调用从 `calls` 表还原；一次模型请求对应一个 step，工具循环中的后续请求另起 step。Room 表为 `sessions` / `turns` / `steps` / `messages` / `calls`；assistant 的思考正文存 `messages.thought`，`session.trajectory` 与 `message.list` 返回该字段供历史渲染，不进入模型请求。
+`AgentCore` 沿会话尾巴的 `prev_message_id` 回放本地消息链作为模型历史，assistant 的工具调用从 `calls` 表还原；轮次与步骤由消息上的分组字段投影，工具循环中的后续请求另起 step。Room 表为 `sessions` / `messages` / `compaction_anchors` / `calls` / `routes` / `workspaces`；assistant 的思考正文存 `messages.thought`，`session.trajectory` 与 `message.list` 返回该字段供历史渲染，不进入模型请求。
 
 ### 渲染侧
 
 H5 以 `Transport.call(request, onEvent)` 为统一入口，事件以对象形式回调，UI 与帧处理不感知传输。`BridgeTransport` 为默认实现，经 `window.Agent.call` 连 `DirectAdapter`；`HttpTransport` 走 HTTP/SSE，可连本机 HttpAdapter 或远端服务。启动时由 Kotlin 注入运行模式与 baseURL。
 
-H5 只持有当前显示用的消息，不缓存完整历史；发送时只提交本轮输入；新会话先 `session.create` 取得 `id`（自动选择的由 `routed` 事件给出），回复正文取结果的 `content` 字段。重开会话用 `session.trajectory`，读到的会话行、消息行与调用行均为 agent 的形状。
+H5 只持有当前显示用的消息，不缓存完整历史；发送时只提交本轮输入，重生成时省略 `messages`；新会话先 `session.create` 取得 `id`（自动选择的由 `routed` 事件给出），回复正文取结果的 `content` 字段。重开会话用 `session.trajectory`，读到的会话行、消息行与调用行均为 agent 的形状，消息行保留 `id` 供重生成分叉。
 
 ### 模式切换
 

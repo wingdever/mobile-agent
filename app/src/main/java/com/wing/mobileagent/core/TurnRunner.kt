@@ -42,6 +42,7 @@ class TurnRunner(
         now: Long,
         emit: (RpcEvent) -> Unit,
         routeId: Long? = null,
+        resumeTail: Boolean = false,
     ): JsonObject {
         val binding = if (profile.usesFiles()) store.binding(session) else null
 
@@ -55,22 +56,23 @@ class TurnRunner(
             return reply(tr("访问设备目录文件需要「所有文件访问权限」。请到「设置 › 文件 › 设备目录」页面，按引导点「去开启」授予该权限后再使用。", "Device folders need the \"All files access\" permission. Go to Settings › Files › Device folders and tap \"Turn on\" to grant it, then try again."))
         }
 
-        val turnId = store.startTurn(sessionId, now)
-        var stepId = store.startStep(turnId, 0, now)
-        routeId?.let { store.linkRoute(it, stepId) }
-        // 系统提示词首轮由 profile 组装并随会话持久化（取第一条），UI 回放能读到；
-        // 模型请求也从 surface 回放它。绑定目录时追加工作目录说明。
-        if (store.systemPrompt(sessionId) == null) {
-            val prompt = prompts.sessionPrompt(profile, binding?.name)
-            if (prompt.isNotEmpty()) store.addMessage(stepId, "system", prompt, now)
+        val group = store.startGroup(sessionId)
+        if (!resumeTail) {
+            // 系统提示词首轮由 profile 组装并随会话持久化（取第一条），UI 回放能读到；
+            // 模型请求也从 surface 回放它。绑定目录时追加工作目录说明。
+            if (store.systemPrompt(sessionId) == null) {
+                val prompt = prompts.sessionPrompt(profile, binding?.name)
+                if (prompt.isNotEmpty()) store.append(sessionId, group, "system", prompt, now)
+            }
+            // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
+            store.systemPrompt(sessionId)?.let { prompt ->
+                emit(RpcEvent("system-prompt", buildJsonObject { put("content", prompt) }))
+            }
+            val first = store.append(sessionId, group, "user", text, now)
+            routeId?.let { store.linkRoute(it, first.stepId!!) }
         }
-        // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。
-        store.systemPrompt(sessionId)?.let { prompt ->
-            emit(RpcEvent("system-prompt", buildJsonObject { put("content", prompt) }))
-        }
-        store.addMessage(stepId, "user", text, now)
 
-        // 历史从本地 surface 回放；调用方只提供本轮输入。
+        // 历史从本地消息链回放；调用方只提供本轮输入（重生成时尾巴已是用户输入）。
         val requestMessages = store.surface(sessionId).toMutableList()
 
         // 本轮参数优先，缺省取 profile 的默认模型与 effort。
@@ -101,14 +103,13 @@ class TurnRunner(
 
         try {
             // step 生命周期事件：前端据此把同一 turn 内每步渲染成独立节点。
-            emit(RpcEvent("step-start", buildJsonObject { put("seq", 0) }))
+            emit(RpcEvent("step-start", buildJsonObject { put("seq", group.stepSeq) }))
             var reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning, onDelta = ::onToken)
-            var stepSeq = 0
             var toolsUsed = 0
 
-            emitStats(emit, stepSeq, reply)
-            while (reply.toolCalls.isNotEmpty() && stepSeq < MAX_TOOL_STEPS) {
-                store.addReply(stepId, reply, now)
+            emitStats(emit, group.stepSeq, reply)
+            while (reply.toolCalls.isNotEmpty() && group.stepSeq < MAX_TOOL_STEPS) {
+                store.append(sessionId, group, "assistant", reply.text, now, thought = reply.reasoning, reply = reply)
                 partialText.setLength(0)
                 partialThought.setLength(0)
                 owedCalls.addAll(reply.toolCalls.map { it.id })
@@ -134,32 +135,30 @@ class TurnRunner(
                         put("content", result)
                     }))
                     requestMessages.add(ModelMessages.tool(call.id, result))
-                    store.addMessage(stepId, "tool", result, System.currentTimeMillis(), toolCallId = call.id)
+                    store.append(sessionId, group, "tool", result, System.currentTimeMillis(), toolCallId = call.id)
                     owedCalls.remove(call.id)
                 }
                 // 本步的工具调用与结果已全部产出，标记该步完成。
-                emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
-                stepSeq += 1
-                stepId = store.startStep(turnId, stepSeq, System.currentTimeMillis())
-                emit(RpcEvent("step-start", buildJsonObject { put("seq", stepSeq) }))
+                emit(RpcEvent("step-done", buildJsonObject { put("seq", group.stepSeq) }))
+                store.nextGroup(group)
+                emit(RpcEvent("step-start", buildJsonObject { put("seq", group.stepSeq) }))
                 // 后续轮次仍传工具规格：模型可能继续发起工具调用（agent 每步都带 toolDefs）。
                 reply = llm.streamChat(target, requestMessages, specs, effort = effort, onReasoning = ::onReasoning, onDelta = ::onToken)
-                emitStats(emit, stepSeq, reply)
+                emitStats(emit, group.stepSeq, reply)
             }
 
-            store.addReply(stepId, reply, System.currentTimeMillis(), withCalls = false)
+            store.append(sessionId, group, "assistant", reply.text, System.currentTimeMillis(), thought = reply.reasoning, reply = reply, withCalls = false)
             partialText.setLength(0) // saved: a late stop must not save it twice
             partialThought.setLength(0)
-            emit(RpcEvent("step-done", buildJsonObject { put("seq", stepSeq) }))
+            emit(RpcEvent("step-done", buildJsonObject { put("seq", group.stepSeq) }))
             val reason = if (reply.toolCalls.isNotEmpty()) "max-steps" else "no-tool-calls"
-            emit(turnEnd("succeeded", reason, stepSeq + 1, toolsUsed, now))
-            store.finishTurn(turnId, sessionId, "done", System.currentTimeMillis())
+            emit(turnEnd("succeeded", reason, group.stepSeq + 1, toolsUsed, now))
             return reply(reply.text)
         } catch (e: CancellationException) {
             // Stopped by the user (chat.stop) or the app going away: keep what was
-            // said, owe no tool results, and close the turn as stopped.
+            // said and give owed calls a stand-in result.
             withContext(NonCancellable) {
-                store.saveStopped(stepId, turnId, sessionId, partialText.toString(), partialThought.toString(), owedCalls)
+                store.saveStopped(sessionId, group, partialText.toString(), partialThought.toString(), owedCalls)
             }
             emit(turnEnd("succeeded", "interrupted", null, null, now))
             return buildJsonObject {

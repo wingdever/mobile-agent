@@ -418,7 +418,7 @@
             }
             return true;
           }).map(function (m) {
-            var item = { role: m.role, content: cleanText(m.content), thought: cleanText(m.thought), step: stepIndex };
+            var item = { id: m.id, role: m.role, content: cleanText(m.content), thought: cleanText(m.thought), step: stepIndex };
             if (m.role === "assistant") {
               if (m.think_ms != null) item.thinkMs = Number(m.think_ms);
               if (m.usage) item.usage = m.usage;

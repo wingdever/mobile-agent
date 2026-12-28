@@ -1,8 +1,8 @@
 {
   "formatVersion": 1,
   "database": {
-    "version": 19,
-    "identityHash": "01077d6541891da6a07a373b902c71c7",
+    "version": 20,
+    "identityHash": "ac4fb74b91cf03f61866560aa786583f",
     "entities": [
       {
         "tableName": "workspaces",
@@ -60,7 +60,7 @@
       },
       {
         "tableName": "sessions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `model` TEXT, `workspaceId` INTEGER, `agentKind` TEXT NOT NULL DEFAULT 'chat', `profileSnapshot` TEXT, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `model` TEXT, `tailMessageId` INTEGER, `workspaceId` INTEGER, `agentKind` TEXT NOT NULL DEFAULT 'chat', `profileSnapshot` TEXT, `discardedAt` INTEGER, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -81,6 +81,12 @@
             "notNull": false
           },
           {
+            "fieldPath": "tailMessageId",
+            "columnName": "tailMessageId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
             "fieldPath": "workspaceId",
             "columnName": "workspaceId",
             "affinity": "INTEGER",
@@ -97,6 +103,12 @@
             "fieldPath": "profileSnapshot",
             "columnName": "profileSnapshot",
             "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "discardedAt",
+            "columnName": "discardedAt",
+            "affinity": "INTEGER",
             "notNull": false
           },
           {
@@ -128,8 +140,8 @@
         "foreignKeys": []
       },
       {
-        "tableName": "turns",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sessionId` INTEGER NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, FOREIGN KEY(`sessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "messages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `prevMessageId` INTEGER, `turnId` INTEGER, `stepId` INTEGER, `turnSeq` INTEGER NOT NULL, `stepSeq` INTEGER NOT NULL, `role` TEXT NOT NULL, `content` TEXT NOT NULL, `toolCallId` TEXT, `thought` TEXT, `createdAt` INTEGER NOT NULL, `thinkMs` INTEGER, `inputTokens` INTEGER, `outputTokens` INTEGER, `reasoningTokens` INTEGER, `cachedTokens` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -138,146 +150,32 @@
             "notNull": true
           },
           {
-            "fieldPath": "sessionId",
-            "columnName": "sessionId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "status",
-            "columnName": "status",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "startedAt",
-            "columnName": "startedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "endedAt",
-            "columnName": "endedAt",
+            "fieldPath": "prevMessageId",
+            "columnName": "prevMessageId",
             "affinity": "INTEGER",
             "notNull": false
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_turns_sessionId",
-            "unique": false,
-            "columnNames": [
-              "sessionId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_turns_sessionId` ON `${TABLE_NAME}` (`sessionId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "sessions",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "sessionId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "steps",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `turnId` INTEGER NOT NULL, `seq` INTEGER NOT NULL, `status` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, FOREIGN KEY(`turnId`) REFERENCES `turns`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
           },
           {
             "fieldPath": "turnId",
             "columnName": "turnId",
             "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "seq",
-            "columnName": "seq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "status",
-            "columnName": "status",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "startedAt",
-            "columnName": "startedAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "endedAt",
-            "columnName": "endedAt",
-            "affinity": "INTEGER",
             "notNull": false
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": true,
-          "columnNames": [
-            "id"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_steps_turnId",
-            "unique": false,
-            "columnNames": [
-              "turnId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_steps_turnId` ON `${TABLE_NAME}` (`turnId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "turns",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "turnId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "messages",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `stepId` INTEGER NOT NULL, `role` TEXT NOT NULL, `content` TEXT NOT NULL, `toolCallId` TEXT, `thought` TEXT, `createdAt` INTEGER NOT NULL, `thinkMs` INTEGER, `inputTokens` INTEGER, `outputTokens` INTEGER, `reasoningTokens` INTEGER, `cachedTokens` INTEGER, FOREIGN KEY(`stepId`) REFERENCES `steps`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "id",
-            "columnName": "id",
-            "affinity": "INTEGER",
-            "notNull": true
           },
           {
             "fieldPath": "stepId",
             "columnName": "stepId",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "turnSeq",
+            "columnName": "turnSeq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stepSeq",
+            "columnName": "stepSeq",
             "affinity": "INTEGER",
             "notNull": true
           },
@@ -350,6 +248,24 @@
         },
         "indices": [
           {
+            "name": "index_messages_prevMessageId",
+            "unique": false,
+            "columnNames": [
+              "prevMessageId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_messages_prevMessageId` ON `${TABLE_NAME}` (`prevMessageId`)"
+          },
+          {
+            "name": "index_messages_turnId",
+            "unique": false,
+            "columnNames": [
+              "turnId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_messages_turnId` ON `${TABLE_NAME}` (`turnId`)"
+          },
+          {
             "name": "index_messages_stepId",
             "unique": false,
             "columnNames": [
@@ -359,19 +275,45 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_messages_stepId` ON `${TABLE_NAME}` (`stepId`)"
           }
         ],
-        "foreignKeys": [
+        "foreignKeys": []
+      },
+      {
+        "tableName": "compaction_anchors",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `coversUntilMessageId` INTEGER NOT NULL, `summary` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+        "fields": [
           {
-            "table": "steps",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "stepId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "coversUntilMessageId",
+            "columnName": "coversUntilMessageId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
           }
-        ]
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
       },
       {
         "tableName": "calls",
@@ -770,77 +712,6 @@
             "onUpdate": "NO ACTION",
             "columns": [
               "sessionId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          }
-        ]
-      },
-      {
-        "tableName": "session_forks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`childSessionId` INTEGER NOT NULL, `parentSessionId` INTEGER NOT NULL, `parentBoundarySeq` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`childSessionId`), FOREIGN KEY(`childSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`parentSessionId`) REFERENCES `sessions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
-        "fields": [
-          {
-            "fieldPath": "childSessionId",
-            "columnName": "childSessionId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "parentSessionId",
-            "columnName": "parentSessionId",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "parentBoundarySeq",
-            "columnName": "parentBoundarySeq",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "createdAt",
-            "columnName": "createdAt",
-            "affinity": "INTEGER",
-            "notNull": true
-          }
-        ],
-        "primaryKey": {
-          "autoGenerate": false,
-          "columnNames": [
-            "childSessionId"
-          ]
-        },
-        "indices": [
-          {
-            "name": "index_session_forks_parentSessionId",
-            "unique": false,
-            "columnNames": [
-              "parentSessionId"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_forks_parentSessionId` ON `${TABLE_NAME}` (`parentSessionId`)"
-          }
-        ],
-        "foreignKeys": [
-          {
-            "table": "sessions",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "childSessionId"
-            ],
-            "referencedColumns": [
-              "id"
-            ]
-          },
-          {
-            "table": "sessions",
-            "onDelete": "CASCADE",
-            "onUpdate": "NO ACTION",
-            "columns": [
-              "parentSessionId"
             ],
             "referencedColumns": [
               "id"
@@ -1599,7 +1470,7 @@
     "views": [],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '01077d6541891da6a07a373b902c71c7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ac4fb74b91cf03f61866560aa786583f')"
     ]
   }
 }

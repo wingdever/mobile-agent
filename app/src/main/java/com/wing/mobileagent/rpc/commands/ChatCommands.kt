@@ -22,7 +22,10 @@ val CHAT_SEND_PARAMS = setOf("messages", "sessionId", "model", "effort", "agentI
 /** Conversations: chat.*, session.*, message.*, routes, the trash view and UI commands. */
 fun RpcRegistry.defineChatCommands(core: AgentCore, trash: SessionTrash) {
     define("chat.send", CHAT_SEND_PARAMS, check = {
-        require(it["messages"] is JsonArray) { tr("messages 必须是数组", "messages must be an array") }
+        require(it["messages"] == null || it["messages"] is JsonArray) { tr("messages 必须是数组", "messages must be an array") }
+        require(it["messages"] != null || it.long("sessionId") != null) {
+            tr("messages 与 sessionId 不能同时为空", "messages and sessionId cannot both be empty")
+        }
     }) { params, emit -> core.chat(params, emit) }
 
     define("ui.command", setOf("text")) { params, emit -> core.command(params.string("text").orEmpty(), emit) }
@@ -43,10 +46,14 @@ fun RpcRegistry.defineChatCommands(core: AgentCore, trash: SessionTrash) {
             p.string("workspace_path"),
         )
     }
-    define("session.fork", setOf("session_id", "sessionId", "boundary")) { params, _ ->
-        val id = params.long("session_id") ?: params.long("sessionId")
-            ?: throw IllegalArgumentException(tr("session_id 不能为空", "session_id is required"))
-        core.forkSession(id, params["boundary"]?.jsonPrimitive?.content)
+    define("session.branch", setOf("session_id", "from_message_id")) { params, _ ->
+        val id = params.long("session_id") ?: throw IllegalArgumentException(tr("session_id 不能为空", "session_id is required"))
+        val from = params.long("from_message_id") ?: throw IllegalArgumentException(tr("from_message_id 不能为空", "from_message_id is required"))
+        core.branchSession(id, from)
+    }
+    define("session.discard", setOf("session_id")) { params, _ ->
+        val id = params.long("session_id") ?: throw IllegalArgumentException(tr("session_id 不能为空", "session_id is required"))
+        core.discardSession(id)
     }
     // Agent's session.delete: to the trash by default, for good with hard.
     define("session.delete", setOf("payload")) { params, _ ->
@@ -63,8 +70,11 @@ fun RpcRegistry.defineChatCommands(core: AgentCore, trash: SessionTrash) {
         buildJsonObject { put("restored", trash.restore(listOf(idOf(payload(params))))) }
     }
 
-    define("message.list", setOf("step_id"), check = { requireParam(it, "step_id") }) { params, _ ->
-        core.listMessages(params.long("step_id") ?: throw IllegalArgumentException(tr("step_id 不能为空", "step_id is required")))
+    define("message.list", setOf("step_id", "session_id"), check = { requireParam(it, "step_id") }) { params, _ ->
+        core.listMessages(
+            params.long("step_id") ?: throw IllegalArgumentException(tr("step_id 不能为空", "step_id is required")),
+            params.long("session_id"),
+        )
     }
 
     define("route.recent", setOf("limit")) { params, _ -> core.recentRoutes(params.long("limit")?.toInt() ?: 30) }

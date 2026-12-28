@@ -25,6 +25,7 @@
     messages: [],
     busy: false,
     stopped: false,
+    resumeTail: false,
     pendingPerm: null,
     currentItem: null,
     actionTargetId: null,

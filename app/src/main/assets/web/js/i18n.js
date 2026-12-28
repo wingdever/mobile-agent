@@ -948,6 +948,9 @@
     "正在连接…": "Connecting…",
     "（回车重新连接）": "(press Enter to reconnect)",
     "[会话已结束，回车重新连接]": "[session ended, press Enter to reconnect]",
+    "确认执行": "Confirm",
+    "已取消": "Cancelled",
+    "没有可用的智能体，请检查与电脑的连接": "No agents available; check the connection to the computer",
   };
 
   var DICTS = { en: EN };

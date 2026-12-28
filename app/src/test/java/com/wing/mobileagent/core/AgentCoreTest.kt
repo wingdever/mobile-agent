@@ -116,8 +116,9 @@ class AgentCoreTest {
         assertEquals("main", session.agentKind)
         assertEquals(listOf("user", "assistant"), dao.messages.map { it.role })
         assertEquals(12, dao.messages.last().inputTokens)
-        assertEquals(listOf("done"), dao.turns.map { it.status })
-        assertEquals(listOf("done"), dao.steps.map { it.status })
+        assertEquals(session.tailMessageId, dao.messages.last().id)
+        assertEquals(1, dao.messages[0].turnSeq)
+        assertEquals(dao.messages[0].id, dao.messages[0].turnId)
     }
 
     @Test fun aToolTurnThenAFollowUpReplaysEverything() {
@@ -142,9 +143,10 @@ class AgentCoreTest {
         assertEquals(listOf("system", "user", "assistant", "tool"), r2.roles())
         assertEquals("memory_save", r2.messages()[2]["tool_calls"]!!.jsonArray[0].jsonObject["function"]!!.jsonObject.str("name"))
         assertEquals("c1", r2.messages()[3].str("tool_call_id"))
-        // Stored: two steps; the call is kept with its assistant message.
-        assertEquals(2, dao.steps.size)
+        // Stored: two steps, marked on the messages; the call rides on its assistant message.
+        assertEquals(2, dao.messages.map { it.stepId }.distinct().size)
         assertEquals(listOf("memory_save"), dao.calls.map { it.name })
+        assertEquals(dao.messages.first { it.role == "assistant" }.id, dao.calls.single().replyId)
 
         // A follow-up replays the whole conversation from the database.
         model.reply(text("你好，小王"))
@@ -156,6 +158,32 @@ class AgentCoreTest {
         // The stored system prompt itself stays as it was first written (no memory in it).
         assertTrue(!dao.messages.first { it.role == "system" }.content.contains("用户叫小王"))
         assertEquals(1, dao.messages.count { it.role == "system" })
+    }
+
+    @Test fun regenerateReusesTheLastUserAndLeavesOnlyTheNewTailListed() = runBlocking {
+        model.reply(text("old"))
+        model.reply(text("new"))
+        val core = core()
+        val first = send(core, "hi", events = mutableListOf())
+        val oldSession = dao.sessions.single().id
+        val lastUser = dao.messages.last { it.role == "user" }.id
+        assertEquals("old", first.str("content"))
+
+        core.discardSession(oldSession)
+        val child = core.branchSession(oldSession, lastUser).long("id")!!
+        val regenerated = core.chat(buildJsonObject { put("sessionId", child) }) { }
+        assertEquals("new", regenerated.str("content"))
+        assertEquals(lastUser, regenerated.long("last_user_message_id"))
+        assertEquals(dao.messages.last().id, regenerated.long("tail_message_id"))
+
+        // The model sees one user message, not the old reply or a duplicated user.
+        assertEquals(listOf("user"), model.requests[1].roles())
+        assertEquals("hi", model.requests[1].messages().last().str("content"))
+        assertEquals(listOf(child), core.listSessions().map { it.jsonObject.long("id") })
+        assertEquals(listOf("hi", "new"), core.trajectory(child).jsonArray
+            .flatMap { it.jsonObject["steps"]!!.jsonArray }
+            .flatMap { it.jsonObject["messages"]!!.jsonArray }
+            .map { it.jsonObject.str("content") })
     }
 
     @Test fun searchOnAddsTheWebToolsAndHint() {
@@ -183,7 +211,8 @@ class AgentCoreTest {
         assertTrue("stop completes the turn: $result", events.any { it.type == "turn-end" && it.payload.str("reason") == "interrupted" })
         assertEquals(listOf("user", "assistant"), dao.messages.map { it.role })
         assertEquals("半句", dao.messages.last().content)
-        assertEquals(listOf("stopped"), dao.turns.map { it.status })
+        assertEquals("assistant", dao.messages.last().role)
+        assertEquals(dao.sessions.single().tailMessageId, dao.messages.last().id)
     }
 
     // ---- helpers ----

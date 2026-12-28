@@ -11,18 +11,21 @@
     for (var i = state.messages.length - 1; i >= 0; i--) {
       if (state.messages[i].role === "user") { lastUser = state.messages[i]; at = i; break; }
     }
-    if (!lastUser || !state.sessionId) return;
-    // Derive a branch before the last user message, then send that same input
-    // there: the model sees the prior turns without the old reply, while the
-    // parent session and its reply stay intact.
-    call("session.fork", { session_id: state.sessionId, boundary: "before-last-user" }).then(function (row) {
+    if (!lastUser || !state.sessionId || lastUser.id == null) return;
+    // Discard the old tail, branch from the reused user message, then resume
+    // generation on that tail without sending the user input again.
+    state.resumeTail = true;
+    call("session.discard", { session_id: state.sessionId }).then(function () {
+      return call("session.branch", { session_id: state.sessionId, from_message_id: lastUser.id });
+    }).then(function (row) {
       state.pendingAgentSwitch = "";
       state.sessionId = Number(row.id);
-      state.messages = state.messages.slice(0, at);
-      $("input-textarea").value = lastUser.content;
-      App.updateComposerFromInput();
+      state.messages = state.messages.slice(0, at + 1);
       send();
-    }).catch(showError);
+    }).catch(function (error) {
+      state.resumeTail = false;
+      showError(error);
+    });
   }
 
   function send() {
@@ -66,7 +69,7 @@
       App.syncDataPageButton();
       App.syncAgentChip();
     }
-    var text = $("input-textarea").value.trim();
+    var text = state.resumeTail ? "" : $("input-textarea").value.trim();
     if (!state.sessionId && !state.messages.length) {
       var mention = /^@(\S+)\s+([\s\S]+)$/.exec(text);
       var target = mention && App.findAgent(mention[1]);
@@ -75,7 +78,7 @@
         text = mention[2].trim();
       }
     }
-    if (!text || /^@\S*$/.test(text) && App.currentMention() != null) return;
+    if (!state.resumeTail && (!text || /^@\S*$/.test(text) && App.currentMention() != null)) return;
     if (!state.sessionId && !state.messages.length && state.agentKind === "operator") {
       // Not a conversation: run it on the screen, then leave a fresh composer.
       $("input-textarea").value = "";
@@ -99,8 +102,8 @@
     // 一个新 turn 以 user 消息开始：轮号 = 已有 user 消息数 + 1。
     var userCount = 0;
     state.messages.forEach(function (m) { if (m.role === "user") userCount++; });
-    state.currentTurn = userCount + 1;
-    state.messages.push({ role: "user", content: text });
+    state.currentTurn = userCount + (state.resumeTail ? 0 : 1);
+    if (!state.resumeTail) state.messages.push({ role: "user", content: text });
     var assistant = { role: "assistant", step: 0, content: "", thought: "", toolCalls: [] };
     state.messages.push(assistant);
     state.currentStepSeq = 0;
@@ -114,7 +117,7 @@
     }
     // chat.send takes agent's parameters; this app's own (search, uiCommands)
     // only go where the runtime lists them (control.catalog).
-    var params = { messages: [{ role: "user", content: text }] };
+    var params = state.resumeTail ? {} : { messages: [{ role: "user", content: text }] };
     var folder = "";
     if (state.sessionId) params.sessionId = state.sessionId;
     else if (state.pendingWorkspacePath) {
@@ -258,6 +261,15 @@
       assistant.content += deltaText(event.delta);
       App.scheduleRender();
     }, callId); }).then(function (result) {
+      if (result && result.last_user_message_id != null) {
+        for (var u = state.messages.length - 1; u >= 0; u--) {
+          if (state.messages[u].role === "user") { state.messages[u].id = result.last_user_message_id; break; }
+        }
+      }
+      if (result && result.tail_message_id != null) {
+        var tail = state.messages[state.messages.length - 1];
+        if (tail && tail.role === "assistant") tail.id = result.tail_message_id;
+      }
       if (result && result.uiCommand) {
         // Routed to the UI assistant: no conversation was made. Clear the
         // composer back to fresh and run the text once the send is over.
@@ -313,6 +325,7 @@
       }
       state.busy = false;
       state.stopped = false;
+      state.resumeTail = false;
       App.stopTicker();
       App.syncSendButton();
       App.renderMessages();

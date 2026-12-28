@@ -49,6 +49,10 @@ class AgentCore(
     suspend fun chat(params: JsonObject, emit: (RpcEvent) -> Unit): JsonObject {
         val now = System.currentTimeMillis()
         val text = openingText(params)
+        val sessionId = params.long("sessionId")
+        require(text != null || sessionId != null) {
+            tr("messages 与 sessionId 不能同时为空", "messages and sessionId cannot both be empty")
+        }
         var agentId = params.string("agentId")
         // "auto" (only when the user picks 自动选择): the router picks the agent for
         // a new conversation from its first message; the session then belongs to
@@ -57,7 +61,7 @@ class AgentCore(
         // so a send without sessionId never carries a folder.
         // uiCommands: the app's own composer, which can run a UI command instead.
         val uiCommands = params.string("uiCommands") == "true"
-        val route = if (params.long("sessionId") == null && agentId == AUTO) {
+        val route = if (text != null && sessionId == null && agentId == AUTO) {
             router.route(text, withOperator = uiCommands)
         } else null
         if (route?.profile?.id == OPERATOR) {
@@ -70,11 +74,10 @@ class AgentCore(
             }
         }
         agentId = route?.profile?.id ?: if (agentId == AUTO) ProfileRegistry.MAIN else agentId
-        val sessionId = params.long("sessionId")
-            ?: newSession(text, agentId, null, now)
+        val activeSessionId = sessionId ?: newSession(text.orEmpty(), agentId, null, now)
         val routeId = route?.let { r ->
             val id = dao.insertRoute(RouteEntity(
-                sessionId = sessionId,
+                sessionId = activeSessionId,
                 text = r.text,
                 agentId = r.profile.id,
                 reason = r.reason,
@@ -87,15 +90,23 @@ class AgentCore(
             // The new conversation's id comes with the decision, so the UI can go there now.
             emit(RpcEvent("routed", buildJsonObject {
                 routeJson(r.profile.id, r.profile.name, r.reason, r.routed, null).forEach { (k, v) -> put(k, v) }
-                put("sessionId", sessionId)
+                put("sessionId", activeSessionId)
             }))
             id
         }
-        val session = dao.getSession(sessionId)
-        require(session?.deletedAt == null) { tr("该对话已在回收站中，请先在 设置 › 回收站 恢复", "This chat is in the trash; restore it first under Settings › Trash") }
+        val session = dao.getSession(activeSessionId)
+        require(session != null && session.deletedAt == null && session.discardedAt == null) {
+            tr("该对话已在回收站中或已废弃，请先在 设置 › 回收站 恢复", "This chat is in the trash or discarded; restore it first under Settings › Trash")
+        }
         val profile = profileOf(session)
-        return withContext(ProfilePermissions(profile.permissions) + CurrentSession(sessionId)) {
-            turns.run(params, sessionId, session, profile, text, now, emit, routeId)
+        val result = withContext(ProfilePermissions(profile.permissions) + CurrentSession(activeSessionId)) {
+            turns.run(params, activeSessionId, session, profile, text.orEmpty(), now, emit, routeId, resumeTail = text == null)
+        }
+        val (tailMessageId, lastUserMessageId) = store.tailInfo(activeSessionId)
+        return buildJsonObject {
+            result.forEach { (k, v) -> put(k, v) }
+            tailMessageId?.let { put("tail_message_id", it) }
+            lastUserMessageId?.let { put("last_user_message_id", it) }
         }
     }
 
@@ -149,14 +160,12 @@ class AgentCore(
         }
     }
 
-    private fun openingText(params: JsonObject): String {
-        val incoming = (params["messages"] as? JsonArray)
-            ?.mapNotNull { it as? JsonObject }
-            ?: throw IllegalArgumentException(tr("messages 不能为空", "messages cannot be empty"))
-        val opening = incoming.lastOrNull()
-            ?.takeIf { it.string("role") == "user" }
+    /** Null means a resumed tail: the user's message is already the tail node. */
+    private fun openingText(params: JsonObject): String? {
+        val incoming = params["messages"] as? JsonArray ?: return null
+        val opening = incoming.lastOrNull()?.takeIf { it is JsonObject && it.string("role") == "user" }
             ?: throw IllegalArgumentException(tr("最后一条消息必须是 user", "the last message must be from the user"))
-        return opening.string("content").orEmpty()
+        return (opening as JsonObject).string("content").orEmpty()
     }
 
     // Snapshot first, as agent does; sessions from before profiles resolve
@@ -185,9 +194,13 @@ class AgentCore(
         return store.sessionRow(dao.getSession(id)!!)
     }
 
-    /** session.fork: derive a child session from a parent's history boundary. */
-    suspend fun forkSession(sessionId: Long, boundary: String?): JsonObject =
-        store.forkSession(sessionId, boundary)
+    /** session.branch: derive a new tail from an existing message. */
+    suspend fun branchSession(sessionId: Long, fromMessageId: Long): JsonObject =
+        store.branchSession(sessionId, fromMessageId)
+
+    /** session.discard: mark a tail as superseded. */
+    suspend fun discardSession(sessionId: Long): JsonObject =
+        store.discardSession(sessionId)
 
     suspend fun listSessions(workspacePath: String? = null, includeDeleted: Boolean = false): JsonArray =
         store.listSessions(workspacePath, includeDeleted)
@@ -198,7 +211,7 @@ class AgentCore(
 
     suspend fun renameSession(sessionId: Long, title: String): JsonObject = store.renameSession(sessionId, title)
 
-    suspend fun listMessages(stepId: Long): JsonArray = store.listMessages(stepId)
+    suspend fun listMessages(stepId: Long, sessionId: Long? = null): JsonArray = store.listMessages(stepId, sessionId)
 
     fun modelCapabilities(providerName: String?, modelName: String): JsonObject {
         val candidates = providers.listLlm()

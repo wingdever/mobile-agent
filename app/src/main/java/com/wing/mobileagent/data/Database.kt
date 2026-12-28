@@ -22,11 +22,15 @@ data class SessionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val model: String?,
+    /** The message this tail currently ends at; null until the first message. */
+    val tailMessageId: Long? = null,
     val workspaceId: Long? = null,
     // Agent Profile id ("chat" in sessions created before profiles = main).
     @ColumnInfo(defaultValue = "chat") val agentKind: String = "chat",
     // AgentProfile JSON frozen at creation; null for sessions before version 9.
     val profileSnapshot: String? = null,
+    /** Set when this tail is superseded by a branch; orthogonal to the trash. */
+    val discardedAt: Long? = null,
     // Set when moved to the trash (回收站); null = live. Purged after TRASH_DAYS.
     val deletedAt: Long? = null,
     val createdAt: Long,
@@ -315,77 +319,34 @@ data class RouteEntity(
 )
 
 /**
- * A session derived from a parent's history boundary. The child stores no copy
- * of the parent's rows: surface replays the parent up to parentBoundarySeq
- * (the parent's message id at the fork point) and freezes it.
+ * A summary that replaces the history up to [coversUntilMessageId] in model
+ * replays. The original messages stay in the chain and remain traceable.
  */
-@Entity(
-    tableName = "session_forks",
-    foreignKeys = [
-        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["childSessionId"], onDelete = ForeignKey.CASCADE),
-        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["parentSessionId"], onDelete = ForeignKey.CASCADE),
-    ],
-    indices = [Index("parentSessionId")],
-)
-data class SessionForkEntity(
-    @PrimaryKey val childSessionId: Long,
-    val parentSessionId: Long,
-    val parentBoundarySeq: Long,
+@Entity(tableName = "compaction_anchors")
+data class CompactionAnchorEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val coversUntilMessageId: Long,
+    val summary: String,
     val createdAt: Long,
 )
 
-@Entity(
-    tableName = "turns",
-    foreignKeys = [ForeignKey(
-        entity = SessionEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["sessionId"],
-        onDelete = ForeignKey.CASCADE,
-    )],
-    indices = [Index("sessionId")],
-)
-data class TurnEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val sessionId: Long,
-    val status: String,
-    val startedAt: Long,
-    val endedAt: Long? = null,
-)
-
-@Entity(
-    tableName = "steps",
-    foreignKeys = [ForeignKey(
-        entity = TurnEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["turnId"],
-        onDelete = ForeignKey.CASCADE,
-    )],
-    indices = [Index("turnId")],
-)
-data class StepEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val turnId: Long,
-    val seq: Int = 0,
-    val status: String = "running",
-    val startedAt: Long,
-    val endedAt: Long? = null,
-)
-
+/**
+ * One node of the conversation's message chain. [prevMessageId] links it to
+ * the previous node; sharing a prefix means several messages point at the same
+ * predecessor. [turnId] and [stepId] are grouping markers, not foreign keys:
+ * they carry the id of the first message in the group.
+ */
 @Entity(
     tableName = "messages",
-    foreignKeys = [
-        ForeignKey(
-            entity = StepEntity::class,
-            parentColumns = ["id"],
-            childColumns = ["stepId"],
-            onDelete = ForeignKey.CASCADE,
-        ),
-    ],
-    indices = [Index("stepId")],
+    indices = [Index("prevMessageId"), Index("turnId"), Index("stepId")],
 )
 data class MessageEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val stepId: Long,
+    val prevMessageId: Long? = null,
+    val turnId: Long? = null,
+    val stepId: Long? = null,
+    val turnSeq: Int = 0,
+    val stepSeq: Int = 0,
     val role: String,
     val content: String,
     val toolCallId: String? = null,
@@ -418,16 +379,16 @@ data class CallEntity(
     val arguments: String,
 )
 
-/** Chats: sessions (and their trash), workspaces, turns, steps, messages, calls, routes, session forks. */
+/** Chats: session tails, the message chain, compaction anchors, calls, routes and workspaces. */
 @Dao
 interface ChatDao {
     @Insert
     suspend fun insertSession(session: SessionEntity): Long
 
-    @Query("SELECT * FROM sessions WHERE deletedAt IS NULL ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM sessions WHERE deletedAt IS NULL AND discardedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessions(): List<SessionEntity>
 
-    @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId AND deletedAt IS NULL ORDER BY updatedAt DESC")
+    @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId AND deletedAt IS NULL AND discardedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessionsByWorkspace(workspaceId: Long): List<SessionEntity>
 
     @Query("SELECT * FROM sessions WHERE id = :id")
@@ -459,67 +420,28 @@ interface ChatDao {
     suspend fun purgeTrash(before: Long): Int
 
     @Insert
-    suspend fun insertFork(fork: SessionForkEntity)
-
-    @Query("SELECT * FROM session_forks WHERE childSessionId = :childId")
-    suspend fun getFork(childId: Long): SessionForkEntity?
-
-    @Query(
-        "SELECT MAX(m.id) FROM messages m " +
-            "JOIN steps s ON s.id = m.stepId " +
-            "JOIN turns t ON t.id = s.turnId " +
-            "WHERE t.sessionId = :sessionId AND t.status != 'running'",
-    )
-    suspend fun maxCompletedMessageId(sessionId: Long): Long?
-
-    @Insert
-    suspend fun insertTurn(turn: TurnEntity): Long
-
-    @Query("UPDATE turns SET status = :status, endedAt = :endedAt WHERE id = :id")
-    suspend fun finishTurn(id: Long, status: String, endedAt: Long)
-
-    @Insert
-    suspend fun insertStep(step: StepEntity): Long
-
-    @Query("UPDATE steps SET status = :status, endedAt = :endedAt WHERE id = :id")
-    suspend fun finishStep(id: Long, status: String, endedAt: Long)
-
-    @Query("SELECT id FROM steps WHERE turnId = :turnId ORDER BY seq ASC")
-    suspend fun listStepIdsByTurn(turnId: Long): List<Long>
-
-    @Query("SELECT * FROM turns WHERE sessionId = :sessionId ORDER BY id ASC")
-    suspend fun listTurns(sessionId: Long): List<TurnEntity>
-
-    @Query("SELECT * FROM steps WHERE turnId = :turnId ORDER BY seq ASC")
-    suspend fun listSteps(turnId: Long): List<StepEntity>
-
-    @Query(
-        "SELECT s.id FROM steps s JOIN turns t ON s.turnId = t.id " +
-            "WHERE t.sessionId = :sessionId ORDER BY s.id ASC",
-    )
-    suspend fun listStepIdsBySession(sessionId: Long): List<Long>
-
-    @Insert
     suspend fun insertMessage(message: MessageEntity): Long
+
+    @Query("SELECT * FROM messages WHERE id = :id")
+    suspend fun getMessage(id: Long): MessageEntity?
+
+    @Update
+    suspend fun updateMessage(message: MessageEntity)
 
     @Query("SELECT * FROM messages WHERE stepId = :stepId ORDER BY id ASC")
     suspend fun listMessagesByStep(stepId: Long): List<MessageEntity>
 
-    @Query(
-        "SELECT m.content FROM messages m JOIN steps s ON m.stepId = s.id " +
-            "JOIN turns t ON s.turnId = t.id WHERE t.sessionId = :sessionId " +
-            "AND m.role = 'system' ORDER BY m.id ASC LIMIT 1",
-    )
-    suspend fun getSystemPrompt(sessionId: Long): String?
+    @Insert
+    suspend fun insertCompactionAnchor(anchor: CompactionAnchorEntity): Long
+
+    @Query("SELECT * FROM compaction_anchors ORDER BY coversUntilMessageId DESC")
+    suspend fun listCompactionAnchors(): List<CompactionAnchorEntity>
 
     @Insert
     suspend fun insertCall(call: CallEntity): Long
 
     @Query("SELECT * FROM calls WHERE replyId = :replyId ORDER BY seq ASC")
     suspend fun listCallsByReply(replyId: Long): List<CallEntity>
-
-    @Query("UPDATE steps SET status = :status, endedAt = :endedAt WHERE turnId = :turnId")
-    suspend fun finishSteps(turnId: Long, status: String, endedAt: Long)
 
     @Insert
     suspend fun insertRoute(route: RouteEntity): Long
@@ -805,8 +727,8 @@ interface ContactDao {
 }
 
 @Database(
-    entities = [WorkspaceEntity::class, SessionEntity::class, TurnEntity::class, StepEntity::class, MessageEntity::class, CallEntity::class, IdeasEntity::class, RecordEntity::class, TodoEntity::class, VoiceRecordEntity::class, RouteEntity::class, SessionForkEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
-    version = 19,
+    entities = [WorkspaceEntity::class, SessionEntity::class, MessageEntity::class, CompactionAnchorEntity::class, CallEntity::class, IdeasEntity::class, RecordEntity::class, TodoEntity::class, VoiceRecordEntity::class, RouteEntity::class, ContactEntity::class, AttestationEntity::class, RelayQueueEntity::class, RelayRouteEntity::class, RelaySeenEntity::class, PublicSlotEntity::class, PublicFollowEntity::class, GroupEntity::class, GroupPostEntity::class, GroupMemberEntity::class, DirectMessageEntity::class],
+    version = 20,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -998,6 +920,46 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** Message chain and compaction anchors (schema 20), as Room creates them. */
+        private val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("PRAGMA foreign_keys=OFF")
+                listOf("calls", "messages", "steps", "turns", "session_forks", "sessions").forEach {
+                    db.execSQL("DROP TABLE IF EXISTS `$it`")
+                }
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sessions` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `title` TEXT NOT NULL, `model` TEXT, " +
+                        "`tailMessageId` INTEGER, `workspaceId` INTEGER, " +
+                        "`agentKind` TEXT NOT NULL DEFAULT 'chat', `profileSnapshot` TEXT, " +
+                        "`discardedAt` INTEGER, `deletedAt` INTEGER, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `messages` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `prevMessageId` INTEGER, " +
+                        "`turnId` INTEGER, `stepId` INTEGER, `turnSeq` INTEGER NOT NULL DEFAULT 0, `stepSeq` INTEGER NOT NULL DEFAULT 0, " +
+                        "`role` TEXT NOT NULL, `content` TEXT NOT NULL, `toolCallId` TEXT, `thought` TEXT, `createdAt` INTEGER NOT NULL, " +
+                        "`thinkMs` INTEGER, `inputTokens` INTEGER, `outputTokens` INTEGER, `reasoningTokens` INTEGER, `cachedTokens` INTEGER)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_prevMessageId` ON `messages` (`prevMessageId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_turnId` ON `messages` (`turnId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_stepId` ON `messages` (`stepId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `compaction_anchors` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `coversUntilMessageId` INTEGER NOT NULL, " +
+                        "`summary` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `calls` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `replyId` INTEGER NOT NULL, `seq` INTEGER NOT NULL, " +
+                        "`callId` TEXT, `name` TEXT NOT NULL, `arguments` TEXT NOT NULL, " +
+                        "FOREIGN KEY(`replyId`) REFERENCES `messages`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_calls_replyId` ON `calls` (`replyId`)")
+                db.execSQL("PRAGMA foreign_keys=ON")
+            }
+        }
+
         /** Todos (schema 17), as Room creates them. */
         private val MIGRATION_16_17 = object : Migration(16, 17) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -1037,7 +999,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "agent.db",
-                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).fallbackToDestructiveMigration().build().also { instance = it }
+                ).addMigrations(MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }
