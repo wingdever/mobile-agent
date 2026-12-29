@@ -6,6 +6,7 @@ import com.wing.mobileagent.data.ChatDao
 import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.MessageEntity
 import com.wing.mobileagent.data.SessionEntity
+import com.wing.mobileagent.data.SessionTrash
 import com.wing.mobileagent.model.AssistantReply
 import com.wing.mobileagent.storage.DeviceStorage
 import kotlinx.serialization.json.JsonArray
@@ -360,7 +361,7 @@ class ConversationStore(
     }
 
     suspend fun deleteSession(sessionId: Long): JsonObject {
-        dao.deleteSession(sessionId)
+        SessionTrash(dao).deleteTree(sessionId)
         return buildJsonObject { put("ok", true) }
     }
 

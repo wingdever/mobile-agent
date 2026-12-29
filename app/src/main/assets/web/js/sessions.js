@@ -511,7 +511,6 @@
     }
     App.syncAgentChip();
     App.renderMentionList();
-    $("input-textarea").focus();
     App.persistUI();
   }
 

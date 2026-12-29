@@ -333,7 +333,6 @@
       $("input-textarea").value = "";
       App.setComposerMode("normal");
       App.autoResizeInput();
-      $("input-textarea").focus();
       return true;
     });
   }

@@ -2,8 +2,10 @@ package com.wing.mobileagent.core
 
 import com.wing.mobileagent.agents.DirProfileStore
 import com.wing.mobileagent.agents.ProfileRegistry
+import com.wing.mobileagent.data.CallEntity
 import com.wing.mobileagent.data.CompactionAnchorEntity
 import com.wing.mobileagent.data.FakeChatDao
+import com.wing.mobileagent.data.SessionTrash
 import com.wing.mobileagent.storage.DeviceStorage
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.int
@@ -106,5 +108,58 @@ class MessageChainTest {
         val (tail, lastUser) = s.tailInfo(session)
         assertEquals(dao.messages.last().id, tail)
         assertEquals(dao.messages.last { it.role == "user" }.id, lastUser)
+    }
+
+    @Test fun hardDeleteRemovesOnlyTailUniqueMessagesCallsAndAnchors() = runBlocking {
+        val dao = FakeChatDao()
+        val s = store(dao)
+        val parent = s.createSession("parent", 1L, null, "main")
+        twoTurns(s, parent)
+        val a1 = dao.messages.first { it.content == "a1" }.id
+        val a2 = dao.messages.first { it.content == "a2" }.id
+        val user2 = dao.messages.last { it.role == "user" }.id
+        dao.insertCall(CallEntity(replyId = a2, seq = 0, name = "tool", arguments = "{}"))
+        dao.insertCompactionAnchor(CompactionAnchorEntity(coversUntilMessageId = a1, summary = "前情摘要", createdAt = 5L))
+        dao.insertCompactionAnchor(CompactionAnchorEntity(coversUntilMessageId = a2, summary = "尾巴摘要", createdAt = 6L))
+
+        s.discardSession(parent)
+        val child = s.branchSession(parent, user2).long("id")!!
+        val group = s.startGroup(child)
+        s.append(child, group, "assistant", "a2-new", 7L)
+        val a2New = dao.messages.last().id
+        dao.insertCall(CallEntity(replyId = a2New, seq = 0, name = "tool", arguments = "{}"))
+
+        s.deleteSession(parent)
+        assertEquals(null, dao.getSession(parent))
+        assertEquals(listOf("q1", "a1", "q2", "a2-new"), dao.messages.map { it.content })
+        assertEquals(listOf("前情摘要", "q2", "a2-new"), s.surface(child).map { it.string("content") })
+        assertEquals(listOf("前情摘要"), dao.anchors.map { it.summary })
+        assertEquals(listOf(a2New), dao.calls.map { it.replyId })
+    }
+
+    @Test fun trashPurgeCleansTailUniqueMessagesAndAnchors() = runBlocking {
+        val dao = FakeChatDao()
+        val s = store(dao)
+        val parent = s.createSession("parent", 1L, null, "main")
+        twoTurns(s, parent)
+        val a2 = dao.messages.first { it.content == "a2" }.id
+        val user2 = dao.messages.last { it.role == "user" }.id
+        dao.insertCompactionAnchor(CompactionAnchorEntity(coversUntilMessageId = a2, summary = "尾巴摘要", createdAt = 5L))
+        val child = s.branchSession(parent, user2).long("id")!!
+        val trash = SessionTrash(dao)
+        trash.trash(listOf(parent), 10L)
+        assertTrue(trash.purge(parent))
+
+        val other = s.createSession("other", 1L, null, "main")
+        val group = s.startGroup(other)
+        s.append(other, group, "user", "solo", 11L)
+        val solo = dao.messages.last().id
+        dao.insertCompactionAnchor(CompactionAnchorEntity(coversUntilMessageId = solo, summary = "独享摘要", createdAt = 12L))
+        trash.trash(listOf(other), 10L)
+
+        assertEquals(1, trash.purgeExpired(10L + SessionTrash.TRASH_DAYS * 24L * 60 * 60 * 1000 + 1))
+        assertEquals(listOf("q1", "a1", "q2"), dao.messages.map { it.content })
+        assertTrue(dao.anchors.isEmpty())
+        assertEquals(listOf("q1", "a1", "q2"), s.surface(child).map { it.string("content") })
     }
 }

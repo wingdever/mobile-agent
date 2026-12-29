@@ -388,6 +388,9 @@ interface ChatDao {
     @Query("SELECT * FROM sessions WHERE deletedAt IS NULL AND discardedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessions(): List<SessionEntity>
 
+    @Query("SELECT * FROM sessions")
+    suspend fun listAllSessions(): List<SessionEntity>
+
     @Query("SELECT * FROM sessions WHERE workspaceId = :workspaceId AND deletedAt IS NULL AND discardedAt IS NULL ORDER BY updatedAt DESC")
     suspend fun listSessionsByWorkspace(workspaceId: Long): List<SessionEntity>
 
@@ -416,9 +419,6 @@ interface ChatDao {
     @Query("UPDATE sessions SET deletedAt = :deletedAt WHERE id IN (:ids)")
     suspend fun setSessionsDeleted(ids: List<Long>, deletedAt: Long?): Int
 
-    @Query("DELETE FROM sessions WHERE deletedAt IS NOT NULL AND deletedAt < :before")
-    suspend fun purgeTrash(before: Long): Int
-
     @Insert
     suspend fun insertMessage(message: MessageEntity): Long
 
@@ -428,6 +428,9 @@ interface ChatDao {
     @Update
     suspend fun updateMessage(message: MessageEntity)
 
+    @Query("DELETE FROM messages WHERE id = :id")
+    suspend fun deleteMessage(id: Long)
+
     @Query("SELECT * FROM messages WHERE stepId = :stepId ORDER BY id ASC")
     suspend fun listMessagesByStep(stepId: Long): List<MessageEntity>
 
@@ -436,6 +439,9 @@ interface ChatDao {
 
     @Query("SELECT * FROM compaction_anchors ORDER BY coversUntilMessageId DESC")
     suspend fun listCompactionAnchors(): List<CompactionAnchorEntity>
+
+    @Query("DELETE FROM compaction_anchors WHERE coversUntilMessageId = :messageId")
+    suspend fun deleteCompactionAnchors(messageId: Long)
 
     @Insert
     suspend fun insertCall(call: CallEntity): Long

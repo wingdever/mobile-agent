@@ -15,11 +15,15 @@ class FakeChatDao : ChatDao {
 
     override suspend fun insertSession(session: SessionEntity) = id().also { sessions.add(session.copy(id = it)) }
     override suspend fun listSessions() = sessions.filter { it.deletedAt == null && it.discardedAt == null }.sortedByDescending { it.updatedAt }
+    override suspend fun listAllSessions() = sessions.toList()
     override suspend fun listSessionsByWorkspace(workspaceId: Long) =
         sessions.filter { it.workspaceId == workspaceId && it.deletedAt == null && it.discardedAt == null }.sortedByDescending { it.updatedAt }
     override suspend fun getSession(id: Long) = sessions.firstOrNull { it.id == id }
     override suspend fun updateSession(session: SessionEntity) { sessions.replaceAll { if (it.id == session.id) session else it } }
-    override suspend fun deleteSession(id: Long) { sessions.removeAll { it.id == id } }
+    override suspend fun deleteSession(id: Long) {
+        sessions.removeAll { it.id == id }
+        routes.removeAll { it.sessionId == id }
+    }
 
     // ---- trash ----
 
@@ -28,11 +32,6 @@ class FakeChatDao : ChatDao {
         var changed = 0
         sessions.replaceAll { if (it.id in ids) it.copy(deletedAt = deletedAt).also { changed++ } else it }
         return changed
-    }
-    override suspend fun purgeTrash(before: Long): Int {
-        val gone = sessions.filter { it.deletedAt != null && it.deletedAt < before }
-        sessions.removeAll(gone)
-        return gone.size
     }
 
     // ---- workspaces ----
@@ -46,9 +45,14 @@ class FakeChatDao : ChatDao {
     override suspend fun insertMessage(message: MessageEntity) = id().also { messages.add(message.copy(id = it)) }
     override suspend fun updateMessage(message: MessageEntity) { messages.replaceAll { if (it.id == message.id) message else it } }
     override suspend fun getMessage(id: Long) = messages.firstOrNull { it.id == id }
+    override suspend fun deleteMessage(id: Long) {
+        messages.removeAll { it.id == id }
+        calls.removeAll { it.replyId == id }
+    }
     override suspend fun listMessagesByStep(stepId: Long) = messages.filter { it.stepId == stepId }.sortedBy { it.id }
     override suspend fun insertCompactionAnchor(anchor: CompactionAnchorEntity) = id().also { anchors.add(anchor.copy(id = it)) }
     override suspend fun listCompactionAnchors() = anchors.sortedByDescending { it.coversUntilMessageId }
+    override suspend fun deleteCompactionAnchors(messageId: Long) { anchors.removeAll { it.coversUntilMessageId == messageId } }
     override suspend fun insertCall(call: CallEntity) = id().also { calls.add(call.copy(id = it)) }
     override suspend fun listCallsByReply(replyId: Long) = calls.filter { it.replyId == replyId }.sortedBy { it.seq }
 
