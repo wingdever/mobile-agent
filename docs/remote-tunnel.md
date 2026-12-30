@@ -1,5 +1,6 @@
 # RemoteClient 跨网连接规格
 
+> 适用前提：电脑具备独立联网能力。当前个人电脑只经手机热点联网，手机离开即离线，本规格的跨网实时控制暂不成立；同网/热点内直连不受影响，跨网需等到公网常驻节点或电脑独立联网落地。
 > 范围：手机与已配对电脑 agent 的跨网可达。配对、双向 TLS、主机指纹固定与 `/api/call` + SSE 事件形状沿用 `agent-specs/docs/v2/remote/auth.md`；常驻双向事件流不在本文范围。
 > 当前实现见 `arch.md` §5.1、`ledger/plans/remote-agent.md`、`app/src/main/java/com/wing/mobileagent/remote/`。
 

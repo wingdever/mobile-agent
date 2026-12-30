@@ -345,6 +345,9 @@
   };
 
   function showPermission(event) {
+    // agent emits approval-request for every permission decision; only an "ask"
+    // carries an id and waits for the user. Auto allow/deny is informational.
+    if (event.id == null || event.permission !== "ask" || event.autoDenied) return;
     state.pendingPerm = event.id;
     var text = $("permission-text");
     text.textContent = "";
@@ -378,7 +381,7 @@
 
   function answerPermission(approved) {
     var id = state.pendingPerm;
-    if (!id) return;
+    if (id == null) return;
     state.pendingPerm = null;
     $("permission-modal").classList.add("hidden");
     // agent answers approvals with interactions.approve; this phone with control.confirm.
