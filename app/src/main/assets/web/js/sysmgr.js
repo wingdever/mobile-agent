@@ -247,8 +247,8 @@
     return detail.executor === "codebuddy" ? "CodeBuddy" : App.t("SysMgr 助手");
   }
 
-  /** 自定义确认弹层：展示被签名的提议摘要，确认后 resolve(true)。 */
-  function confirmDecision(detail, choice) {
+  /** 自定义确认弹层：展示被签名的提议摘要，确认后 resolve(true)。revoke=true 时为撤销批准文案。 */
+  function confirmDecision(detail, choice, revoke) {
     return new Promise(function (resolve) {
       var approve = choice === "approve";
       var backdrop = el("div", "sysmgr-modal-backdrop");
@@ -263,8 +263,12 @@
       var head = el("div", "sysmgr-modal-head");
       head.appendChild(el("span", "sysmgr-modal-dot " + (approve ? "ok" : "bad")));
       var titles = el("div", "sysmgr-modal-titles");
-      titles.appendChild(el("div", "sysmgr-modal-title", approve ? App.t("批准并签名") : App.t("拒绝并签名")));
-      titles.appendChild(el("div", "sysmgr-modal-sub", App.t("用本机设备密钥签名并把决定提交给 sysmgr")));
+      titles.appendChild(
+        el("div", "sysmgr-modal-title", revoke ? App.t("撤销批准") : approve ? App.t("批准并签名") : App.t("拒绝并签名"))
+      );
+      titles.appendChild(
+        el("div", "sysmgr-modal-sub", revoke ? App.t("用本机设备密钥签名，撤回刚才的批准") : App.t("用本机设备密钥签名并把决定提交给 sysmgr"))
+      );
       head.appendChild(titles);
       sheet.appendChild(head);
 
@@ -281,11 +285,20 @@
       row(App.t("执行者"), executorLabel(detail), false);
       sheet.appendChild(card);
 
-      sheet.appendChild(el("p", "sysmgr-modal-note", App.t("签名有效期 10 分钟；批准后按执行者移交执行，拒绝则直接结束该提议。")));
+      sheet.appendChild(
+        el(
+          "p",
+          "sysmgr-modal-note",
+          revoke
+            ? App.t("撤销后提议将变为已拒绝，不会交给执行者。")
+            : App.t("签名有效期 10 分钟；批准后按执行者移交执行，拒绝则直接结束该提议。")
+        )
+      );
 
       var actions = el("div", "sysmgr-modal-actions");
       var cancelBtn = button(App.t("取消"), "ghost sysmgr-modal-cancel", "sysmgr-confirm-cancel", function () { close(false); });
-      var confirmBtn = button(approve ? App.t("确认批准") : App.t("确认拒绝"), (approve ? "primary" : "danger-fill") + " sysmgr-modal-confirm", "sysmgr-confirm-ok", function () { close(true); });
+      var confirmLabel = revoke ? App.t("确认撤销") : approve ? App.t("确认批准") : App.t("确认拒绝");
+      var confirmBtn = button(confirmLabel, (approve ? "primary" : "danger-fill") + " sysmgr-modal-confirm", "sysmgr-confirm-ok", function () { close(true); });
       actions.appendChild(cancelBtn);
       actions.appendChild(confirmBtn);
       sheet.appendChild(actions);
@@ -327,6 +340,32 @@
         })
         .catch(showError);
     });
+  }
+
+  function revokeProposal(detail) {
+    if (!window.Agent || !window.Agent.approvalSign) {
+      showError(new Error(App.t("当前客户端不支持设备签名")));
+      return;
+    }
+    confirmDecision(detail, "reject", true).then(function (ok) {
+      if (!ok) return null;
+      var expires = String(Date.now() + 10 * 60 * 1000);
+      // 撤销 = 对同一提议再签一个 reject（绑定同一提议/动作/参数）
+      return bridge("approvalSign", [String(detail.id), detail.action, JSON.stringify(detail.args || {}), "reject", expires])
+        .then(function (approval) {
+          return req("/api/sysmgr/proposals/" + detail.id + "/revoke", "POST", { approval: approval });
+        })
+        .then(function (updated) {
+          state.detail = updated;
+          renderProposalDetail();
+          return loadProposals();
+        })
+        .catch(showError);
+    });
+  }
+
+  function canRevoke(d) {
+    return d.status === "approved" && d.executor === "codebuddy" && !d.executorRef;
   }
 
   function commentProposal(detail, text) {
@@ -392,6 +431,20 @@
       actions.appendChild(button(App.t("批准并签名"), "primary sysmgr-approve", "sysmgr-proposal-approve", function () { signProposal(d, "approve"); }));
       actions.appendChild(button(App.t("拒绝并签名"), "ghost danger sysmgr-reject", "sysmgr-proposal-reject", function () { signProposal(d, "reject"); }));
       card.appendChild(actions);
+    }
+    if (canRevoke(d)) {
+      var grace = el("div", "sysmgr-grace");
+      grace.appendChild(
+        el(
+          "div",
+          "sysmgr-grace-text",
+          App.t("已批准，等待移交执行者") + (d.dispatchAt ? "（" + fmtTime(d.dispatchAt) + "）" : "") + " · " + App.t("缓冲期内可撤销")
+        )
+      );
+      grace.appendChild(button(App.t("撤销批准"), "ghost danger sysmgr-revoke", "sysmgr-proposal-revoke", function () { revokeProposal(d); }));
+      card.appendChild(grace);
+    } else if (d.status === "approved" && d.executorRef) {
+      card.appendChild(el("div", "sysmgr-grace-text", App.t("已移交执行者") + "：" + d.executorRef));
     }
 
     var comments = d.comments || [];

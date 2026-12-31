@@ -1365,3 +1365,7 @@ body.feature-off-files [data-feature="files"] { display: none !important; }
 }
 @keyframes sysmgr-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sysmgr-slide-up { from { transform: translateY(24px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
+
+.sysmgr-grace { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; background: var(--bg); }
+.sysmgr-grace-text { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.sysmgr-grace .ghost.danger { flex: none; padding: 6px 12px; min-height: 34px; font-size: 12px; border-radius: 10px; }
