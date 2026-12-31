@@ -12,6 +12,7 @@
     proposals: [],
     error: "",
     detail: null,
+    showEnded: false,
   };
 
   function hasBridge() {
@@ -178,32 +179,54 @@
       list.appendChild(el("p", "placeholder-note", App.t("暂无提议")));
       return;
     }
-    state.proposals.forEach(function (p) {
-      var cls = "sysmgr-item status-" + statusClass(p.status);
-      if (state.detail && state.detail.id === p.id) cls += " selected";
-      var card = el("article", cls);
-      card.dataset.ui = "sysmgr-proposal";
-      card.onclick = function () { openProposal(p.id); };
+    var active = state.proposals.filter(function (p) { return p.status === "pending"; });
+    var ended = state.proposals.filter(function (p) { return p.status !== "pending"; });
 
-      var top = el("div", "sysmgr-item-top");
-      top.appendChild(el("span", "sysmgr-id", "#" + p.id));
-      top.appendChild(el("span", "sysmgr-action", p.action));
-      top.appendChild(el("span", "sysmgr-pill " + statusClass(p.status), proposalStatusLabel(p.status)));
-      card.appendChild(top);
+    if (!active.length) {
+      list.appendChild(el("p", "sysmgr-empty-center", App.t("没有待议提议")));
+    }
+    active.forEach(function (p) { list.appendChild(renderProposalItem(p)); });
 
-      var args = JSON.stringify(p.args || {});
-      if (args && args !== "{}") card.appendChild(el("div", "sysmgr-args", args));
-      if (p.analysis) card.appendChild(el("p", "sysmgr-excerpt", p.analysis));
+    if (ended.length) {
+      var toggle = button(
+        (state.showEnded ? App.t("隐藏已结束") : App.t("显示已结束")) + " (" + ended.length + ")",
+        "ghost sysmgr-ended-toggle",
+        "sysmgr-ended-toggle",
+        function () {
+          state.showEnded = !state.showEnded;
+          renderProposals();
+        }
+      );
+      list.appendChild(toggle);
+      if (state.showEnded) ended.forEach(function (p) { list.appendChild(renderProposalItem(p)); });
+    }
+  }
 
-      var foot = el("div", "sysmgr-item-foot");
-      var meta = [];
-      if (p.source) meta.push(p.source);
-      meta.push(fmtTime(p.createdAt));
-      foot.appendChild(el("span", "sysmgr-meta", meta.join(" · ")));
-      foot.appendChild(el("span", "sysmgr-arrow", "›"));
-      card.appendChild(foot);
-      list.appendChild(card);
-    });
+  function renderProposalItem(p) {
+    var cls = "sysmgr-item status-" + statusClass(p.status);
+    if (state.detail && state.detail.id === p.id) cls += " selected";
+    var card = el("article", cls);
+    card.dataset.ui = "sysmgr-proposal";
+    card.onclick = function () { openProposal(p.id); };
+
+    var top = el("div", "sysmgr-item-top");
+    top.appendChild(el("span", "sysmgr-id", "#" + p.id));
+    top.appendChild(el("span", "sysmgr-action", p.action));
+    top.appendChild(el("span", "sysmgr-pill " + statusClass(p.status), proposalStatusLabel(p.status)));
+    card.appendChild(top);
+
+    var args = JSON.stringify(p.args || {});
+    if (args && args !== "{}") card.appendChild(el("div", "sysmgr-args", args));
+    if (p.analysis) card.appendChild(el("p", "sysmgr-excerpt", p.analysis));
+
+    var foot = el("div", "sysmgr-item-foot");
+    var meta = [];
+    if (p.source) meta.push(p.source);
+    meta.push(fmtTime(p.createdAt));
+    foot.appendChild(el("span", "sysmgr-meta", meta.join(" · ")));
+    foot.appendChild(el("span", "sysmgr-arrow", "›"));
+    card.appendChild(foot);
+    return card;
   }
 
   function openProposal(id) {

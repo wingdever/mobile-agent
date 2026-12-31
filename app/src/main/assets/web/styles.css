@@ -1321,3 +1321,10 @@ body.feature-off-files [data-feature="files"] { display: none !important; }
 }
 .sysmgr-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(59,111,242,.12); }
 .sysmgr-send { align-self: flex-end; padding: 8px 18px; min-height: 36px; border-radius: 10px; font-size: 13px; }
+
+.sysmgr-ended-toggle {
+  align-self: center; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; min-height: 34px; border-radius: 999px;
+  font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
+}
+.sysmgr-empty-center { margin: 2px 0 4px; text-align: center; font-size: 12px; color: var(--muted); }
