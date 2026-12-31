@@ -248,7 +248,7 @@ flowchart LR
 ```
 
 - **身份**：`remote/RemoteIdentity.kt` 在 Android Keystore 生成 ECDSA P-256 密钥（私钥不可导出，自带自签证书），TLS 握手时作为客户端证书出示；指纹为 SPKI 的 SHA-256。
-- **批准签名**：`remote/Approval.kt` 用同一把设备密钥按 agent-specs `docs/v2/identity/approval.md` 对高危动作提议签名（`approve` / `reject`），产出含提议 id、动作、参数哈希、选择、过期时间与签名的批准对象；对象可经任意渠道交回主机，由执行点用已授权设备公钥验签并记录单次使用。提议属于 `sysmgr`：手机上的入口是「设置 › 连接 › SysMgr」（`js/sysmgr.js`），经 `codebuddy-service` 的 `/api/sysmgr/*` 代理读取服务器 `sysmgr` 提议、追加意见，并通过 JS 桥 `Agent.approvalSign` 调 `Approval` 完成签名决定。
+- **批准签名**：`remote/Approval.kt` 用同一把设备密钥按 agent-specs `docs/v2/identity/approval.md` 对高危动作提议签名（`approve` / `reject`），产出含提议 id、动作、参数哈希、选择、过期时间与签名的批准对象；对象可经任意渠道交回主机，由执行点用已授权设备公钥验签并记录单次使用。提议属于 `sysmgr`：手机上的入口是「设置 › 连接 › SysMgr」（`js/sysmgr.js`），经 `codebuddy-service` 的 `/api/sysmgr/*` 代理读取服务器 `sysmgr` 提议、追加意见，并通过 JS 桥 `Agent.approvalSign` 调 `Approval` 完成签名决定；审批后可见「执行中」进度卡片，支持刷新进度、打断执行、恢复执行，缓冲期内可撤销批准。
 - **已配对电脑**：`remote/RemoteHosts.kt`，`filesDir/remote/hosts.json` 存本机名称、电脑列表（名称、地址、主机指纹、最近连接）与对话侧当前指向的设备。
 - **连接**：`remote/RemoteClient.kt` 只信任配对时记下的主机指纹（`PinningTrustManager`），不做主机名校验；流式结果逐帧转回 H5。连不上报 `offline`，主机指纹不符报 `host_changed`。停止即关闭连接。
 - **分流**：H5 决定哪些命令发往电脑（`core.js` 的 `App.runsRemotely`）：会话、消息、轮次、确认、`chat.send`、智能体读取、工作区列表与 catalog；设置、文件、笔记、记录、语音、SSH 等始终在本机。
