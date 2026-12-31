@@ -38,6 +38,16 @@
   App.ensureDeviceAgent = function (device) {
     if (state.sessionId || state.messages.length) return;
     device = device === undefined ? App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "") : device;
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(device)) {
+      var ids = (state.agents || []).map(function (a) { return a.id === "main" ? "chat" : a.id; });
+      var wantedCb = App.deviceAgentOf(device);
+      state.agentKind = ids.indexOf(wantedCb) >= 0 ? wantedCb : (ids[0] || "");
+      state.sessionAgent = state.agentKind;
+      if (ids.length) App.rememberDeviceAgent(device, state.agentKind);
+      App.syncDataPageButton();
+      App.syncAgentChip();
+      return;
+    }
     var wanted = App.deviceAgentOf(device);
     var fallback = device ? "chat" : "auto";
     var available = App.agentAvailable(wanted);

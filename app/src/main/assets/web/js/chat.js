@@ -44,7 +44,9 @@
         state.sessionDevice = targetDevice;
         App.newSession();
         var wanted = switchedAgent || App.deviceAgentOf(targetDevice);
-        state.agentKind = App.agentAvailable(wanted) ? wanted : (targetDevice ? "chat" : "auto");
+        var cbDefault = App.isCodebuddyDevice && App.isCodebuddyDevice(targetDevice) && state.agents[0]
+          ? (state.agents[0].id === "main" ? "chat" : state.agents[0].id) : "chat";
+        state.agentKind = App.agentAvailable(wanted) ? wanted : (targetDevice ? cbDefault : "auto");
         state.sessionAgent = state.agentKind;
         App.rememberDeviceAgent(targetDevice, state.agentKind);
         $("input-textarea").value = draft;

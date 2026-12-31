@@ -72,8 +72,7 @@
     var fp = fingerprint || "";
     if (!fp) return { fingerprint: "", name: App.t("本机"), local: true };
     if (App.isCodebuddyDevice && App.isCodebuddyDevice(fp)) {
-      var target = App.codebuddyTargetsFor ? App.codebuddyTargetsFor(fp) : null;
-      return { fingerprint: fp, name: target ? target.name : "CodeBuddy", local: false, codebuddy: true };
+      return { fingerprint: App.CODEBUDDY_DEVICE || fp, name: "CodeBuddy", local: false, codebuddy: true };
     }
     var hosts = (App.runtime && App.runtime.hosts) || [];
     var host = hosts.filter(function (h) { return h.fingerprint === fp; })[0];
@@ -249,16 +248,14 @@
     list.textContent = "";
     var options = [{ fingerprint: "", name: App.t("本机"), local: true }].concat(App.runtime.hosts);
     if (App.codebuddyDeviceAvailable && App.codebuddyDeviceAvailable()) {
-      (App.codebuddyTargets || []).forEach(function (t) {
-        options.push({ fingerprint: t.fingerprint, name: t.name, codebuddy: true });
-      });
+      options.push({ fingerprint: App.CODEBUDDY_DEVICE, name: "CodeBuddy", codebuddy: true });
     }
     options.forEach(function (h) {
       var row = button("", "runtime-option", "runtime-option", function () {
         closeRuntimeSheet();
         onPick(h.fingerprint || "");
       });
-      row.dataset.uiKey = h.local ? "local" : h.codebuddy ? "codebuddy-" + h.fingerprint.split(":").slice(2).join("-") : h.name;
+      row.dataset.uiKey = h.local ? "local" : h.codebuddy ? "codebuddy" : h.name;
       if ((h.fingerprint || "") === (selected || "")) row.classList.add("active");
       var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("class", "icon small");

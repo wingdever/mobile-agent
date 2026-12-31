@@ -110,7 +110,9 @@
 
   function conversationGroupOf(session) {
     if (session.device && App.isCodebuddyDevice && App.isCodebuddyDevice(session.device)) {
-      return App.deviceOf ? App.deviceOf(session.device).name : "CodeBuddy";
+      var cbTitle = agentTitle(session.agentKind);
+      if (cbTitle) return cbTitle;
+      return "CodeBuddy";
     }
     // Sessions of the conversation's computer group by its workspaces.
     if (App.browseDevice && App.browseDevice === App.runtime.current) {

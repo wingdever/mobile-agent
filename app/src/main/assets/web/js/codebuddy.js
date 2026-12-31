@@ -541,8 +541,12 @@
     var m = /^__codebuddy__:(\d+):(\d+)$/.exec(String(fp || ""));
     return m ? { workspace_id: Number(m[1]), instance: Number(m[2]) } : null;
   }
-  function targetOfInstance(worker) {
-    return "__codebuddy__:" + worker.workspace_id + ":" + worker.instance;
+  function parseProfile(profileId) {
+    var m = /^cb:(\d+):(\d+)$/.exec(String(profileId || ""));
+    return m ? { workspace_id: Number(m[1]), instance: Number(m[2]) } : null;
+  }
+  function profileIdOf(worker) {
+    return "cb:" + worker.workspace_id + ":" + worker.instance;
   }
   function ensureTargets() {
     if (!hasBridge()) return Promise.resolve([]);
@@ -626,7 +630,19 @@
         { name: "agent.list", streaming: false, params: { type: "object", properties: {} } },
         { name: "workspace.list", streaming: false, params: { type: "object", properties: {} } },
       ]);
-    } else if (fn === "agent.list" || fn === "workspace.list") {
+    } else if (fn === "agent.list") {
+      p = cb("/instances").then(function (rows) {
+        return {
+          agents: (rows || []).map(function (w) {
+            return {
+              id: profileIdOf(w),
+              name: w.name || w.id || (w.workspace_id + ":" + w.instance),
+              description: w.description || "",
+            };
+          }),
+        };
+      });
+    } else if (fn === "workspace.list") {
       p = Promise.resolve([]);
     } else if (fn === "session.list") {
       subscribeIfNeeded();
@@ -637,7 +653,7 @@
           return {
             id: numForChat(row.sessionId),
             name: row.title || row.instanceName || "CodeBuddy",
-            profile_id: "main",
+            profile_id: profileIdOf(row),
             workspace_path: row.cwd || "",
             workspace_id: null,
             updated_at: isoToAgentTime(row.updatedAt),
@@ -646,8 +662,9 @@
       });
     } else if (fn === "session.create") {
       var payload = params.payload || {};
-      if (!targetParsed) return reject(App.t("请先选择 CodeBuddy 实例"));
-      p = cb("/sessions", "POST", { workspace_id: targetParsed.workspace_id, instance: targetParsed.instance }).then(function (opened) {
+      var created = parseProfile(payload.profile_id) || targetParsed;
+      if (!created) return reject(App.t("请先选择 CodeBuddy 实例"));
+      p = cb("/sessions", "POST", { workspace_id: created.workspace_id, instance: created.instance }).then(function (opened) {
         var num = numForChat(opened.sessionId);
         return { id: num, name: payload.name || "" };
       });

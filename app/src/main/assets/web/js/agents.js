@@ -361,7 +361,7 @@
   App.openRouterPage = openRouterPage;
   App.pickableAgents = pickableAgents;
   App.firstSentence = firstSentence;
-  App.agentIcon = function (id) { return AGENT_ICONS[id] || "i-sparkle"; };
+  App.agentIcon = function (id) { return String(id).indexOf("cb:") === 0 ? "i-cloud" : (AGENT_ICONS[id] || "i-sparkle"); };
   App.saveAgent = saveAgent;
   App.sendFromRouter = sendFromRouter;
 })(window.App = window.App || {});
