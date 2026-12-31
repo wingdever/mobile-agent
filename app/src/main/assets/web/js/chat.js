@@ -144,8 +144,11 @@
       var payload = { name: text.slice(0, 40), profile_id: state.agentKind === "chat" ? "main" : state.agentKind };
       if (folder) payload.workspace_path = folder;
       // A computer's agent keeps every session in a workspace (remote.js picks it).
-      if (App.isRemote()) payload.workspace_id = App.remoteWorkspaceId();
-      created = (App.isRemote() && !payload.workspace_id
+      // CodeBuddy is remote too, but its instances carry their own workspace.
+      var cbRuntime = App.isCodebuddyDevice && (App.isCodebuddyDevice(state.sessionDevice || "") || App.isCodebuddyDevice(App.runtime.current || ""));
+      var computerRuntime = App.isRemote() && !cbRuntime;
+      if (computerRuntime) payload.workspace_id = App.remoteWorkspaceId();
+      created = (computerRuntime && !payload.workspace_id
         ? Promise.reject(new Error(App.t("请先选择电脑上的工作区")))
         : call("session.create", { payload: payload })).then(function (row) {
         state.sessionId = Number(row.id);
@@ -153,7 +156,7 @@
         App.syncChatTitle();
         params.sessionId = state.sessionId;
         // agent reads the profile from each chat.send; this phone keeps it on the session.
-        if (!App.isRemote()) delete params.agentId;
+        if (!computerRuntime) delete params.agentId;
         App.noteScreen();
       });
     }
