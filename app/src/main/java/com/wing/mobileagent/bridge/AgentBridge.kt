@@ -32,6 +32,7 @@ import com.wing.mobileagent.rpc.RpcException
 import com.wing.mobileagent.rpc.errorPayload
 import com.wing.mobileagent.rpc.RpcRequest
 import com.wing.mobileagent.rpc.errorCode
+import com.wing.mobileagent.remote.Approval
 import com.wing.mobileagent.remote.RemoteErrorCode
 import com.wing.mobileagent.remote.RemoteIdentity
 import kotlinx.serialization.json.Json
@@ -254,6 +255,21 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
     fun codebuddyRequest(path: String, method: String, body: String, callbackId: String) = codebuddyJob(callbackId) {
         val text = host.codebuddy.request(method.ifBlank { "GET" }, path, body.takeIf { it.isNotBlank() })
         if (text.isBlank()) JsonNull else JsonCodec.json.parseToJsonElement(text)
+    }
+
+    /** Sign a sysmgr proposal decision (approve / reject) with the remote-access device key. */
+    @JavascriptInterface
+    fun approvalSign(
+        proposalId: String,
+        action: String,
+        argsJson: String,
+        choice: String,
+        expires: String,
+        callbackId: String,
+    ) = codebuddyJob(callbackId) {
+        val id = proposalId.toLongOrNull() ?: throw IllegalArgumentException("bad proposal id")
+        val exp = expires.toLongOrNull() ?: throw IllegalArgumentException("bad expires")
+        Approval.signWithArgsJson(id, action, argsJson.ifBlank { "{}" }, choice, exp)
     }
 
     @JavascriptInterface

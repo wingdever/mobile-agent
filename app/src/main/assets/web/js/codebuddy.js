@@ -15,6 +15,9 @@
     quota: null,
     instances: [],
     reports: [],
+    proposals: [],
+    proposalsError: "",
+    proposalDetail: null,
     tab: "instances",
     lastSeq: 0,
     sse: "offline",
@@ -39,7 +42,7 @@
     try {
       var raw = window.localStorage.getItem(CODEBUDDY_UI_KEY);
       var saved = raw ? JSON.parse(raw) : null;
-      if (saved && (saved.tab === "instances" || saved.tab === "reports")) state.tab = saved.tab;
+      if (saved && (saved.tab === "instances" || saved.tab === "reports" || saved.tab === "proposals")) state.tab = saved.tab;
       else state.tab = "instances";
     } catch (e) { state.tab = "instances"; }
   }
@@ -342,9 +345,9 @@
     top.appendChild(checkinRow);
     body.appendChild(top);
 
-    if (state.tab !== "reports") state.tab = "instances";
+    if (state.tab !== "reports" && state.tab !== "proposals") state.tab = "instances";
     var tabs = el("div", "codebuddy-tabs");
-    [["instances", App.t("实例")], ["reports", App.t("报告")]].forEach(function (pair) {
+    [["instances", App.t("实例")], ["reports", App.t("报告")], ["proposals", App.t("提议")]].forEach(function (pair) {
       var tab = button(pair[1], "codebuddy-tab" + (state.tab === pair[0] ? " active" : ""), "codebuddy-tab-" + pair[0], function () {
         state.tab = pair[0];
         persistCodebuddyUI();
@@ -355,6 +358,7 @@
     body.appendChild(tabs);
 
     if (state.tab === "reports") renderReportsPanel(body);
+    else if (state.tab === "proposals") renderProposalsPanel(body);
     else renderInstancesPanel(body);
 
     renderStatus();
@@ -490,6 +494,145 @@
     });
   }
 
+  // ---- 服务器安全提议（sysmgr 经 /api/sysmgr 代理）：查看、评论、设备签名批准/拒绝 ----
+
+  function loadProposals() {
+    if (!state.configured) return Promise.resolve();
+    return cb("/api/sysmgr/proposals?limit=100").then(function (data) {
+      state.proposals = (data && data.items) || [];
+      state.proposalsError = "";
+      renderProposals();
+    }).catch(function (e) {
+      state.proposals = [];
+      state.proposalsError = (e && e.message) || App.t("读取提议失败");
+      renderProposals();
+    });
+  }
+
+  function renderProposalsPanel(body) {
+    var panel = el("div", "codebuddy-panel");
+    var row = el("div", "row");
+    row.appendChild(button(App.t("刷新"), "ghost", "codebuddy-proposals-refresh", function () {
+      loadProposals().then(function () {
+        if (state.proposalDetail) openProposal(state.proposalDetail.id);
+      });
+    }));
+    panel.appendChild(row);
+    var list = el("div", "codebuddy-proposal-list");
+    list.id = "cb-proposals-list";
+    panel.appendChild(list);
+    var detail = el("div", "codebuddy-proposal-detail");
+    detail.id = "cb-proposal-detail";
+    panel.appendChild(detail);
+    body.appendChild(panel);
+    renderProposals();
+    renderProposalDetail();
+  }
+
+  function proposalStatusLabel(status) {
+    var map = {
+      pending: App.t("待议"),
+      approved: App.t("已批准"),
+      rejected: App.t("已拒绝"),
+      executed: App.t("已执行"),
+      failed: App.t("执行失败"),
+      expired: App.t("已过期"),
+      superseded: App.t("已被替代"),
+    };
+    return map[status] || status || "?";
+  }
+
+  function renderProposals() {
+    var list = $("cb-proposals-list");
+    if (!list) return;
+    list.textContent = "";
+    if (state.proposalsError) {
+      list.appendChild(el("p", "placeholder-note", state.proposalsError));
+      return;
+    }
+    if (!state.proposals.length) {
+      list.appendChild(el("p", "placeholder-note", App.t("暂无提议")));
+      return;
+    }
+    state.proposals.forEach(function (p) {
+      var item = el("div", "codebuddy-proposal-item");
+      var head = el("div", "codebuddy-report-head");
+      head.appendChild(el("span", "codebuddy-report-status " + (p.status === "pending" ? "" : /fail|reject|expired/.test(p.status) ? "bad" : "good"), proposalStatusLabel(p.status)));
+      head.appendChild(el("span", "codebuddy-report-id", "#" + p.id + " · " + p.action));
+      item.appendChild(head);
+      item.appendChild(el("div", "codebuddy-report-summary", JSON.stringify(p.args || {}) + (p.analysis ? " — " + p.analysis : "")));
+      item.appendChild(button(App.t("查看"), "ghost", "codebuddy-proposal-open", function () { openProposal(p.id); }));
+      list.appendChild(item);
+    });
+  }
+
+  function openProposal(id) {
+    return cb("/api/sysmgr/proposals/" + encodeURIComponent(id)).then(function (detail) {
+      state.proposalDetail = detail;
+      renderProposalDetail();
+    }).catch(showError);
+  }
+
+  function signProposal(detail, choice) {
+    var label = choice === "approve" ? App.t("批准") : App.t("拒绝");
+    if (!window.confirm(App.t("确认用本机设备密钥签名并提交「") + label + App.t("」？"))) return;
+    if (!window.Agent || !window.Agent.approvalSign) {
+      showError(new Error(App.t("当前客户端不支持设备签名")));
+      return;
+    }
+    var expires = String(Date.now() + 10 * 60 * 1000);
+    bridge("approvalSign", [String(detail.id), detail.action, JSON.stringify(detail.args || {}), choice, expires])
+      .then(function (approval) {
+        return cb("/api/sysmgr/proposals/" + detail.id + "/decide", "POST", { approval: approval });
+      })
+      .then(function (updated) {
+        state.proposalDetail = updated;
+        renderProposalDetail();
+        return loadProposals();
+      })
+      .catch(showError);
+  }
+
+  function commentProposal(detail, text) {
+    var body = String(text || "").trim();
+    if (!body) return Promise.resolve();
+    return cb("/api/sysmgr/proposals/" + detail.id + "/comments", "POST", { author: "mobile-agent", body: body })
+      .then(function () { return openProposal(detail.id); })
+      .catch(showError);
+  }
+
+  function renderProposalDetail() {
+    var box = $("cb-proposal-detail");
+    if (!box) return;
+    box.textContent = "";
+    var d = state.proposalDetail;
+    if (!d) return;
+    box.appendChild(el("div", "codebuddy-subtitle", "#" + d.id + " · " + d.action + " · " + proposalStatusLabel(d.status)));
+    box.appendChild(el("div", "codebuddy-proposal-line", App.t("参数") + "：" + JSON.stringify(d.args || {})));
+    if (d.analysis) box.appendChild(el("div", "codebuddy-proposal-line", App.t("分析") + "：" + d.analysis));
+    if (d.rollback) box.appendChild(el("div", "codebuddy-proposal-line", App.t("回滚") + "：" + d.rollback));
+    if (d.result) box.appendChild(el("div", "codebuddy-proposal-line", App.t("结果") + "：" + JSON.stringify(d.result).slice(0, 500)));
+    if (d.decisionChoice) box.appendChild(el("div", "codebuddy-proposal-line", App.t("决定") + "：" + d.decisionChoice + " · " + (d.decisionDevice || "")));
+    var comments = d.comments || [];
+    comments.forEach(function (c) {
+      box.appendChild(el("div", "codebuddy-proposal-comment", c.author + ": " + c.body));
+    });
+    if (d.status === "pending") {
+      var row = el("div", "row");
+      row.appendChild(button(App.t("批准并签名"), "primary", "codebuddy-proposal-approve", function () { signProposal(d, "approve"); }));
+      row.appendChild(button(App.t("拒绝并签名"), "ghost danger", "codebuddy-proposal-reject", function () { signProposal(d, "reject"); }));
+      box.appendChild(row);
+      var input = el("textarea", "codebuddy-proposal-input");
+      input.placeholder = App.t("追加意见…");
+      input.rows = 2;
+      var send = button(App.t("发意见"), "ghost", "codebuddy-proposal-comment", function () {
+        commentProposal(d, input.value).then(function () { input.value = ""; });
+      });
+      box.appendChild(input);
+      box.appendChild(send);
+    }
+  }
+
   function loadState() {
     return new Promise(function (resolve) {
       try {
@@ -519,6 +662,7 @@
       cb("/api/quota").then(function (q) { state.quota = q; renderCheckin(); }).catch(function () {}),
       cb("/instances").then(function (list) { state.instances = Array.isArray(list) ? list : []; renderInstances(); ensureTargets(); }),
       loadReports(),
+      loadProposals(),
     ]).catch(function (e) { showError(e); });
   }
 
