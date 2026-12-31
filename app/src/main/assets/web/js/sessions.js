@@ -7,6 +7,116 @@
     formatTime = App.formatTime, placeholder = App.placeholder, setStatus = App.setStatus,
     showError = App.showError, state = App.state;
 
+  var SIDEBAR_STATE_KEY = "ui.sidebar";
+  var sidebarUI = { search: "", scroll: {} };
+  var sidebarRestorePending = true;
+  var sidebarLastQuery = null;
+  var sidebarSaveTimer = null;
+
+  function persistSidebarUI() {
+    try { window.localStorage.setItem(SIDEBAR_STATE_KEY, JSON.stringify(sidebarUI)); } catch (e) {}
+  }
+
+  (function initSidebarState() {
+    try {
+      var raw = window.localStorage.getItem(SIDEBAR_STATE_KEY);
+      var saved = raw ? JSON.parse(raw) : null;
+      if (saved && typeof saved === "object") {
+        if (typeof saved.search === "string") sidebarUI.search = saved.search;
+        if (saved.scroll && typeof saved.scroll === "object") sidebarUI.scroll = saved.scroll;
+      }
+    } catch (e) {}
+    var input = $("sidebar-search-input");
+    if (input && sidebarUI.search) input.value = sidebarUI.search;
+    var box = $("sidebar-sections");
+    if (box) {
+      box.addEventListener("scroll", function () {
+        sidebarUI.scroll[App.browseDevice || ""] = box.scrollTop;
+        if (sidebarSaveTimer) return;
+        sidebarSaveTimer = setTimeout(function () { sidebarSaveTimer = null; persistSidebarUI(); }, 150);
+      }, { passive: true });
+    }
+  })();
+
+  var CHAT_SNAPSHOT_KEY = "ui.chatSnapshot";
+  var chatSnapshotTimer = null;
+
+  function scheduleSaveChatSnapshot() {
+    if (chatSnapshotTimer) return;
+    chatSnapshotTimer = setTimeout(function () { chatSnapshotTimer = null; saveChatSnapshot(); }, 300);
+  }
+
+  function trimMessagesForSnapshot(messages) {
+    var budget = 500000;
+    var out = [];
+    for (var i = messages.length - 1; i >= 0; i--) {
+      var m = messages[i];
+      var size = 0;
+      try { size = JSON.stringify(m).length; } catch (e) { continue; }
+      if (size > budget) break;
+      out.unshift(m);
+      budget -= size;
+    }
+    return out;
+  }
+
+  function saveChatSnapshot() {
+    try {
+      if (!state.sessionId || !state.messages || !state.messages.length) {
+        if (!state.sessionId) window.localStorage.removeItem(CHAT_SNAPSHOT_KEY);
+        return;
+      }
+      var messages = trimMessagesForSnapshot(state.messages);
+      if (!messages.length) return;
+      window.localStorage.setItem(CHAT_SNAPSHOT_KEY, JSON.stringify({
+        sessionId: state.sessionId,
+        title: state.sessionTitle || "",
+        agentKind: state.agentKind || "chat",
+        agent: state.sessionAgent || state.agentKind || "chat",
+        device: state.sessionDevice || "",
+        workspacePath: state.activeWorkspacePath || "",
+        currentTurn: state.currentTurn || 1,
+        messages: messages,
+      }));
+    } catch (e) {
+      try { window.localStorage.removeItem(CHAT_SNAPSHOT_KEY); } catch (_) {}
+    }
+  }
+
+  function loadChatSnapshot(expectedSessionId) {
+    try {
+      var raw = window.localStorage.getItem(CHAT_SNAPSHOT_KEY);
+      if (!raw) return null;
+      var snap = JSON.parse(raw);
+      if (!snap || !Array.isArray(snap.messages) || !snap.sessionId) return null;
+      if (expectedSessionId != null && Number(snap.sessionId) !== Number(expectedSessionId)) return null;
+      return snap;
+    } catch (e) { return null; }
+  }
+
+  // Show the last conversation immediately on startup; the background
+  // session.trajectory refresh replaces it with the authoritative state.
+  function applyChatSnapshot(snap) {
+    state.sessionId = Number(snap.sessionId);
+    state.sessionTitle = snap.title || "New Session";
+    state.agentKind = snap.agentKind || "chat";
+    state.sessionAgent = snap.agent || state.agentKind;
+    state.sessionDevice = snap.device || "";
+    state.activeWorkspacePath = snap.workspacePath || "";
+    state.pendingWorkspacePath = "";
+    state.pendingAgentSwitch = "";
+    state.pendingDeviceSwitch = null;
+    state.currentTurn = snap.currentTurn || 1;
+    state.busy = false;
+    state.messages = snap.messages;
+    App.syncChatTitle();
+    App.showWorkspaceBadge(snap.workspacePath ? App.workspaceNameForPath(snap.workspacePath) : "", false);
+    App.syncAgentChip();
+    // Open directly at the latest message, like the refreshed session will be.
+    state.scrollToBottom = true;
+    App.renderMessages();
+  }
+
   function resetSessionToggles() {
     state.deepThink = true;
     state.search = false;
@@ -105,7 +215,8 @@
   function agentTitle(kind) {
     if (!kind || kind === "chat") return "";
     if (kind === "auto") return App.t("自动选择");
-    return App.cachedAgentName(state.sessionDevice || App.runtime.current, kind) || state.agentNames[kind] || "";
+    return App.cachedAgentName(state.sessionDevice || App.runtime.current, kind) || state.agentNames[kind] ||
+      (App.pageAgentName && App.pageAgentName(kind)) || "";
   }
 
   function conversationGroupOf(session) {
@@ -353,13 +464,33 @@
   };
 
   // The sidebar search box: titles containing the text, case ignored.
+  // The list remembers its scroll position per device and the search draft
+  // across re-renders and app restarts; live updates keep the current scroll.
   function filterConversations() {
-    var query = $("sidebar-search-input").value.trim().toLowerCase();
+    var rawQuery = $("sidebar-search-input").value;
+    var query = rawQuery.trim().toLowerCase();
+    if (rawQuery !== sidebarUI.search) {
+      sidebarUI.search = rawQuery;
+      persistSidebarUI();
+    }
+    var box = $("sidebar-sections");
+    var prevScroll = box ? box.scrollTop : 0;
+    var queryChanged = sidebarLastQuery !== null && sidebarLastQuery !== query;
+    sidebarLastQuery = query;
     var items = !query ? allSessions : allSessions.filter(function (s) {
       return String(s.title || "").toLowerCase().indexOf(query) >= 0;
     });
     renderConversationList("sidebar-conversation-list", items);
     $("sidebar-search-empty").classList.toggle("hidden", !query || items.length > 0);
+    if (!box) return;
+    if (sidebarRestorePending && items.length) {
+      sidebarRestorePending = false;
+      box.scrollTop = Number(sidebarUI.scroll[App.browseDevice || ""]) || 0;
+    } else if (queryChanged) {
+      box.scrollTop = 0;
+    } else {
+      box.scrollTop = prevScroll;
+    }
   }
 
   function lastReply(messages) {
@@ -386,9 +517,10 @@
       state.agentKind = agentKind || "chat";
       state.sessionAgent = state.agentKind;
       state.pendingWorkspacePath = "";
-      state.activeWorkspacePath = workspacePath || "";
+      var codebuddyOwner = App.isCodebuddyDevice && App.isCodebuddyDevice(owner);
+      state.activeWorkspacePath = codebuddyOwner ? "" : (workspacePath || "");
       App.syncChatTitle();
-      App.showWorkspaceBadge(App.workspaceNameForPath(workspacePath), false);
+      App.showWorkspaceBadge(codebuddyOwner ? "" : App.workspaceNameForPath(workspacePath), false);
       App.syncAgentChip();
       App.renderMentionList();
       // Routing notes come from their own table; a missing list just means none.
@@ -436,7 +568,11 @@
             if (m.role === "assistant" && own.length) {
               item.toolCalls = own.map(function (c) {
                 var text = function (v) { return v == null ? "" : (typeof v === "string" ? v : JSON.stringify(v)); };
-                return { id: c.call_id, name: c.name, arguments: text(c.arguments), result: text(c.result || c.error), state: "over" };
+                var tc = { id: c.call_id, name: c.name, arguments: text(c.arguments), result: text(c.result || c.error), state: "over" };
+                if (c.input_seq != null) { tc.inputAvailable = true; tc.inputSeq = c.input_seq; }
+                if (c.result_seq != null) { tc.resultAvailable = true; tc.resultSeq = c.result_seq; }
+                if (c.session_id) tc.sessionId = c.session_id;
+                return tc;
               });
             }
             return item;
@@ -451,6 +587,7 @@
         });
         state.currentTurn = Math.max(1, turnNo);
         state.messages = out;
+        state.scrollToBottom = true;
         App.flushRender();
         App.toggleSidebar(false);
         App.openPage("chat");
@@ -534,10 +671,13 @@
   }
 
   App.agentTitle = agentTitle;
+  App.applyChatSnapshot = applyChatSnapshot;
+  App.loadChatSnapshot = loadChatSnapshot;
+  App.saveChatSnapshot = scheduleSaveChatSnapshot;
   App.findSession = function (id) {
     return allSessions.filter(function (s) { return s.sessionId === Number(id); })[0] || null;
   };
-  App.clearSessions = function () { allSessions = []; App.sessionListRows = []; filterConversations(); };
+  App.clearSessions = function () { allSessions = []; App.sessionListRows = []; sidebarRestorePending = true; filterConversations(); };
   App.closeRevealedConversations = closeRevealedConversations;
   App.filterConversations = filterConversations;
   App.handleSessionAction = handleSessionAction;

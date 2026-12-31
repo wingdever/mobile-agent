@@ -118,8 +118,9 @@ class ProfileRegistry(private val stores: List<ProfileStore>) {
         val key = canonicalId(id)
         require(ID_PATTERN.matches(key)) { tr("非法 agent id: $key", "invalid agent id: $key") }
         val store = stores.firstOrNull { it.read(key, "config.json") != null }
-            ?: throw IllegalArgumentException(tr("未知 agent: $key", "unknown agent: $key"))
-        return parse(key) { name -> store.read(key, name) }
+        if (store != null) return parse(key) { name -> store.read(key, name) }
+        PageAgents.profile(key)?.let { return it }
+        throw IllegalArgumentException(tr("未知 agent: $key", "unknown agent: $key"))
     }
 
     private fun parse(id: String, read: (String) -> String?): AgentProfile {

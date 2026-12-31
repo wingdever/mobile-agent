@@ -308,6 +308,10 @@
     var box = $("message-list");
     var prevScrollTop = box.scrollTop;
     var atBottom = box.scrollHeight - prevScrollTop - box.clientHeight < 48;
+    var forceBottom = !!state.scrollToBottom;
+    state.scrollToBottom = false;
+    var holdScroll = !!state.holdScroll;
+    state.holdScroll = false;
     var welcome = $("welcome-state");
     if (welcome) welcome.classList.toggle("hidden", state.messages.length > 0);
     box.querySelectorAll(".message").forEach(function (node) { node.remove(); });
@@ -362,6 +366,7 @@
         // 点击时浏览器尚未切换 open（默认行为在 click 之后），读到的是旧值，
         // 故取反立即写入新状态；流式重绘据此重建，展开得以保持。
         summary.onclick = function () { m.thoughtExpanded = !details.open; };
+
         var content = document.createElement("div");
         content.className = "reasoning-content";
         content.textContent = m.thought;
@@ -400,11 +405,7 @@
       // 工具调用排在回答之后：每步结构为 思考 → 回答 → 工具。
       if (isAssistant && m.toolCalls && m.toolCalls.length) {
         m.toolCalls.forEach(function (call) {
-          var body = App.t("参数：") + (call.arguments || "{}");
-          if (call.result) body += App.t("\n结果：") + call.result;
-          var block = makeBlock("tool-call-block state-" + (call.state || "over"), App.t("调用工具 · ") + (call.name || ""), body, !!call.expanded,
-            function (open) { call.expanded = open; });
-          row.appendChild(block);
+          row.appendChild(toolCallBlock(call));
         });
       }
       if (isAssistant && m.stopped) {
@@ -417,8 +418,9 @@
       box.appendChild(row);
     });
     if (state.busy && !state.stopped) box.appendChild(turnStatusRow());
-    if (!state.busy || atBottom) box.scrollTop = box.scrollHeight;
+    if (!holdScroll && (forceBottom || (state.busy && atBottom))) box.scrollTop = box.scrollHeight;
     else box.scrollTop = prevScrollTop;
+    if (App.saveChatSnapshot) App.saveChatSnapshot();
   }
 
   /* ---------- 回合状态：阶段、计时、停止 ---------- */
@@ -593,6 +595,25 @@
       if (assistant.toolCalls[i].id === id) return assistant.toolCalls[i];
     }
     return null;
+  }
+
+  function toolCallBody(call) {
+    var args = call.fullInput != null ? call.fullInput : (call.arguments || "{}");
+    var result = call.fullResult != null ? call.fullResult : (call.result || "");
+    var body = App.t("参数：") + args;
+    if (result) body += App.t("\n结果：") + result;
+    if (call.payloadLoading) body += "\n" + App.t("加载中…");
+    else if (call.payloadError) body += "\n" + App.t("（加载失败，点开重试）");
+    return body;
+  }
+
+  function toolCallBlock(call) {
+    var block = makeBlock("tool-call-block state-" + (call.state || "over"), App.t("调用工具 · ") + (call.name || ""),
+      toolCallBody(call), !!call.expanded, function (open) {
+        call.expanded = open;
+        if (open && App.loadToolCallPayload) App.loadToolCallPayload(call);
+      });
+    return block;
   }
 
   App.bindMermaidTouch = bindMermaidTouch;

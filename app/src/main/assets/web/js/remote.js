@@ -64,7 +64,12 @@
   function restoreBrowseDevice() {
     var saved = "";
     try { saved = localStorage.getItem(BROWSE_DEVICE_KEY) || ""; } catch (e) {}
-    if (saved && !(App.runtime.hosts || []).some(function (h) { return h.fingerprint === saved; })) saved = "";
+    if (saved) {
+      var knownHost = (App.runtime.hosts || []).some(function (h) { return h.fingerprint === saved; });
+      var codebuddySaved = App.isCodebuddyDevice && App.isCodebuddyDevice(saved)
+        && App.codebuddyDeviceAvailable && App.codebuddyDeviceAvailable();
+      if (!knownHost && !codebuddySaved) saved = "";
+    }
     App.browseDevice = saved;
   }
 

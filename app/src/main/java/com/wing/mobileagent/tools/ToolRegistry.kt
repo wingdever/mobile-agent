@@ -84,6 +84,7 @@ class ToolRegistry(
                 }
                 "fs_search" -> search(base, args)
                 "fs_stat" -> stat(base, args.string("path").orEmpty())
+                "forward_task" -> "forwarding is unavailable"
                 else -> "unknown tool: ${call.name}"
             }
         }.getOrElse { "tool error: ${it.message}" }

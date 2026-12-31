@@ -239,7 +239,9 @@ class AppTools(
     }
 
     private fun guardAgent(id: String): String {
-        require(id !in PROTECTED_AGENTS) { tr("智能体 $id 负责管理本应用，只能由用户在编辑页修改", "Agent $id manages this app; only the user can change it, in the agent editor") }
+        require(id !in PROTECTED_AGENTS && !id.startsWith("page-")) {
+            tr("智能体 $id 是应用内建助手，只能由用户在编辑页修改", "Agent $id is a built-in app assistant; only the user can change it, in the agent editor")
+        }
         return id
     }
 

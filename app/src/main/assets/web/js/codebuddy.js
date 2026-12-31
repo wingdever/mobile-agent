@@ -1,7 +1,8 @@
 // Settings › CodeBuddy: remote codebuddy-service console (status/check-in,
-// instances, direct chat with worker sessions, report history). Talks to the
-// native CodebuddyClient through the Agent JS bridge; the service token and
-// pinned certificate stay in the app, never in this page.
+// instances, report history). Conversations with CodeBuddy instances happen
+// in the main chat via the CodeBuddy runtime device. Talks to the native
+// CodebuddyClient through the Agent JS bridge; the service token and pinned
+// certificate stay in the app, never in this page.
 (function (App) {
   "use strict";
   var $ = App.$, makeId = App.makeId, pending = App.pending, showError = App.showError;
@@ -14,18 +15,180 @@
     quota: null,
     instances: [],
     reports: [],
-    tab: "chat",
+    tab: "instances",
     lastSeq: 0,
     sse: "offline",
-    chat: { workspace_id: null, instance: null, sessionId: null, busy: false, messages: [] },
-    submitting: false,
-    pendingSessionId: null,
+    uiLoaded: false,
     subscribed: false,
   };
   var CODEBUDDY_DEVICE = "__codebuddy__";
+  var CODEBUDDY_UI_KEY = "ui.codebuddy";
   App.codebuddyTargets = [];
-  var adapter = { prompt: null, chatIdByNum: {}, numByChatId: {} };
+  var adapter = { prompt: null, chatIdByNum: {}, numByChatId: {}, seqByChat: {} };
   var backupHistory = null;
+
+  function persistCodebuddyUI() {
+    try {
+      window.localStorage.setItem(CODEBUDDY_UI_KEY, JSON.stringify({ tab: state.tab }));
+    } catch (e) {}
+  }
+
+  function loadSavedCodebuddyUI() {
+    if (state.uiLoaded) return;
+    state.uiLoaded = true;
+    try {
+      var raw = window.localStorage.getItem(CODEBUDDY_UI_KEY);
+      var saved = raw ? JSON.parse(raw) : null;
+      if (saved && (saved.tab === "instances" || saved.tab === "reports")) state.tab = saved.tab;
+      else state.tab = "instances";
+    } catch (e) { state.tab = "instances"; }
+  }
+
+  // Rebuild ordered chat items from the service event stream. An assistant
+  // segment = one run of text/reasoning + the tools that follow it; text or a
+  // new tool after a tool starts a fresh segment, matching the live renderer.
+  function reduceChatEvents(events, sessionId) {
+    var items = [];
+    var cur = null;
+    var closed = false;
+    function newSegment() {
+      cur = { role: "assistant", text: "", reasoning: "", tools: [], done: true };
+      items.push(cur);
+      closed = false;
+      return cur;
+    }
+    function segmentForText() {
+      if (!cur || closed) newSegment();
+      return cur;
+    }
+    function findToolInTurn(id) {
+      for (var i = items.length - 1; i >= 0; i--) {
+        var m = items[i];
+        if (m.role === "user") break;
+        if (m.role !== "assistant") continue;
+        for (var j = 0; j < m.tools.length; j++) if (m.tools[j].id === id) return m.tools[j];
+      }
+      return null;
+    }
+    (events || []).forEach(function (ev) {
+      if (!ev || !ev.kind) return;
+      if (ev.kind === "user") {
+        items.push({ role: "user", text: ev.text || "" });
+        cur = null;
+        closed = false;
+        return;
+      }
+      if (ev.kind === "turn_end") { cur = null; closed = false; return; }
+      if (ev.kind === "text") { segmentForText().text += ev.text || ""; return; }
+      if (ev.kind === "reasoning") { segmentForText().reasoning += ev.text || ""; return; }
+      if (ev.kind === "tool_call") {
+        var id = String(ev.toolCallId || "");
+        var tool = findToolInTurn(id);
+        if (!tool) {
+          if (!cur || closed || cur.tools.length > 0) newSegment();
+          tool = {
+            id: id, name: ev.name || "", status: "", arguments: "", result: "", state: "over",
+            sessionId: sessionId, inputAvailable: false, resultAvailable: false,
+          };
+          cur.tools.push(tool);
+          closed = true;
+        }
+        if (ev.name) tool.name = ev.name;
+        if (ev.status) tool.status = ev.status;
+        if (ev.input) {
+          tool.arguments = ev.input.preview || "";
+          tool.inputAvailable = true;
+          tool.inputSeq = ev.seq;
+          tool.sessionId = sessionId;
+        }
+        if (ev.result) {
+          tool.result = ev.result.preview || "";
+          tool.resultAvailable = true;
+          tool.resultSeq = ev.seq;
+          tool.sessionId = sessionId;
+        }
+      }
+    });
+    return items;
+  }
+
+  function buildTrajectory(events, sessionId) {
+    var items = reduceChatEvents(events, sessionId);
+    var turns = [];
+    var turn = null;
+    var stepNo = 0;
+    items.forEach(function (item) {
+      if (item.role === "user") {
+        turn = { steps: [] };
+        turns.push(turn);
+        turn.steps.push({
+          id: "cb-step-" + (stepNo++),
+          messages: [{ role: "user", source: "user", content: item.text }],
+          calls: [],
+        });
+        return;
+      }
+      if (item.role !== "assistant") return;
+      if (!item.text && !item.reasoning && !item.tools.length) return;
+      if (!turn) { turn = { steps: [] }; turns.push(turn); }
+      var msgId = "cb-msg-" + (stepNo++);
+      var calls = item.tools.map(function (tool) {
+        var call = {
+          call_id: tool.id,
+          reply_id: msgId,
+          name: tool.name,
+          arguments: tool.arguments || "",
+          result: tool.result || "",
+          session_id: sessionId,
+        };
+        if (tool.inputAvailable) call.input_seq = tool.inputSeq;
+        if (tool.resultAvailable) call.result_seq = tool.resultSeq;
+        return call;
+      });
+      turn.steps.push({
+        id: "cb-step-" + (stepNo++),
+        messages: [{
+          id: msgId, role: "assistant", content: item.text || "", thought: item.reasoning || "",
+        }],
+        calls: calls,
+      });
+    });
+    return turns;
+  }
+
+  // Tool payloads live beside the event stream: the event only carries a
+  // preview, the full input/result is fetched when the user expands the block.
+  function loadCodebuddyToolPayload(tool, sessionId, onChange) {
+    if (!tool || !sessionId || tool.payloadLoading) return;
+    var jobs = [];
+    if (tool.inputAvailable && tool.inputSeq != null && tool.fullInput == null) jobs.push(["input", tool.inputSeq]);
+    if (tool.resultAvailable && tool.resultSeq != null && tool.fullResult == null) jobs.push(["result", tool.resultSeq]);
+    if (!jobs.length) return;
+    tool.payloadLoading = true;
+    tool.payloadError = false;
+    if (onChange) onChange();
+    Promise.all(jobs.map(function (job) {
+      return cb("/sessions/" + encodeURIComponent(sessionId) + "/events/" + job[1] + "/payload").then(function (payload) {
+        if (payload && typeof payload.input === "string") tool.fullInput = payload.input;
+        if (payload && typeof payload.result === "string") tool.fullResult = payload.result;
+        if (job[0] === "input" && (!payload || typeof payload.input !== "string")) tool.inputAvailable = false;
+        if (job[0] === "result" && (!payload || typeof payload.result !== "string")) tool.resultAvailable = false;
+      });
+    })).catch(function () {
+      tool.payloadError = true;
+    }).then(function () {
+      tool.payloadLoading = false;
+      if (onChange) onChange();
+    });
+  }
+  App.loadCodebuddyToolPayload = loadCodebuddyToolPayload;
+  App.loadToolCallPayload = function (call) {
+    loadCodebuddyToolPayload(call, call && call.sessionId, function () {
+      // Expanding a tool and fetching its payload must keep the view where it is.
+      state.holdScroll = true;
+      App.scheduleRender();
+    });
+  };
 
   function hasBridge() {
     return !!(window.Agent && window.Agent.codebuddyState);
@@ -79,31 +242,27 @@
     return bare.length > 12 ? "SHA256:" + bare.slice(0, 6) + "…" + bare.slice(-4) : String(fp || "");
   }
 
-  function selectedInstance() {
-    var select = $("cb-instance-select");
-    if (!select || !select.value) return null;
-    var parts = select.value.split(":");
-    return { workspace_id: Number(parts[0]), instance: Number(parts[1]) };
-  }
-
   function render() {
     var body = $("codebuddy-body");
     if (!body) return;
     body.textContent = "";
     if (!hasBridge()) {
       body.appendChild(el("p", "placeholder-note", App.t("CodeBuddy 只能在手机上的应用里连接。")));
+      if (App.syncComposer) App.syncComposer();
       return;
     }
     if (!state.configured) {
       renderSetup(body);
+      if (App.syncComposer) App.syncComposer();
       return;
     }
     renderConfigured(body);
   }
 
   function renderSetup(body) {
-    var form = el("div", "codebuddy-setup");
-    body.appendChild(el("p", "placeholder-note",
+    var form = el("div", "codebuddy-card codebuddy-setup");
+    form.appendChild(el("div", "codebuddy-name", "CodeBuddy"));
+    form.appendChild(el("p", "placeholder-note codebuddy-setup-note",
       App.t("连接服务器上的 codebuddy-service 控制台：填写服务地址与 data/service-token 中的令牌。")));
     var urlInput = input("url", App.t("https://服务器IP:8443"), "codebuddy-url");
     urlInput.value = "https://182.61.14.89:8443";
@@ -134,26 +293,35 @@
   }
 
   function renderConfigured(body) {
-    var top = el("div", "codebuddy-card");
+    var top = el("div", "codebuddy-card codebuddy-service");
     var head = el("div", "codebuddy-head");
-    head.appendChild(el("div", "codebuddy-url", state.url));
-    head.appendChild(el("div", "codebuddy-fp", shortFp(state.fingerprint)));
-    var actions = el("div", "row");
+    var info = el("div", "codebuddy-service-info");
+    var titleRow = el("div", "codebuddy-service-title");
+    titleRow.appendChild(el("span", "codebuddy-name", "CodeBuddy"));
+    var badge = el("span", "codebuddy-badge", "");
+    badge.id = "cb-conn-badge";
+    titleRow.appendChild(badge);
+    info.appendChild(titleRow);
+    info.appendChild(el("div", "codebuddy-url", state.url));
+    info.appendChild(el("div", "codebuddy-fp", shortFp(state.fingerprint)));
+    head.appendChild(info);
+    var actions = el("div", "codebuddy-head-actions");
     actions.appendChild(button(App.t("刷新"), "ghost", "codebuddy-refresh", function () { refresh(); }));
-    actions.appendChild(button(App.t("忘记"), "ghost", "codebuddy-forget", function () {
+    actions.appendChild(button(App.t("忘记"), "ghost danger", "codebuddy-forget", function () {
       if (!window.confirm(App.t("忘记 CodeBuddy 服务连接？"))) return;
       bridge("codebuddyForget", []).then(function () {
         state.configured = false;
         state.status = null;
         state.instances = [];
         state.reports = [];
-        state.chat = { workspace_id: null, instance: null, sessionId: null, busy: false, messages: [] };
+        state.tab = "instances";
+        try { window.localStorage.removeItem(CODEBUDDY_UI_KEY); } catch (e) {}
         render();
       }).catch(showError);
     }));
     head.appendChild(actions);
     top.appendChild(head);
-    var statusLine = el("p", "codebuddy-status", App.t("连接中…"));
+    var statusLine = el("div", "codebuddy-status");
     statusLine.id = "cb-status-line";
     top.appendChild(statusLine);
     var checkinRow = el("div", "codebuddy-checkin-row");
@@ -174,36 +342,45 @@
     top.appendChild(checkinRow);
     body.appendChild(top);
 
+    if (state.tab !== "reports") state.tab = "instances";
     var tabs = el("div", "codebuddy-tabs");
-    [["chat", App.t("对话")], ["instances", App.t("实例")], ["reports", App.t("报告")]].forEach(function (pair) {
+    [["instances", App.t("实例")], ["reports", App.t("报告")]].forEach(function (pair) {
       var tab = button(pair[1], "codebuddy-tab" + (state.tab === pair[0] ? " active" : ""), "codebuddy-tab-" + pair[0], function () {
         state.tab = pair[0];
+        persistCodebuddyUI();
         render();
       });
       tabs.appendChild(tab);
     });
     body.appendChild(tabs);
 
-    if (state.tab === "chat") renderChatPanel(body);
-    else if (state.tab === "instances") renderInstancesPanel(body);
-    else renderReportsPanel(body);
+    if (state.tab === "reports") renderReportsPanel(body);
+    else renderInstancesPanel(body);
 
     renderStatus();
     renderCheckin();
-    renderChat();
     renderInstances();
     renderReports();
+    if (App.syncComposer) App.syncComposer();
   }
 
   function renderStatus() {
     var line = $("cb-status-line");
-    if (!line || !state.status) return;
+    if (!line) return;
     var s = state.status;
-    var parts = [];
-    if (s.cliVersion) parts.push("CLI " + s.cliVersion);
-    if (s.login) parts.push(s.login.present ? App.t("已登录") : App.t("未登录"));
-    parts.push(App.t("实例") + " " + (s.instances != null ? s.instances : state.instances.length));
-    line.textContent = parts.join(" · ") + " · " + (state.sse === "connected" ? App.t("实时已连接") : App.t("实时重连中"));
+    var badge = $("cb-conn-badge");
+    if (!s) { line.textContent = ""; return; }
+    line.textContent = "";
+    function chip(text, cls) { line.appendChild(el("span", "cb-chip" + (cls ? " " + cls : ""), text)); }
+    if (s.cliVersion) chip("CLI " + s.cliVersion);
+    if (s.login) chip(s.login.present ? App.t("已登录") : App.t("未登录"), s.login.present ? "ok" : "danger");
+    chip(App.t("实例") + " " + (s.instances != null ? s.instances : state.instances.length));
+    var live = state.sse === "connected";
+    chip(live ? App.t("实时已连接") : App.t("实时重连中"), live ? "ok" : "warn");
+    if (badge) {
+      badge.textContent = live ? App.t("在线") : App.t("离线");
+      badge.className = "codebuddy-badge " + (live ? "ok" : "offline");
+    }
   }
 
   function renderCheckin() {
@@ -229,44 +406,6 @@
     } else {
       node.textContent = c.report || c.result || "";
     }
-  }
-
-  function renderChatPanel(body) {
-    var panel = el("div", "codebuddy-panel");
-    var row = el("div", "row");
-    var select = el("select", "field");
-    select.id = "cb-instance-select";
-    select.dataset.ui = "codebuddy-instance-select";
-    select.onchange = function () {
-      var target = selectedInstance();
-      if (target) { state.chat.workspace_id = target.workspace_id; state.chat.instance = target.instance; }
-    };
-    row.appendChild(select);
-    row.appendChild(button(App.t("打开对话"), "primary", "codebuddy-open-chat", openChat));
-    row.appendChild(button(App.t("关闭"), "ghost", "codebuddy-close-chat", closeChat));
-    panel.appendChild(row);
-    var status = el("p", "codebuddy-chat-status", "");
-    status.id = "cb-chat-status";
-    panel.appendChild(status);
-    var log = el("div", "codebuddy-log");
-    log.id = "cb-chat-log";
-    panel.appendChild(log);
-    var composer = el("div", "codebuddy-composer");
-    var ta = el("textarea", "field");
-    ta.id = "cb-chat-input";
-    ta.rows = 2;
-    ta.placeholder = App.t("给 CodeBuddy 发消息…");
-    ta.dataset.ui = "codebuddy-chat-input";
-    ta.setAttribute("data-ui-protected", "");
-    composer.appendChild(ta);
-    var send = button(App.t("发送"), "primary", "codebuddy-chat-send", function (ev) {
-      if (ev) ev.preventDefault();
-      sendChat();
-    });
-    send.id = "cb-chat-send-btn";
-    composer.appendChild(send);
-    panel.appendChild(composer);
-    body.appendChild(panel);
   }
 
   function renderInstancesPanel(body) {
@@ -312,27 +451,6 @@
     body.appendChild(panel);
   }
 
-  function renderInstanceSelects() {
-    var select = $("cb-instance-select");
-    if (!select) return;
-    var previous = select.value;
-    select.textContent = "";
-    state.instances.forEach(function (w) {
-      var option = document.createElement("option");
-      option.value = w.workspace_id + ":" + w.instance;
-      option.textContent = (w.name || w.id) + " · " + w.workspace;
-      select.appendChild(option);
-    });
-    if (previous && Array.prototype.some.call(select.options, function (o) { return o.value === previous; })) {
-      select.value = previous;
-    }
-    var target = selectedInstance();
-    if (target && state.chat.sessionId == null) {
-      state.chat.workspace_id = target.workspace_id;
-      state.chat.instance = target.instance;
-    }
-  }
-
   function renderInstances() {
     var list = $("cb-instance-list");
     if (list) {
@@ -342,16 +460,16 @@
         var item = el("div", "codebuddy-instance-item");
         var info = el("div", "codebuddy-instance-info");
         info.appendChild(el("div", "codebuddy-instance-name", w.name || w.id));
-        info.appendChild(el("div", "codebuddy-instance-meta", w.id + " · " + w.workspace));
+        info.appendChild(el("div", "codebuddy-instance-meta", w.workspace));
+        info.appendChild(el("div", "codebuddy-instance-id", w.id));
         item.appendChild(info);
-        item.appendChild(button(App.t("删除"), "ghost", "codebuddy-instance-delete", function () {
+        item.appendChild(button(App.t("删除"), "ghost danger", "codebuddy-instance-delete", function () {
           if (!window.confirm(App.t("删除实例 ") + w.id + "？")) return;
           cb("/instances/" + w.workspace_id + "/" + w.instance, "DELETE").then(refresh).catch(showError);
         }));
         list.appendChild(item);
       });
     }
-    renderInstanceSelects();
   }
 
   function renderReports() {
@@ -361,96 +479,15 @@
     if (!state.reports.length) list.appendChild(el("p", "placeholder-note", App.t("暂无报告")));
     state.reports.forEach(function (r) {
       var item = el("div", "codebuddy-report-item");
-      item.appendChild(el("div", "codebuddy-report-head", r.status + " · #" + r.seq + " · " + r.assignmentId + " · " + (r.createdAt || "")));
+      var head = el("div", "codebuddy-report-head");
+      var status = String(r.status || "");
+      head.appendChild(el("span", "codebuddy-report-status " + (/fail|error|block|denied/i.test(status) ? "bad" : "good"), status || "?"));
+      head.appendChild(el("span", "codebuddy-report-id", "#" + r.seq + " · " + r.assignmentId));
+      head.appendChild(el("span", "codebuddy-report-time", r.createdAt || ""));
+      item.appendChild(head);
       item.appendChild(el("div", "codebuddy-report-summary", r.summary || ""));
       list.appendChild(item);
     });
-  }
-
-  function renderChat() {
-    var log = $("cb-chat-log");
-    if (!log) return;
-    log.textContent = "";
-    state.chat.messages.forEach(function (msg) {
-      var node = el("div", "codebuddy-msg " + msg.role);
-      if (msg.role === "system") {
-        node.textContent = msg.text;
-      } else if (msg.role === "user") {
-        node.textContent = msg.text;
-      } else {
-        if (msg.reasoning) node.appendChild(el("div", "codebuddy-reasoning", msg.reasoning));
-        (msg.tools || []).forEach(function (tool) {
-          node.appendChild(el("div", "codebuddy-tool", App.t("工具") + " " + tool));
-        });
-        node.appendChild(el("div", "codebuddy-text", msg.text || (msg.done ? "" : "…")));
-      }
-      log.appendChild(node);
-    });
-    log.scrollTop = log.scrollHeight;
-    var status = $("cb-chat-status");
-    if (status) status.textContent = state.chat.sessionId ? App.t("会话") + " " + state.chat.sessionId : App.t("未打开对话");
-    var send = $("cb-chat-send-btn");
-    if (send) send.disabled = !state.chat.sessionId || state.chat.busy;
-  }
-
-  function openChat() {
-    var target = selectedInstance();
-    if (!target) { showError(new Error(App.t("先选择或新建实例"))); return; }
-    cb("/sessions", "POST", target).then(function (opened) {
-      state.chat = {
-        workspace_id: target.workspace_id, instance: target.instance,
-        sessionId: opened.sessionId, busy: false,
-        messages: [{ role: "system", text: App.t("已打开对话") + " · " + opened.sessionId + " · " + opened.cwd }],
-      };
-      renderChat();
-    }).catch(showError);
-  }
-
-  function closeChat() {
-    if (!state.chat.sessionId) return;
-    var id = state.chat.sessionId;
-    cb("/sessions/" + encodeURIComponent(id), "DELETE").then(function () {
-      state.chat.sessionId = null;
-      state.chat.messages.push({ role: "system", text: App.t("对话已关闭") });
-      renderChat();
-      if (App.browseDevice === CODEBUDDY_DEVICE) App.loadSessions().catch(function () {});
-    }).catch(showError);
-  }
-
-  function sendChat() {
-    if (!state.chat.sessionId || state.chat.busy) return;
-    var ta = $("cb-chat-input");
-    var text = ta ? ta.value.trim() : "";
-    if (!text) return;
-    ta.value = "";
-    state.chat.messages.push({ role: "user", text: text });
-    state.chat.messages.push({ role: "assistant", text: "", reasoning: "", tools: [], done: false });
-    state.chat.busy = true;
-    renderChat();
-    var sessionId = state.chat.sessionId;
-    cb("/sessions/" + encodeURIComponent(sessionId) + "/prompt", "POST", { text: text }).then(function (answer) {
-      var current = lastAssistant();
-      if (current && !current.done) {
-        current.done = true;
-        if (!current.text && answer && answer.stopReason) current.text = "(" + answer.stopReason + ")";
-      }
-      state.chat.busy = false;
-      renderChat();
-      if (App.browseDevice === CODEBUDDY_DEVICE) App.loadSessions().catch(function () {});
-    }).catch(function (e) {
-      showError(e);
-      state.chat.busy = false;
-      var current = lastAssistant();
-      if (current) current.done = true;
-      renderChat();
-    });
-  }
-
-  function lastAssistant() {
-    for (var i = state.chat.messages.length - 1; i >= 0; i--) {
-      if (state.chat.messages[i].role === "assistant") return state.chat.messages[i];
-    }
-    return null;
   }
 
   function loadState() {
@@ -490,64 +527,25 @@
     if (frame.type === "sse_state") {
       state.sse = frame.state || "offline";
       renderStatus();
+      if (state.sse === "connected") catchUpAdapterPrompt();
       return;
     }
     if (frame.type === "report") {
       if (Number.isFinite(frame.seq) && frame.seq > state.lastSeq) state.lastSeq = frame.seq;
       if (!$("cb-reports-list") || state.tab === "reports") loadReports();
-      return;
     }
-    if (frame.type === "chat" || frame.type === "chat_end") {
-      if (!state.chat.sessionId || frame.sessionId !== state.chat.sessionId) return;
-      var msg = lastAssistant();
-      if (!msg) return;
-      if (frame.type === "chat_end") {
-        msg.done = true;
-        renderChat();
-        return;
-      }
-      var update = frame.update || {};
-      if (update.kind === "text") msg.text = (msg.text || "") + (update.text || "");
-      else if (update.kind === "reasoning") msg.reasoning = (msg.reasoning || "") + (update.text || "");
-      else if (update.kind === "tool_call") {
-        msg.tools = msg.tools || [];
-        msg.tools.push((update.name || "") + " · " + (update.status || ""));
-      }
-      renderChat();
-    }
-  }
-
-  function resumeChat(sessionId) {
-    return cb("/sessions/" + encodeURIComponent(sessionId) + "/resume", "POST").then(function (info) {
-      return cb("/sessions/" + encodeURIComponent(sessionId) + "/messages").then(function (rows) {
-        state.tab = "chat";
-        state.chat = {
-          workspace_id: info.workspace_id, instance: info.instance,
-          sessionId: sessionId, busy: false,
-          messages: [{ role: "system", text: App.t("会话") + " " + sessionId }].concat((rows || []).map(function (m) {
-            if (m.role === "user") return { role: "user", text: m.content };
-            return { role: "assistant", text: m.content, reasoning: "", tools: [], done: true };
-          })),
-        };
-        render();
-      });
-    }).catch(function (e) { showError(e); });
   }
 
   function openCodebuddyPage() {
     App.openPage("codebuddy");
     if (!hasBridge()) { render(); return Promise.resolve(); }
     return loadState().then(function () {
+      loadSavedCodebuddyUI();
       render();
       if (!state.configured) return;
       subscribeIfNeeded();
       refresh();
       ensureTargets();
-      if (state.pendingSessionId) {
-        var id = state.pendingSessionId;
-        state.pendingSessionId = null;
-        return resumeChat(id);
-      }
     });
   }
   function parseTarget(fp) {
@@ -679,25 +677,18 @@
       if (!created) return reject(App.t("请先选择 CodeBuddy 实例"));
       p = cb("/sessions", "POST", { workspace_id: created.workspace_id, instance: created.instance }).then(function (opened) {
         var num = numForChat(opened.sessionId);
+        if (adapter.seqByChat[opened.sessionId] == null) adapter.seqByChat[opened.sessionId] = 0;
         return { id: num, name: payload.name || "" };
       });
     } else if (fn === "session.trajectory") {
       var chatId = chatForNum(params.session_id);
       if (!chatId) return reject(App.t("该对话已不存在"));
-      p = cb("/sessions/" + encodeURIComponent(chatId) + "/messages").then(function (rows) {
-        var turns = [];
-        var current = null;
-        (rows || []).forEach(function (m) {
-          if (m.role === "user") {
-            if (current) turns.push(current);
-            current = { steps: [{ messages: [{ role: "user", content: m.content || "", source: "user" }] }] };
-          } else if (m.role === "assistant") {
-            if (!current) current = { steps: [{ messages: [] }] };
-            current.steps[0].messages.push({ role: "assistant", content: m.content || "" });
-          }
-        });
-        if (current) turns.push(current);
-        return turns;
+      p = cb("/sessions/" + encodeURIComponent(chatId) + "/events").then(function (events) {
+        var list = Array.isArray(events) ? events : [];
+        var maxSeq = 0;
+        list.forEach(function (ev) { if (ev.seq > maxSeq) maxSeq = ev.seq; });
+        adapter.seqByChat[chatId] = maxSeq;
+        return buildTrajectory(list, chatId);
       });
     } else if (fn === "session.delete") {
       var id = params.payload && params.payload.id;
@@ -710,13 +701,19 @@
       var msgs = params.messages || [];
       var text = "";
       msgs.forEach(function (m) { if (m.role === "user") text = m.content || ""; });
+      if (adapter.seqByChat[sendChatId] == null) adapter.seqByChat[sendChatId] = 0;
       adapter.prompt = { chatId: sendChatId, onEvent: onEvent || function () {} };
       p = cb("/sessions/" + encodeURIComponent(sendChatId) + "/prompt", "POST", { text: text }).then(function (answer) {
-        if (adapter.prompt && adapter.prompt.chatId === sendChatId) adapter.prompt = null;
-        if (answer && answer.stopped) return {};
-        var result = {};
-        if (answer && typeof answer.text === "string" && answer.text) result.content = answer.text;
-        return result;
+        // Pull any frames the SSE stream missed before closing this prompt.
+        var since = adapter.seqByChat[sendChatId] || 0;
+        return cb("/sessions/" + encodeURIComponent(sendChatId) + "/events?since=" + since).then(function (events) {
+          (events || []).forEach(function (ev) { applyEventToAdapter(sendChatId, ev); });
+        }).catch(function () {}).then(function () {
+          if (adapter.prompt && adapter.prompt.chatId === sendChatId) adapter.prompt = null;
+          var result = {};
+          if (answer && answer.stopped) result.stopped = true;
+          return result;
+        });
       }).catch(function (err) {
         if (adapter.prompt && adapter.prompt.chatId === sendChatId) adapter.prompt = null;
         throw err;
@@ -733,26 +730,57 @@
   }
   App.codebuddyCall = codebuddyCall;
 
-  App.openCodebuddySession = function (sessionId) {
-    state.pendingSessionId = String(sessionId);
-    return openCodebuddyPage();
-  };
+  function applyEventToAdapter(chatId, ev) {
+    if (!adapter.prompt || adapter.prompt.chatId !== chatId) return;
+    if (!ev || !ev.kind) return;
+    if (ev.seq != null) {
+      var last = adapter.seqByChat[chatId] || 0;
+      if (ev.seq <= last) return;
+      adapter.seqByChat[chatId] = ev.seq;
+    }
+    var onEvent = adapter.prompt.onEvent;
+    if (ev.kind === "user") return;
+    if (ev.kind === "text") { onEvent({ type: "delta", delta: ev.text || "" }); return; }
+    if (ev.kind === "reasoning") { onEvent({ type: "reasoning", delta: ev.text || "" }); return; }
+    if (ev.kind === "turn_end") { onEvent({ type: "turn-end" }); return; }
+    if (ev.kind === "tool_call") {
+      if (ev.status === "completed" || ev.status === "failed") {
+        onEvent({
+          type: "tool_result", id: ev.toolCallId,
+          content: ev.result ? ev.result.preview || "" : "",
+          resultAvailable: !!ev.result, seq: ev.seq, sessionId: chatId,
+        });
+      } else {
+        onEvent({
+          type: "tool_call", id: ev.toolCallId, name: ev.name || "",
+          arguments: ev.input ? ev.input.preview || "" : "",
+          inputAvailable: !!ev.input, seq: ev.seq, sessionId: chatId,
+        });
+      }
+    }
+  }
+
+  function catchUpAdapterPrompt() {
+    if (!adapter.prompt) return;
+    var chatId = adapter.prompt.chatId;
+    var since = adapter.seqByChat[chatId] || 0;
+    cb("/sessions/" + encodeURIComponent(chatId) + "/events?since=" + since).then(function (events) {
+      (events || []).forEach(function (ev) { applyEventToAdapter(chatId, ev); });
+    }).catch(function () {});
+  }
+
   function adapterOnFrame(frame) {
     if (!adapter.prompt) return;
     if (frame.type === "sse_state") return;
     if (frame.sessionId !== adapter.prompt.chatId) return;
     if (frame.type === "chat") {
-      var update = frame.update || {};
-      if (update.kind === "text") adapter.prompt.onEvent({ type: "delta", delta: update.text || "" });
-      else if (update.kind === "reasoning") adapter.prompt.onEvent({ type: "reasoning", delta: update.text || "" });
-      else if (update.kind === "tool_call") {
-        if (update.status === "completed" || update.status === "failed") {
-          adapter.prompt.onEvent({ type: "tool_result", id: update.toolCallId, content: "" });
-        } else {
-          adapter.prompt.onEvent({ type: "tool_call", id: update.toolCallId, name: update.name || "", arguments: "" });
-        }
-      }
+      if (frame.update) applyEventToAdapter(frame.sessionId, frame.update);
     } else if (frame.type === "chat_end") {
+      if (frame.seq != null) {
+        var last = adapter.seqByChat[frame.sessionId] || 0;
+        if (frame.seq > last) adapter.seqByChat[frame.sessionId] = frame.seq;
+        else return;
+      }
       adapter.prompt.onEvent({ type: "turn-end" });
     }
   }
@@ -765,8 +793,10 @@
     handleEvent(frame);
   };
   App.openCodebuddyPage = openCodebuddyPage;
+  App.codebuddyCurrentTab = function () { return state.tab; };
   App.refreshCodebuddy = function () { return refresh(); };
   App.codebuddyBack = function () {
+    persistCodebuddyUI();
     App.closePage();
   };
   if (hasBridge()) {

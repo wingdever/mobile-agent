@@ -1,6 +1,8 @@
 package com.wing.mobileagent.tools
 
 import com.wing.mobileagent.agents.AgentProfile
+import com.wing.mobileagent.agents.PageAgents
+import com.wing.mobileagent.config.JsonCodec
 import com.wing.mobileagent.core.obj
 import com.wing.mobileagent.core.string
 import com.wing.mobileagent.model.ToolCall
@@ -27,6 +29,8 @@ class ToolCatalog(
     private val contacts: ContactTools? = null,
     private val todos: TodoTools? = null,
 ) {
+    /** Set by the runtime host after AgentCore exists; runs a forwarded task for page agents. */
+    var delegate: (suspend (target: String, request: String, emit: (RpcEvent) -> Unit) -> String)? = null
     /**
      * [withWeb]: 智能搜索 is on for this turn, so web.* joins whatever the profile lists.
      * [withMemory]: memory across chats is on, so every agent gets memory.*; those
@@ -56,6 +60,13 @@ class ToolCatalog(
     /** Only tools offered this turn run; anything else the model names is refused. */
     suspend fun execute(call: ToolCall, offered: Set<String>, root: File?, emit: (RpcEvent) -> Unit): String {
         if (call.name !in offered) return "unknown tool: ${call.name}"
+        if (call.name == PageAgents.FORWARD_TOOL) {
+            val args = runCatching { JsonCodec.json.parseToJsonElement(call.arguments) as? JsonObject }.getOrNull()
+            val target = args?.string("target").orEmpty().trim()
+            val request = args?.string("request").orEmpty().trim()
+            if (target.isEmpty() || request.isEmpty()) return "target and request are required"
+            return delegate?.invoke(target, request, emit) ?: "forwarding is unavailable"
+        }
         return when {
             call.name.startsWith("ideas_") -> ideas.execute(call, emit)
             call.name.startsWith("record_") -> records.execute(call, emit)

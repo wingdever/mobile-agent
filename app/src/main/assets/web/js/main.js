@@ -16,6 +16,12 @@
     $("profile-settings-btn").onclick = App.openSettingsPage;
     each(".nav-item", function (node) { App.showTab(node.dataset.tab); });
     $("sidebar-search-input").oninput = App.filterConversations;
+    $("strip-page-chip").onclick = function () {
+      var area = $("input-textarea");
+      area.value = App.t("介绍一下当前页面");
+      App.updateComposerFromInput();
+      area.focus();
+    };
     $("router-history-btn").onclick = App.openRouterPage;
     $("strip-agent-btn").onclick = App.openAgentPicker;
     $("strip-workspace-btn").onclick = function () {
@@ -181,6 +187,10 @@
     App.bindVoiceLongPress($("input-textarea"));
     $("plus-btn").onclick = App.toggleComposerStrip;
     each("#composer-strip-scroll [data-kind]", function (node) { App.handleAttachment(node.dataset.kind); });
+    $("side-chat-close").onclick = App.closeSideChat;
+    $("side-chat-history-btn").onclick = App.toggleSideChatHistory;
+    $("side-chat-new").onclick = App.newSideChat;
+    $("strip-page-history").onclick = App.openSideChatHistory;
     $("send-btn").onclick = function () {
       if (App.onChatPage() && state.busy) App.stop();
       else if (App.onChatPage()) App.send();

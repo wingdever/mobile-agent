@@ -61,7 +61,8 @@ class TurnRunner(
             // 系统提示词首轮由 profile 组装并随会话持久化（取第一条），UI 回放能读到；
             // 模型请求也从 surface 回放它。绑定目录时追加工作目录说明。
             if (store.systemPrompt(sessionId) == null) {
-                val prompt = prompts.sessionPrompt(profile, binding?.name)
+                val pageContext = params.string("pageContext")?.trim()?.take(2000)
+                val prompt = prompts.sessionPrompt(profile, binding?.name, pageContext)
                 if (prompt.isNotEmpty()) store.append(sessionId, group, "system", prompt, now)
             }
             // 实时下发系统提示词，供本回合的会话渲染显示（默认折叠）。

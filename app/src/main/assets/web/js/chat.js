@@ -108,7 +108,28 @@
     if (!state.resumeTail) state.messages.push({ role: "user", content: text });
     var assistant = { role: "assistant", step: 0, content: "", thought: "", toolCalls: [] };
     state.messages.push(assistant);
+    function freshAssistant(seq) {
+      assistant = { role: "assistant", step: seq || 0, content: "", thought: "", toolCalls: [] };
+      state.messages.push(assistant);
+      return assistant;
+    }
+    function ensureTextSegment() {
+      if (assistant.toolCalls.length > 0) freshAssistant(0);
+      return assistant;
+    }
+    function findTurnToolCall(id) {
+      for (var mi = state.messages.length - 1; mi >= 0; mi--) {
+        var m = state.messages[mi];
+        if (m.role === "user") break;
+        if (m.role === "assistant" && m.toolCalls) {
+          var found = App.findToolCall(m, id);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
     state.currentStepSeq = 0;
+    state.scrollToBottom = true;
     App.renderMessages();
     App.syncAgentChip();
     App.renderMentionList();
@@ -120,6 +141,12 @@
     // chat.send takes agent's parameters; this app's own (search, uiCommands)
     // only go where the runtime lists them (control.catalog).
     var params = state.resumeTail ? {} : { messages: [{ role: "user", content: text }] };
+    var pageContext = "";
+    if (!state.sessionId && state.pendingPageContext) {
+      pageContext = state.pendingPageContext;
+      state.pendingPageContext = "";
+    }
+    if (pageContext) params.pageContext = pageContext;
     var folder = "";
     if (state.sessionId) params.sessionId = state.sessionId;
     else if (state.pendingWorkspacePath) {
@@ -191,10 +218,7 @@
       if (event.type === "step-start") {
         var seq = Number(event.seq) || 0;
         state.currentStepSeq = seq;
-        if (seq > 0) {
-          assistant = { role: "assistant", step: seq, content: "", thought: "", toolCalls: [] };
-          state.messages.push(assistant);
-        }
+        if (seq > 0) freshAssistant(seq);
         App.setPhase("wait");
         App.scheduleRender();
         return;
@@ -211,9 +235,10 @@
         return;
       }
       if (event.type === "reasoning") {
-        if (!assistant.thinkStart) assistant.thinkStart = Date.now();
+        var thinkSeg = ensureTextSegment();
+        if (!thinkSeg.thinkStart) thinkSeg.thinkStart = Date.now();
         if (!state.phase || state.phase.kind !== "think") { App.setPhase("think"); App.scheduleRender(); }
-        assistant.thought += deltaText(event.delta);
+        thinkSeg.thought += deltaText(event.delta);
         App.scheduleRender();
         return;
       }
@@ -242,12 +267,27 @@
       if (event.type === "tool_call") {
         // A call starts running. mobile-agent announced it in tool_calls
         // already; agent sends only this event, so add it when missing.
-        var tc = App.findToolCall(assistant, event.id);
+        var tc = findTurnToolCall(event.id);
         if (!tc) {
+          // A tool call starts a new segment when the current one is closed
+          // by an earlier tool call: each segment = text + following tools.
+          if (assistant.toolCalls.length > 0) freshAssistant(0);
           var args = typeof event.arguments === "string" ? event.arguments : JSON.stringify(event.arguments || {});
           tc = { id: event.id, name: event.name, arguments: args, result: "", state: "wait" };
           assistant.toolCalls.push(tc);
           endThinking(assistant);
+        }
+        if (event.name) tc.name = event.name;
+        if (event.arguments) tc.arguments = event.arguments;
+        if (event.inputAvailable) {
+          tc.inputAvailable = true;
+          tc.inputSeq = event.seq;
+          tc.sessionId = event.sessionId || tc.sessionId;
+        }
+        if (event.resultAvailable) {
+          tc.resultAvailable = true;
+          tc.resultSeq = event.seq;
+          tc.sessionId = event.sessionId || tc.sessionId;
         }
         tc.state = "on";
         App.setPhase("tool", tc && tc.name);
@@ -255,15 +295,24 @@
         return;
       }
       if (event.type === "tool_result") {
-        var tc2 = App.findToolCall(assistant, event.id);
-        if (tc2) { tc2.state = "over"; tc2.result = event.content || ""; }
+        var tc2 = findTurnToolCall(event.id);
+        if (tc2) {
+          tc2.state = "over";
+          if (event.content != null) tc2.result = event.content;
+          if (event.resultAvailable) {
+            tc2.resultAvailable = true;
+            tc2.resultSeq = event.seq;
+            tc2.sessionId = event.sessionId || tc2.sessionId;
+          }
+        }
         App.setPhase("wait");
         App.scheduleRender();
         return;
       }
-      endThinking(assistant);
+      var textSeg = ensureTextSegment();
+      endThinking(textSeg);
       if (!state.phase || state.phase.kind !== "write") App.setPhase("write");
-      assistant.content += deltaText(event.delta);
+      textSeg.content += deltaText(event.delta);
       App.scheduleRender();
     }, callId); }).then(function (result) {
       if (result && result.last_user_message_id != null) {

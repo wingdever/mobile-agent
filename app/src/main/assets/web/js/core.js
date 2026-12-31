@@ -66,6 +66,8 @@
     voicePending: null,
     // Who a side page's composer addresses (see sendFromSidePage).
     sideAgent: "auto",
+    pendingPageContext: "",
+    sideChat: null,
     activeDeviceEntry: null
   };
   var pending = {};

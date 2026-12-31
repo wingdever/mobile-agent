@@ -226,15 +226,34 @@
       App.autoResizeInput();
     }
     setTimeout(reveal, 2000);
-    // Home is a fresh composer: the first message goes through the router.
-    App.newSession();
+    var savedSnapshot = null;
+    if (page === "chat" && tab === "chat" && saved.sessionId && App.loadChatSnapshot) {
+      savedSnapshot = App.loadChatSnapshot(saved.sessionId);
+    }
+    if (savedSnapshot) {
+      App.applyChatSnapshot(savedSnapshot);
+    } else {
+      // Home is a fresh composer: the first message goes through the router.
+      App.newSession();
+    }
     $("input-textarea").value = draft;
     App.updateComposerFromInput();
     showTab(tab);
+    // The chat page was hidden while the snapshot rendered, so its scroll
+    // height was 0; scroll it to the latest message now that it is visible.
+    if (savedSnapshot) {
+      state.scrollToBottom = true;
+      App.renderMessages();
+    }
 
     function openSavedSession() {
       if (!saved.sessionId) { showTab(tab); reveal(); return; }
       var revealTimer = setTimeout(reveal, 600);
+      function fallbackHome() {
+        App.newSession();
+        $("input-textarea").value = draft;
+        App.updateComposerFromInput();
+      }
       function findSaved(items) {
         for (var i = 0; i < items.length; i++) {
           if (Number(items[i].sessionId) === Number(saved.sessionId)) return items[i];
@@ -251,18 +270,29 @@
       App.listSessions({}, "").then(function (items) {
         var found = findSaved(items);
         if (found) return openSaved(found);
-        if (!App.browseDevice) { showTab(tab); return; }
+        var tryCodebuddy = function () {
+          if (App.codebuddyDeviceAvailable && App.codebuddyDeviceAvailable()) {
+            return App.listSessions({}, App.CODEBUDDY_DEVICE).then(function (cbItems) {
+              var hit = findSaved(cbItems);
+              if (hit) return openSaved(hit);
+              fallbackHome();
+            });
+          }
+          fallbackHome();
+        };
+        if (!App.browseDevice) return tryCodebuddy();
         return App.listSessions().then(function (remoteItems) {
           var hit = findSaved(remoteItems);
           if (hit) return openSaved(hit);
-          showTab(tab);
+          return tryCodebuddy();
         });
-      }).catch(function () { showTab(tab); }).then(function () {
+      }).catch(function () { fallbackHome(); }).then(function () {
         clearTimeout(revealTimer);
         reveal();
       });
     }
 
+    var pendingRestore = null;
     if (page === "ideas") App.openIdeasPage();
     else if (page === "records") App.openRecordsPage();
     else if (page === "record-editor") App.openRecordEditor(saved.recordEditId || null);
@@ -271,7 +301,7 @@
     else if (page === "router") { showTab("agents"); App.openRouterPage(); }
     else if (page === "create-agent") { showTab("agents"); App.openAgentEditor(saved.editAgentId || null); }
     else if (page === "talk-chat" && saved.talkItem) { showTab("talk"); App.openTalkChat(saved.talkItem); }
-    else if (page === "codebuddy") App.openCodebuddyPage();
+    else if (page === "codebuddy") pendingRestore = App.openCodebuddyPage();
     else if (page === "voice") App.openVoicePage();
     else if (page === "voice-detail") {
       if (saved.currentItem) App.openVoiceDetail(saved.currentItem);
@@ -280,9 +310,12 @@
     else if (page === "settings-item") {
       if (saved.currentItem) App.openSettingsItem(saved.currentItem);
       else openPage("settings");
-    } else if (page === "chat" && tab === "chat") openSavedSession();
-    else showTab(tab);
-    if (!(page === "chat" && tab === "chat")) reveal();
+    } else if (page === "chat" && tab === "chat") {
+      if (savedSnapshot) reveal();
+      openSavedSession();
+    } else showTab(tab);
+    if (pendingRestore && typeof pendingRestore.then === "function") pendingRestore.then(reveal, reveal);
+    else if (!(page === "chat" && tab === "chat")) reveal();
     App.autoResizeInput();
     persistUI();
   }

@@ -1,0 +1,24 @@
+{
+  "name": "forward_task",
+  "description": "Forward a request that is outside this page agent's own job to the right agent and return its answer. target: ui_assistant for screen actions (open pages, go back, flip a screen switch); app_manager for app-level management (settings, agents, conversations, storage); auto for other domains or general chat (journal, ideas, todos, translation, general questions).",
+  "description_zh": "把不属于本页助手本职工作的请求转发给合适的智能体并取回它的结果。target：ui_assistant 用于界面操作（打开页面、返回、切换界面开关）；app_manager 用于应用级管理（设置、智能体、对话、存储）；auto 用于其它领域或通用事务（日常记录、灵感、待办、翻译、一般问答）。",
+  "parameters": {
+    "type": "object",
+    "properties": {
+      "target": {
+        "type": "string",
+        "enum": ["ui_assistant", "app_manager", "auto"],
+        "description": "Which agent should handle the request",
+        "description_zh": "交给哪类智能体处理"
+      },
+      "request": {
+        "type": "string",
+        "description": "A self-contained restatement of what the user wants done or answered",
+        "description_zh": "自足地重述用户要完成或回答的内容"
+      }
+    },
+    "required": ["target", "request"]
+  },
+  "mode": "write",
+  "group": "forward"
+}

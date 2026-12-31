@@ -61,8 +61,9 @@ class AgentCore(
         // so a send without sessionId never carries a folder.
         // uiCommands: the app's own composer, which can run a UI command instead.
         val uiCommands = params.string("uiCommands") == "true"
+        val pageContext = params.string("pageContext")?.trim()?.take(2000)
         val route = if (text != null && sessionId == null && agentId == AUTO) {
-            router.route(text, withOperator = uiCommands)
+            router.route(text, withOperator = uiCommands, pageContext = pageContext)
         } else null
         if (route?.profile?.id == OPERATOR) {
             // Not a conversation: no session, no stored route. The app runs the
@@ -146,6 +147,35 @@ class AgentCore(
             put("routed", routed)
             stepId?.let { put("stepId", it) }
         }
+
+    /**
+     * A page agent forwards a request outside its own job: run the target
+     * agent ephemerally (like a UI command, no extra session stored) under
+     * that profile's tool permissions and return its final text. Targets:
+     * `ui_assistant` (operator), `app_manager`, or `auto` (let the router pick
+     * another agent; a page agent is never picked again).
+     */
+    suspend fun forward(target: String, request: String, emit: (RpcEvent) -> Unit): String {
+        val text = request.trim()
+        if (text.isEmpty()) return "request is required"
+        val profile = when (target.trim().lowercase()) {
+            "ui_assistant", "operator", "ui" -> profiles.get(OPERATOR)
+            "app_manager", "manager", "app" -> profiles.get("manager")
+            "auto" -> {
+                val route = router.route(text, withOperator = true)
+                when {
+                    route.profile.id == OPERATOR -> profiles.get(OPERATOR)
+                    route.profile.id.startsWith("page-") -> profiles.get(ProfileRegistry.MAIN)
+                    else -> route.profile
+                }
+            }
+            else -> return "unknown target: $target (use ui_assistant, app_manager or auto)"
+        }
+        val result = withContext(ProfilePermissions(profile.permissions)) {
+            turns.command(profile, text, emit)
+        }
+        return result.string("content") ?: result.toString()
+    }
 
     /**
      * One UI command (voice control): the hidden operator agent drives this

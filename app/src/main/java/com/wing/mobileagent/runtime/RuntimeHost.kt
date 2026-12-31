@@ -195,18 +195,22 @@ class RuntimeHost(context: Context) {
     )
     val studio = AgentStudio(agentsDir, AssetProfileStore(context.assets), profiles, toolCatalog::describe, providers, llm)
         .also { studioRef = it }
+    val agentCore = AgentCore(
+        dao = db.chatDao(),
+        providers = providers,
+        llm = llm,
+        tools = toolCatalog,
+        profiles = profiles,
+        deviceStorage = deviceStorage,
+        router = AgentRouter(providers, llm, profiles),
+        memory = memory,
+        memoryOn = { settings.flag("memory", "enabled") },
+    )
+    init {
+        toolCatalog.delegate = { target, request, emit -> agentCore.forward(target, request, emit) }
+    }
     val router = RpcRouter(
-        AgentCore(
-            dao = db.chatDao(),
-            providers = providers,
-            llm = llm,
-            tools = toolCatalog,
-            profiles = profiles,
-            deviceStorage = deviceStorage,
-            router = AgentRouter(providers, llm, profiles),
-            memory = memory,
-            memoryOn = { settings.flag("memory", "enabled") },
-        ),
+        agentCore,
         providers,
         workspace,
         externalStorage,

@@ -16,8 +16,9 @@ import kotlinx.serialization.json.put
 
 /** Everything chat.send's params may hold (the H5 sends a subset). */
 // agent's names (messages, sessionId, model, effort, agentId) plus this side's
-// search and uiCommands; a new chat's folder is bound by session.create.
-val CHAT_SEND_PARAMS = setOf("messages", "sessionId", "model", "effort", "agentId", "search", "uiCommands")
+// search, uiCommands and pageContext (the management page a side conversation
+// came from); a new chat's folder is bound by session.create.
+val CHAT_SEND_PARAMS = setOf("messages", "sessionId", "model", "effort", "agentId", "search", "uiCommands", "pageContext")
 
 /** Conversations: chat.*, session.*, message.*, routes, the trash view and UI commands. */
 fun RpcRegistry.defineChatCommands(core: AgentCore, trash: SessionTrash) {

@@ -88,7 +88,7 @@ class AgentStudio(
 
         val id = params.string("id")?.trim()?.takeIf { it.isNotEmpty() } ?: newId(name)
         require(ID_PATTERN.matches(id)) { tr("id 只能用小写字母、数字、- 和 _: $id", "id may only use lowercase letters, digits, - and _: $id") }
-        require(id !in RESERVED) { tr("id 已保留: $id", "id is reserved: $id") }
+        require(id !in RESERVED && !id.startsWith(PageAgents.PREFIX)) { tr("id 已保留: $id", "id is reserved: $id") }
         // "chat" is the legacy alias of main: a profile saved under it could never be reached.
         require(ProfileRegistry.canonicalId(id) == id) { tr("id 已保留: $id", "id is reserved: $id") }
 
@@ -116,6 +116,7 @@ class AgentStudio(
 
     fun delete(id: String): JsonObject {
         require(ID_PATTERN.matches(id)) { tr("非法 id: $id", "invalid id: $id") }
+        require(!id.startsWith(PageAgents.PREFIX)) { tr("id 已保留: $id", "id is reserved: $id") }
         val dir = File(userRoot, id)
         val builtin = builtins.read(id, "config.json") != null
         require(dir.isDirectory) { if (builtin) tr("内置智能体不能删除", "Built-in agents cannot be deleted") else tr("未知智能体: $id", "Unknown agent: $id") }
@@ -130,7 +131,9 @@ class AgentStudio(
     suspend fun draft(request: String): JsonObject {
         require(request.isNotBlank()) { tr("请描述想要的智能体", "Describe the agent you want") }
         // Drafts never propose the app-control groups; the user adds those by hand.
-        val offerable = toolInfo().filterNot { it.name.startsWith("ui_") || it.name.startsWith("app_") }
+        val offerable = toolInfo().filterNot {
+            it.name.startsWith("ui_") || it.name.startsWith("app_") || it.name == PageAgents.FORWARD_TOOL
+        }
         val system = buildString {
             append(tr("你帮用户设计一个手机端智能体（Agent Profile）。可用工具：\n", "You help the user design an agent (Agent Profile) for a phone app. Available tools:\n"))
             offerable.forEach { append("- ").append(it.name).append(tr("：", ": ")).append(it.description).append('\n') }

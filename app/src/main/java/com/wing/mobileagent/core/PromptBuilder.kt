@@ -15,11 +15,20 @@ class PromptBuilder(
     private val memory: MemoryStore?,
     private val memoryOn: () -> Boolean,
 ) {
-    /** The system prompt a new session stores: the profile's, plus the folder rules when bound. */
-    fun sessionPrompt(profile: AgentProfile, folderName: String?): String =
-        listOf(profile.systemPrompt(), folderName?.let(::folderText).orEmpty())
+    /** The system prompt a new session stores: the profile's, the folder rules when bound, and the origin page context when started from a page composer. */
+    fun sessionPrompt(profile: AgentProfile, folderName: String?, pageContext: String? = null): String =
+        listOf(profile.systemPrompt(), folderName?.let(::folderText).orEmpty(), pageContext?.takeIf { it.isNotBlank() }?.let(::pageText).orEmpty())
             .filter { it.isNotBlank() }
             .joinToString("\n\n")
+
+    private fun pageText(context: String): String = tr(
+        "本会话由应用内某个页面的底部输入框发起，发起时的页面上下文如下：\n$context\n" +
+            "用户可能想了解当前页面、询问用法，或让你用工具完成与该页面相关的操作；当用户问「当前页面」「这个页面」时指的就是上述页面。" +
+            "介绍页面以这段上下文和 app_guide 为依据，不要编造页面没有的内容；需要操作界面时提示用户可用界面助手或说明入口。",
+        "This conversation was started from a page's bottom composer. The page context when it was sent is below:\n$context\n" +
+            "The user may want to know about that page, ask how to use it, or ask you to do page-related work with tools; \"this page\" and \"the current page\" refer to the page above. " +
+            "Base page descriptions on this context and app_guide; do not invent things not on the page. For screen actions, point the user to the UI Assistant or describe the entry point.",
+    )
 
     /** Memory across chats: every agent sees what is known about the user and may add to it. */
     fun withMemory(): Boolean = memory != null && memoryOn()

@@ -37,7 +37,7 @@ class AgentRouter(
      * app" (open a page, flip a switch) is a choice too; the hidden operator
      * profile is offered under its own description.
      */
-    suspend fun route(text: String, withOperator: Boolean = false): Route {
+    suspend fun route(text: String, withOperator: Boolean = false, pageContext: String? = null): Route {
         val started = System.currentTimeMillis()
         val input = text.take(MAX_INPUT)
         val visible = profiles.list().filter { !it.hidden }
@@ -54,7 +54,7 @@ class AgentRouter(
         val answer = try {
             val target = providers.resolve(null, null)
             model = "${target.providerName}/${target.model}"
-            llm.askJson(target, systemPrompt(candidates), input)
+            llm.askJson(target, systemPrompt(candidates, pageContext), input)
         } catch (e: CancellationException) {
             throw e // a stop is not a routing failure: never fall back to main for it
         } catch (e: Exception) {
@@ -82,9 +82,10 @@ class AgentRouter(
         private fun ordered(candidates: List<AgentProfile>): List<AgentProfile> =
             candidates.sortedWith(compareBy({ rank(it.id) }, { it.id }))
 
-        fun systemPrompt(candidates: List<AgentProfile>): String = buildString {
+        fun systemPrompt(candidates: List<AgentProfile>, pageContext: String? = null): String = buildString {
             val main = ProfileRegistry.MAIN
             val operator = AgentCore.OPERATOR
+            val manager = "manager"
             append(tr("你是消息路由器：为用户的这条消息选择最合适的一个智能体来处理。\n", "You are a message router: pick the one agent best suited to handle the user's message.\n"))
             append(tr("候选智能体按优先级从高到低排列（id：名称 — 用途）：\n", "Agents are listed in priority order, highest first (id: name — purpose):\n"))
             ordered(candidates).forEach { p ->
@@ -110,6 +111,16 @@ class AgentRouter(
                 append(tr(
                     "4. 应用管家排在界面助手之前：两者都能处理时（如改设置）选管家；打开页面、回到某个会话、切换界面开关这类纯界面操作只有界面助手能做，选界面助手。\n",
                     "4. The App Manager ranks above the UI Assistant: when both could handle a message (e.g. changing a setting), choose the manager; pure screen actions (opening a page, returning to a chat, flipping a screen switch) are only possible for the UI Assistant, so choose it for those.\n",
+                ))
+            }
+            if (!pageContext.isNullOrBlank()) {
+                append(tr(
+                    "用户消息来自应用内某个管理页面的底部输入框，发起时的页面上下文如下：\n$pageContext\n" +
+                        "判断意图时参考它：用户想了解、介绍或操作这个页面相关的内容（如「介绍一下当前页面」「这个页面怎么用」），选 $manager；" +
+                        "用户要打开页面、切换界面开关或返回某个界面，选 $operator。\n",
+                    "The user message came from a management page's bottom composer. Page context at send time:\n$pageContext\n" +
+                        "Use it to read intent: for understanding, introducing or working with that page (e.g. \"introduce this page\"), choose $manager; " +
+                        "for opening pages, flipping screen switches or going back, choose $operator.\n",
                 ))
             }
             append(tr(

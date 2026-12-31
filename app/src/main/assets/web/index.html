@@ -555,12 +555,27 @@
       </div>
     </div>
 
+    <!-- In-page side conversation for management pages (above the composer). -->
+    <div id="side-chat-panel" class="hidden" data-ui="side-chat-panel">
+      <div class="side-chat-head">
+        <span id="side-chat-title"></span>
+        <div class="side-chat-actions">
+          <button id="side-chat-history-btn" class="icon-btn" aria-label="历史会话"><svg class="icon small"><use href="#i-table"/></svg></button>
+          <button id="side-chat-new" class="icon-btn" aria-label="新对话"><svg class="icon small"><use href="#i-plus"/></svg></button>
+          <button id="side-chat-close" class="icon-btn" aria-label="关闭"><svg class="icon small"><use href="#i-close"/></svg></button>
+        </div>
+      </div>
+      <div id="side-chat-history" class="side-chat-history hidden" data-ui="side-chat-history"></div>
+      <div id="side-chat-log" class="side-chat-log" data-ui="side-chat-log"></div>
+    </div>
     <!-- Shared by every main page: on the chat page it talks to the open chat;
          elsewhere it starts a new one (on 文件 › 设备目录, bound to that folder). -->
     <div id="composer" class="mode-normal">
       <div id="pending-chat-hint" class="hidden" data-ui="pending-chat-hint"><span id="pending-chat-text"></span><button id="pending-chat-undo" class="pending-chat-undo" data-ui="pending-chat-undo">撤销</button></div>
       <div id="composer-strip" class="hidden" data-ui="composer-strip">
         <div id="composer-strip-scroll" data-ui="composer-strip-scroll">
+          <button id="strip-page-chip" class="strip-chip hidden" data-ui="strip-page-chip"><svg class="icon small"><use href="#i-file"/></svg><span id="strip-page-label"></span></button>
+          <button id="strip-page-history" class="strip-chip hidden" data-ui="strip-page-history"><svg class="icon small"><use href="#i-chat"/></svg><span>历史会话</span></button>
           <button id="strip-device-chip" class="strip-chip hidden" data-ui="strip-device-chip" data-feature="remote"><svg class="icon small"><use href="#i-phone"/></svg><span id="strip-device-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <button id="strip-agent-btn" class="strip-chip hidden" data-ui="strip-agent"><svg class="icon small"><use href="#i-sparkle"/></svg><span id="strip-agent-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>
           <button id="strip-workspace-btn" class="strip-chip hidden" data-ui="strip-workspace"><svg class="icon small"><use href="#i-folder"/></svg><span id="strip-workspace-label"></span><svg class="icon small strip-chevron"><use href="#i-chevron"/></svg></button>

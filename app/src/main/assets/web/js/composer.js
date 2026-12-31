@@ -133,20 +133,132 @@
 
   function onChatPage() { return state.page === "chat"; }
 
-  // On the settings page and the user guide the composer asks the app manager.
-  function onSettingsPage() {
-    return state.page === "settings" || (state.page === "settings-item" && state.currentItem === "guide");
+  // One dedicated page agent per page/tab area; its own job is that page and
+  // it forwards other requests through the forward_task tool.
+  var PAGE_AGENTS = {
+    settings: "page-settings", "settings-item": "page-settings",
+    codebuddy: "page-codebuddy",
+    ideas: "page-ideas", "ideas-editor": "page-ideas",
+    records: "page-records", "record-editor": "page-records",
+    todos: "page-todos", "todo-editor": "page-todos",
+    voice: "page-voice", "voice-detail": "page-voice",
+    router: "page-router", "create-agent": "page-agents",
+    agents: "page-agents", cloud: "page-files", profile: "page-profile",
+  };
+  var PAGE_AGENT_NAMES = {
+    "page-settings": App.t("设置助手"), "page-codebuddy": App.t("CodeBuddy 助手"),
+    "page-ideas": App.t("灵感记忆助手"), "page-records": App.t("日常记录助手"),
+    "page-todos": App.t("待办助手"), "page-voice": App.t("语音转写助手"),
+    "page-router": App.t("路由助手"), "page-agents": App.t("智能体助手"),
+    "page-files": App.t("文件页助手"), "page-profile": App.t("我的助手"),
+  };
+  function pageAgentIdForCurrent() {
+    if (onChatPage() || state.page === "talk-chat") return "";
+    var key = state.page || state.tab;
+    return PAGE_AGENTS[key] || "";
+  }
+  App.pageAgentName = function (id) {
+    return PAGE_AGENT_NAMES[id] || "";
+  };
+
+  function pageRoot() { return state.page ? document.getElementById(state.page + "-page") : null; }
+
+  function currentPageTitle() {
+    var root = pageRoot();
+    if (!root) return "";
+    var title = root.querySelector(".topbar-title");
+    return title ? String(title.textContent || "").trim() : "";
   }
 
+  function pageDescription(page, title) {
+    switch (page) {
+      case "settings": return App.t("应用设置总览页：Provider 配置、数据、身份/联系人/群组/中继、语言与外观、连接（电脑、SSH、ADB、文件、对外服务）及关于/使用指南。");
+      case "settings-item": return App.t("设置项子页「") + title + App.t("」；设置项 id 为 ") + (state.currentItem || "");
+      case "codebuddy": return App.t("CodeBuddy 远端服务管理页；可查看服务状态、签到与积分、管理实例、查看报告历史，与实例对话在主聊天选择 CodeBuddy 设备进行。");
+      case "ideas": return App.t("灵感记忆列表页：查看、新建、编辑与删除笔记。");
+      case "ideas-editor": return App.t("灵感记忆笔记编辑页。");
+      case "records": return App.t("日常记录时间线页。");
+      case "record-editor": return App.t("日常记录编辑页。");
+      case "todos": return App.t("待办列表页。");
+      case "todo-editor": return App.t("待办编辑页。");
+      case "voice": return App.t("语音转写列表页：录音记录与转写。");
+      case "voice-detail": return App.t("单条录音详情与转写页。");
+      case "router": return App.t("自动路由历史页：查看新对话被自动交给哪个智能体。");
+      case "create-agent": return App.t("创建/编辑智能体页。");
+      default: return App.t("应用内页面。");
+    }
+  }
+
+  function tabDescription(tab) {
+    if (tab === "agents") return App.t("智能体页：浏览和选择智能体。");
+    if (tab === "cloud") return App.t("文件页：浏览应用内存储、专用目录与设备目录。");
+    if (tab === "profile") return App.t("我的页：个人资料与功能入口（灵感记忆、日常记录、待办、语音转写、界面助手、设置等）。");
+    return App.t("应用内页面。");
+  }
+
+  // What the conversation started from a management page should know about it:
+  // the page identity plus a short excerpt of what is currently on screen.
+  function currentPageContext() {
+    var page = state.page;
+    if (page === "chat" || page === "talk-chat") return "";
+    var tab = page ? "" : state.tab;
+    if (!page && !tab) return "";
+    var root = page ? pageRoot() : document.getElementById(tab + "-tab");
+    var title = "";
+    if (root) {
+      var titleEl = root.querySelector(".topbar-title");
+      title = titleEl ? String(titleEl.textContent || "").trim() : "";
+    }
+    var key = page || ("tab-" + tab);
+    var extra = "";
+    if (page === "codebuddy" && App.codebuddyCurrentTab) {
+      extra = App.codebuddyCurrentTab() === "reports" ? App.t("当前页签：报告") : App.t("当前页签：实例");
+    }
+    var excerpt = "";
+    if (root) {
+      var parts = [];
+      Array.prototype.forEach.call(root.children, function (child) {
+        if (!child || child.classList.contains("page-topbar") || child.classList.contains("hidden")) return;
+        var text = String(child.innerText || child.textContent || "").replace(/\s+/g, " ").trim();
+        if (text) parts.push(text);
+      });
+      excerpt = parts.join(" | ");
+      if (excerpt.length > 1500) excerpt = excerpt.slice(0, 1500) + "…";
+    }
+    var lines = [App.t("页面：") + (title || key) + " (" + key + ")"];
+    if (extra) lines.push(extra);
+    lines.push(App.t("说明：") + (page ? pageDescription(page, title) : tabDescription(tab)));
+    if (excerpt) lines.push(App.t("页面当前内容摘录：") + excerpt);
+    return lines.join("\n");
+  }
+  App.currentPageContext = currentPageContext;
+
+  // The shared bottom composer is available on nearly every page. Pages with
+  // their own input (talk-chat, CodeBuddy chat) opt out; sending elsewhere
+  // starts a new conversation with the routed local agent (App Manager /
+  // UI Assistant / any agent).
+  function composerVisible() {
+    if (onChatPage()) return true;
+    if (state.page) {
+      if (state.page === "talk-chat") return false;
+      return true;
+    }
+    return COMPOSER_TABS.indexOf(state.tab) >= 0;
+  }
+
+  var lastComposerPageKey = null;
   function syncComposer() {
-    // The settings composer talks to this phone's app manager: not while on a computer.
-    var show = onChatPage() || (onSettingsPage() && !App.isRemote()) || (!state.page && COMPOSER_TABS.indexOf(state.tab) >= 0);
+    var pageKey = sidePageKey();
+    if (pageKey !== lastComposerPageKey) {
+      lastComposerPageKey = pageKey;
+      state.sideAgent = "auto";
+    }
+    if (state.sideChat && state.sideChat.pageKey !== pageKey) closeSideChat();
+    var show = composerVisible();
     $("composer").classList.toggle("hidden", !show);
     $("composer").classList.toggle("side", !onChatPage());
-    $("composer").classList.toggle("no-tools", onSettingsPage());
-    $("input-textarea").placeholder = onSettingsPage()
-      ? App.t("问问应用管家…")
-      : App.t("说点什么");
+    $("composer").classList.toggle("no-tools", false);
+    $("input-textarea").placeholder = App.t("说点什么");
     syncSearchToggle();
     App.syncSendButton();
     syncComposerStrip();
@@ -165,28 +277,363 @@
   }
 
   function composerAgent() {
-    if (onSettingsPage()) return "manager";
-    return onChatPage() ? state.agentKind : state.sideAgent;
+    if (onChatPage()) return state.agentKind;
+    if (!state.sideAgent || state.sideAgent === "auto") {
+      return pageAgentIdForCurrent() || state.sideAgent || "auto";
+    }
+    return state.sideAgent;
   }
 
   // Start the new chat a side-page message asked for, then send it there.
+  function sidePageKey() {
+    if (!state.page) return "tab:" + state.tab;
+    return "page:" + state.page + (state.page === "settings-item" ? ":" + (state.currentItem || "") : "");
+  }
+
+  function closeSideChat() {
+    var chat = state.sideChat;
+    state.sideChat = null;
+    if (chat && chat.busy && chat.callId && App.stopCall) {
+      try { App.stopCall(chat.callId); } catch (e) {}
+    }
+    var panel = $("side-chat-panel");
+    if (panel) panel.classList.add("hidden");
+    var log = $("side-chat-log");
+    if (log) log.textContent = "";
+  }
+  App.closeSideChat = closeSideChat;
+
+  function sideAgentNameFor(kind) {
+    return App.pageAgentName(kind) || App.agentTitle(kind) || App.t("智能体");
+  }
+
+  function freshSideChat(key) {
+    var agentId = pageAgentIdForCurrent();
+    return {
+      pageKey: key, sessionId: null, agentKind: agentId, agentName: sideAgentNameFor(agentId) || App.t("新对话"),
+      messages: [], busy: false, callId: null, renderPending: false,
+      historyOpen: false, historyItems: [], historyLoading: false,
+    };
+  }
+
+  function openSideChat() {
+    var key = sidePageKey();
+    if (!state.sideChat || state.sideChat.pageKey !== key) state.sideChat = freshSideChat(key);
+    var panel = $("side-chat-panel");
+    if (panel) panel.classList.remove("hidden");
+    return state.sideChat;
+  }
+
+  function sideMessagesFromTrajectory(turns) {
+    var messages = [];
+    (turns || []).forEach(function (turn) {
+      (turn.steps || []).forEach(function (step) {
+        var calls = step.calls || [];
+        (step.messages || []).forEach(function (m) {
+          if (m.role === "user") {
+            if (m.source !== undefined && m.source !== "user") return;
+            messages.push({ role: "user", content: m.content || "" });
+          } else if (m.role === "assistant") {
+            var tools = [];
+            calls.forEach(function (c) { if (c.reply_id == null || c.reply_id === m.id) tools.push(c.name || ""); });
+            if (String(m.content || "").trim() || String(m.thought || "").trim() || tools.length) {
+              messages.push({ role: "assistant", content: m.content || "", thought: m.thought || "", tools: tools, done: true });
+            }
+          }
+        });
+      });
+    });
+    return messages;
+  }
+
+  function renderSideChat() {
+    var chat = state.sideChat;
+    if (!chat) return;
+    var panel = $("side-chat-panel");
+    if (panel) panel.classList.remove("hidden");
+    var title = $("side-chat-title");
+    if (title) title.textContent = chat.agentName || App.t("新对话");
+    var hist = $("side-chat-history");
+    var log = $("side-chat-log");
+    if (hist) hist.classList.toggle("hidden", !chat.historyOpen);
+    if (log) log.classList.toggle("hidden", !!chat.historyOpen);
+    if (chat.historyOpen && hist) {
+      hist.textContent = "";
+      if (chat.historyLoading) {
+        hist.appendChild(el("p", "placeholder-note side-chat-empty", "…"));
+        return;
+      }
+      if (!chat.historyItems.length) {
+        hist.appendChild(el("p", "placeholder-note side-chat-empty", App.t("暂无历史会话")));
+        return;
+      }
+      chat.historyItems.forEach(function (row) {
+        var item = el("button", "side-chat-history-item", "");
+        item.type = "button";
+        item.dataset.ui = "side-chat-history-item";
+        item.dataset.uiKey = String(row.id);
+        var name = el("span", "side-chat-history-title", row.name || App.t("未命名会话"));
+        var time = el("span", "side-chat-history-time", String(row.updated_at || "").replace("T", " ").slice(0, 16));
+        item.appendChild(name);
+        item.appendChild(time);
+        item.onclick = function () { loadSideChatSession(row); };
+        hist.appendChild(item);
+      });
+      return;
+    }
+    if (!log) return;
+    var prev = log.scrollTop;
+    var atBottom = log.scrollHeight - prev - log.clientHeight < 48;
+    log.textContent = "";
+    if (!chat.messages.length) {
+      log.appendChild(el("p", "placeholder-note side-chat-empty", App.t("新对话，输入问题开始…")));
+    }
+    chat.messages.forEach(function (m) {
+      var node = document.createElement("div");
+      node.className = "side-chat-msg " + m.role;
+      node.dataset.ui = "side-chat-msg";
+      if (m.role === "user") {
+        node.textContent = m.content || "";
+      } else {
+        if (m.thought) {
+          var th = document.createElement("div");
+          th.className = "side-chat-thought";
+          th.textContent = m.thought;
+          node.appendChild(th);
+        }
+        (m.tools || []).forEach(function (tool) {
+          var line = document.createElement("div");
+          line.className = "side-chat-tools";
+          line.textContent = App.t("工具") + " " + tool;
+          node.appendChild(line);
+        });
+        var body = document.createElement("div");
+        body.className = "side-chat-text";
+        body.textContent = m.content || (m.done ? "" : "…");
+        node.appendChild(body);
+      }
+      log.appendChild(node);
+    });
+    if (atBottom) log.scrollTop = log.scrollHeight;
+    else log.scrollTop = prev;
+  }
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    node.className = className || "";
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function loadSideChatSessions() {
+    var chat = openSideChat();
+    var agentId = pageAgentIdForCurrent();
+    chat.historyOpen = true;
+    chat.historyLoading = true;
+    chat.historyItems = [];
+    renderSideChat();
+    if (!agentId) {
+      chat.historyLoading = false;
+      renderSideChat();
+      return Promise.resolve();
+    }
+    return App.callOnDevice("session.list", {}, "").then(function (rows) {
+      if (state.sideChat !== chat) return;
+      var list = (rows || []).filter(function (row) {
+        return !row.deleted_at && row.profile_id === agentId;
+      });
+      list.sort(function (a, b) { return String(b.updated_at || "").localeCompare(String(a.updated_at || "")); });
+      chat.historyItems = list;
+      chat.historyLoading = false;
+      renderSideChat();
+    }).catch(function (error) {
+      if (state.sideChat !== chat) return;
+      chat.historyLoading = false;
+      renderSideChat();
+      showError(error);
+    });
+  }
+
+  App.openSideChatHistory = function () {
+    openSideChat();
+    return loadSideChatSessions();
+  };
+  App.toggleSideChatHistory = function () {
+    var chat = openSideChat();
+    if (chat.historyOpen) {
+      chat.historyOpen = false;
+      renderSideChat();
+    } else {
+      loadSideChatSessions();
+    }
+  };
+  App.newSideChat = function () {
+    if (state.sideChat && state.sideChat.busy && state.sideChat.callId && App.stopCall) {
+      try { App.stopCall(state.sideChat.callId); } catch (e) {}
+    }
+    state.sideChat = freshSideChat(sidePageKey());
+    renderSideChat();
+    var area = $("input-textarea");
+    if (area) area.focus();
+  };
+
+  function loadSideChatSession(row) {
+    var chat = openSideChat();
+    chat.historyLoading = true;
+    renderSideChat();
+    App.callOnDevice("session.trajectory", { session_id: row.id }, "").then(function (turns) {
+      if (state.sideChat !== chat) return;
+      chat.historyLoading = false;
+      chat.historyOpen = false;
+      chat.sessionId = Number(row.id);
+      chat.agentKind = row.profile_id || pageAgentIdForCurrent();
+      chat.agentName = sideAgentNameFor(chat.agentKind);
+      chat.messages = sideMessagesFromTrajectory(turns || []);
+      chat.busy = false;
+      chat.callId = null;
+      renderSideChat();
+    }).catch(function (error) {
+      if (state.sideChat !== chat) return;
+      chat.historyLoading = false;
+      renderSideChat();
+      showError(error);
+    });
+  }
+
+  function scheduleSideChatRender(chat) {
+    if (chat.renderPending) return;
+    chat.renderPending = true;
+    window.requestAnimationFrame(function () {
+      chat.renderPending = false;
+      if (state.sideChat === chat) renderSideChat();
+    });
+  }
+
+  function sideChatEvent(chat, event, assistant) {
+    if (state.sideChat !== chat || !event || !event.type) return;
+    if (event.type === "routed") {
+      if (event.agentId && event.agentId !== "operator") {
+        if (event.sessionId != null) chat.sessionId = Number(event.sessionId);
+        chat.agentKind = event.agentId === "main" ? "chat" : event.agentId;
+        if (event.name) chat.agentName = App.t(event.name) || event.name;
+        if (event.sessionId != null) App.loadSessions().catch(function () {});
+      }
+      scheduleSideChatRender(chat);
+      return;
+    }
+    if (event.type === "reasoning") { assistant.thought += event.delta || ""; scheduleSideChatRender(chat); return; }
+    if (event.type === "token") { assistant.content += event.delta || ""; scheduleSideChatRender(chat); return; }
+    if (event.type === "tool_call") {
+      if (event.name) assistant.tools.push(event.name);
+      scheduleSideChatRender(chat);
+      return;
+    }
+    if (event.type === "tool_calls") {
+      (event.calls || []).forEach(function (c) {
+        var name = c && c.function && c.function.name;
+        if (name) assistant.tools.push(name);
+      });
+      scheduleSideChatRender(chat);
+    }
+  }
+
+  // A management-page conversation runs inside the page (like the UI
+  // Assistant): the page stays visible, the panel above the composer streams
+  // the replies, and nothing jumps into the main chat. An Operator route runs
+  // as a UI command on the current page instead.
+  function startSideChat(kind, text, pageContext) {
+    var chat = openSideChat();
+    if (chat.busy) { placeholder(App.t("当前对话还在进行，请稍后")); return; }
+    var input = $("input-textarea");
+    if (input) { input.value = ""; updateComposerFromInput(); }
+    chat.historyOpen = false;
+    if (!chat.sessionId) {
+      chat.agentKind = kind;
+      chat.agentName = sideAgentNameFor(kind);
+    }
+    var assistant = { role: "assistant", content: "", thought: "", tools: [], done: false };
+    chat.messages.push({ role: "user", content: text });
+    chat.messages.push(assistant);
+    chat.busy = true;
+    renderSideChat();
+
+    var newSession = !chat.sessionId;
+    var prepare = Promise.resolve();
+    if (newSession && kind !== "auto") {
+      prepare = call("session.create", { payload: { name: text.slice(0, 40), profile_id: kind === "chat" ? "main" : kind } }).then(function (row) {
+        chat.sessionId = Number(row.id);
+        chat.agentKind = kind;
+        chat.agentName = App.agentTitle(kind) || App.t(kind) || App.t("智能体");
+      });
+    }
+    prepare.then(function () {
+      var params = { messages: [{ role: "user", content: text }] };
+      if (chat.sessionId) params.sessionId = chat.sessionId;
+      else if (kind === "auto") params.agentId = "auto";
+      else params.agentId = kind === "chat" ? "main" : kind;
+      if (newSession && pageContext) params.pageContext = pageContext;
+      if (newSession && kind === "auto" && App.accepts("chat.send", "uiCommands")) params.uiCommands = true;
+      var callId = App.makeId();
+      chat.callId = callId;
+      return call("chat.send", params, function (event) { sideChatEvent(chat, event, assistant); }, callId);
+    }).then(function (result) {
+      if (state.sideChat !== chat) return;
+      if (result && result.uiCommand) {
+        var command = result.text || text;
+        chat.busy = false;
+        closeSideChat();
+        App.runUiCommand(command);
+        return;
+      }
+      assistant.done = true;
+      chat.busy = false;
+      if (result && result.error) {
+        assistant.content = (assistant.content ? assistant.content + "\n\n" : "") + App.t("[调用失败] ") + result.error;
+      } else if (result && typeof result.content === "string" && !assistant.content) {
+        assistant.content = result.content;
+      }
+      renderSideChat();
+      App.loadSessions().catch(function () {});
+    }).catch(function (error) {
+      if (state.sideChat !== chat) return;
+      assistant.done = true;
+      chat.busy = false;
+      assistant.content = (assistant.content ? assistant.content + "\n\n" : "") + App.t("[调用失败] ") + ((error && error.message) || "");
+      renderSideChat();
+      showError(error);
+    });
+  }
+
   function sendFromSidePage() {
     var text = $("input-textarea").value.trim();
     if (!text) return;
-    if (state.busy) { placeholder(App.t("当前对话还在进行，请稍后")); return; }
     var kind = composerAgent();
     var folder = composerFolder();
-    state.sideAgent = "auto";
-    if (kind === "operator" && !folder) {
-      $("input-textarea").value = "";
-      updateComposerFromInput();
-      App.runUiCommand(text);
+    var pageContext = currentPageContext();
+    // Non-main views keep the conversation inside the page (a folder-bound
+    // 文件 › 设备目录 chat still opens the main chat with that folder).
+    if (state.page || !folder) {
+      if (kind === "operator" && !folder) {
+        $("input-textarea").value = "";
+        updateComposerFromInput();
+        App.runUiCommand(text);
+        return;
+      }
+      if (App.isRemote()) {
+        App.activateDevice("").then(function () { startSideChat(kind, text, pageContext); }).catch(showError);
+      } else {
+        startSideChat(kind, text, pageContext);
+      }
       return;
     }
-    var started = folder
-      ? App.newSessionForWorkspace(folder.path, folder.name || folder.path)
-      : Promise.resolve(App.newSession() || true);
-    started.then(function (ok) {
+    if (state.busy) { placeholder(App.t("当前对话还在进行，请稍后")); return; }
+    state.sideAgent = "auto";
+    var started = Promise.resolve();
+    started.then(function () {
+      return folder
+        ? App.newSessionForWorkspace(folder.path, folder.name || folder.path)
+        : Promise.resolve(App.newSession() || true);
+    }).then(function (ok) {
       if (!ok) { $("input-textarea").value = text; updateComposerFromInput(); return; }
       // "auto" means the new-chat default, which the setting may make main.
       if (!folder && kind !== "auto") setNewChatAgent(kind);
@@ -228,6 +675,7 @@
     App.rememberDeviceAgent(device, kind);
     if (name) App.rememberAgentName(device, kind, App.t(name) || name);
     if (!onChatPage()) {
+      if (state.sideChat && state.sideChat.sessionId) closeSideChat();
       state.sideAgent = kind;
       syncComposerStrip();
       return;
@@ -257,22 +705,72 @@
     syncComposerStrip();
   }
 
+  function isTypingElement(node) {
+    if (!node || !node.tagName) return false;
+    var tag = node.tagName;
+    return tag === "TEXTAREA" || tag === "INPUT" || node.isContentEditable === true;
+  }
+
+  // While the IME is up, the first tap outside the composer only dismisses the
+  // keyboard: the tap never reaches buttons or other controls underneath it.
+  // A scroll gesture (moved beyond 10px) is left alone.
+  var keyboardTapGuard = null;
+  var suppressClickUntil = 0;
+  function bindKeyboardDismissGuard() {
+    document.addEventListener("touchstart", function (e) {
+      if (e.touches.length !== 1) return;
+      var active = document.activeElement;
+      if (!keyboardOpen && !isTypingElement(active)) return;
+      var target = e.target;
+      if (!target || !target.closest) return;
+      if (target.closest("#composer") || target.closest("input, textarea, select, [contenteditable='true']")) return;
+      keyboardTapGuard = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    }, { capture: true, passive: true });
+    document.addEventListener("touchmove", function (e) {
+      if (!keyboardTapGuard || !e.touches[0]) return;
+      if (Math.abs(e.touches[0].clientX - keyboardTapGuard.x) > 10 ||
+          Math.abs(e.touches[0].clientY - keyboardTapGuard.y) > 10) {
+        keyboardTapGuard = null;
+      }
+    }, { capture: true, passive: true });
+    document.addEventListener("touchend", function (e) {
+      if (!keyboardTapGuard) return;
+      keyboardTapGuard = null;
+      suppressClickUntil = Date.now() + 600;
+      var active = document.activeElement;
+      if (isTypingElement(active) && active.blur) active.blur();
+      if (e.cancelable) e.preventDefault();
+    }, { capture: true, passive: false });
+    document.addEventListener("touchcancel", function () { keyboardTapGuard = null; }, { capture: true, passive: true });
+    document.addEventListener("click", function (e) {
+      if (Date.now() < suppressClickUntil) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  }
+
   function bindComposerKeyboard() {
     if (window.addEventListener) window.addEventListener("resize", checkKeyboard);
     if (window.visualViewport && window.visualViewport.addEventListener) {
       window.visualViewport.addEventListener("resize", checkKeyboard);
     }
+    bindKeyboardDismissGuard();
     checkKeyboard();
   }
 
   function syncComposerStrip() {
     var folder = composerFolder();
-    var shownDevice = App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
+    var localSide = !onChatPage() && state.page !== "talk-chat";
+    var shownDevice = localSide ? "" : App.pendingDeviceOr(state.sessionDevice || App.runtime.current || "");
     var shown = App.deviceOf(shownDevice);
     var remote = !shown.local;
-    var boundPath = onChatPage() ? (state.activeWorkspacePath || state.pendingWorkspacePath) : "";
+    var codebuddyRuntime = remote && App.isCodebuddyDevice && App.isCodebuddyDevice(shownDevice);
+    // CodeBuddy instances carry their own server-side workspace; its cwd is
+    // not a folder bound to this phone (that would show the Files agent).
+    var boundPath = onChatPage() && !codebuddyRuntime ? (state.activeWorkspacePath || state.pendingWorkspacePath) : "";
     var label = "";
-    var showAgent = !onSettingsPage();
+    var showAgent = true;
     if (folder) {
       label = App.t("在「") + (folder.name || folder.path) + App.t("」中 · ") + App.agentTitle("workspace");
     } else if (showAgent) {
@@ -290,7 +788,6 @@
     if (localFolder) folderStatus.textContent = App.t("目录 · ") + App.workspaceNameForPath(localFolder);
 
     var workspaceBtn = $("strip-workspace-btn");
-    var codebuddyRuntime = remote && App.isCodebuddyDevice && App.isCodebuddyDevice(shownDevice);
     workspaceBtn.classList.toggle("hidden", !remote || codebuddyRuntime);
     if (remote && !codebuddyRuntime) {
       $("strip-workspace-label").textContent =
@@ -298,8 +795,16 @@
       workspaceBtn.disabled = !!state.sessionId;
     }
 
+    var pageChip = $("strip-page-chip");
+    if (pageChip) {
+      pageChip.classList.toggle("hidden", !localSide);
+      if (localSide) $("strip-page-label").textContent = currentPageTitle() || App.t("当前页面");
+    }
+    var historyChip = $("strip-page-history");
+    if (historyChip) historyChip.classList.toggle("hidden", !localSide);
+    $("composer-strip").classList.toggle("side-context", localSide);
     var deviceChip = $("strip-device-chip");
-    deviceChip.classList.toggle("hidden", onSettingsPage());
+    deviceChip.classList.toggle("hidden", localSide);
     var banner = $("runtime-banner");
     var offline = !!banner && !banner.classList.contains("hidden");
     deviceChip.classList.toggle("offline", offline);
@@ -308,7 +813,8 @@
       (offline ? " " + App.t("未连接") : "");
 
     var collapsed = !!state.composerStripCollapsed;
-    var hasItems = !onSettingsPage() || !folderStatus.classList.contains("hidden") ||
+    var hasItems = (pageChip && !pageChip.classList.contains("hidden")) ||
+      !folderStatus.classList.contains("hidden") ||
       !workspaceBtn.classList.contains("hidden") || !deviceChip.classList.contains("hidden");
     $("composer-strip").classList.toggle("hidden", !(hasItems && !collapsed && !keyboardOpen));
 
@@ -331,7 +837,7 @@
   function syncPendingChatHint() {
     var hint = $("pending-chat-hint");
     if (!hint) return;
-    var show = !onSettingsPage() && !!(App.hasPendingDevice() || state.pendingAgentSwitch);
+    var show = onChatPage() && !!(App.hasPendingDevice() || state.pendingAgentSwitch);
     hint.classList.toggle("hidden", !show);
     if (!show) return;
     var device = App.deviceOf(App.pendingDeviceOr(state.sessionDevice || App.runtime.current || ""));
@@ -370,7 +876,7 @@
 
   // "@query" alone in an unsent new chat's input lists the matching agents.
   function currentMention() {
-    if (!composerIsNew() || composerFolder() || onSettingsPage() || (onChatPage() && state.pendingWorkspacePath)) return null;
+    if (!composerIsNew() || composerFolder() || (onChatPage() && state.pendingWorkspacePath)) return null;
     var m = /^@(\S*)$/.exec($("input-textarea").value);
     return m ? m[1].toLowerCase() : null;
   }
