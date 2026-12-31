@@ -137,7 +137,7 @@
   // it forwards other requests through the forward_task tool.
   var PAGE_AGENTS = {
     settings: "page-settings", "settings-item": "page-settings",
-    codebuddy: "page-codebuddy",
+    codebuddy: "page-codebuddy", sysmgr: "page-sysmgr",
     ideas: "page-ideas", "ideas-editor": "page-ideas",
     records: "page-records", "record-editor": "page-records",
     todos: "page-todos", "todo-editor": "page-todos",
@@ -147,6 +147,7 @@
   };
   var PAGE_AGENT_NAMES = {
     "page-settings": App.t("设置助手"), "page-codebuddy": App.t("CodeBuddy 助手"),
+    "page-sysmgr": App.t("SysMgr 助手"),
     "page-ideas": App.t("灵感记忆助手"), "page-records": App.t("日常记录助手"),
     "page-todos": App.t("待办助手"), "page-voice": App.t("语音转写助手"),
     "page-router": App.t("路由助手"), "page-agents": App.t("智能体助手"),
@@ -174,7 +175,8 @@
     switch (page) {
       case "settings": return App.t("应用设置总览页：Provider 配置、数据、身份/联系人/群组/中继、语言与外观、连接（电脑、SSH、ADB、文件、对外服务）及关于/使用指南。");
       case "settings-item": return App.t("设置项子页「") + title + App.t("」；设置项 id 为 ") + (state.currentItem || "");
-      case "codebuddy": return App.t("CodeBuddy 远端服务管理页；可查看服务状态、签到与积分、管理实例、查看报告历史与服务器安全提议，与实例对话在主聊天选择 CodeBuddy 设备进行。");
+      case "codebuddy": return App.t("CodeBuddy 远端服务管理页；可查看服务状态、签到与积分、管理实例、查看报告历史，与实例对话在主聊天选择 CodeBuddy 设备进行。");
+      case "sysmgr": return App.t("SysMgr 提议页：查看、讨论并用设备密钥签名批准/拒绝服务器安全提议。");
       case "ideas": return App.t("灵感记忆列表页：查看、新建、编辑与删除笔记。");
       case "ideas-editor": return App.t("灵感记忆笔记编辑页。");
       case "records": return App.t("日常记录时间线页。");
@@ -212,8 +214,7 @@
     var key = page || ("tab-" + tab);
     var extra = "";
     if (page === "codebuddy" && App.codebuddyCurrentTab) {
-      var cbTab = App.codebuddyCurrentTab();
-      extra = cbTab === "reports" ? App.t("当前页签：报告") : cbTab === "proposals" ? App.t("当前页签：提议") : App.t("当前页签：实例");
+      extra = App.codebuddyCurrentTab() === "reports" ? App.t("当前页签：报告") : App.t("当前页签：实例");
     }
     var excerpt = "";
     if (root) {

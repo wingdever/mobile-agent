@@ -205,6 +205,7 @@
     $("back-btn").onclick = App.backFromSettingsItem;
     $("agent-back-btn").onclick = App.closePage;
     $("codebuddy-back-btn").onclick = App.codebuddyBack;
+    $("sysmgr-back-btn").onclick = App.sysmgrBack;
 
     $("save-config-btn").onclick = App.saveConfig;
     $("provider-type-select").onchange = App.fillProviderJson;

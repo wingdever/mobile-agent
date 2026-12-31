@@ -376,6 +376,8 @@
     if (name === "cloud") { App.showTab("cloud"); return; }
     // CodeBuddy service is a page of its own, reached from Settings › Connect.
     if (name === "codebuddy") { App.openCodebuddyPage(); return; }
+    // SysMgr proposals page, reached from Settings › Connect.
+    if (name === "sysmgr") { App.openSysmgrPage(); return; }
     state.currentItem = name;
     // Rows keyed by an id (provider/serving/...) show their label, not the key.
     var row = document.querySelector('.settings-row[data-item="' + name + '"]');
