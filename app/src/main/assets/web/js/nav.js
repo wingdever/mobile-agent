@@ -169,6 +169,7 @@
     else if (p === "router") App.openRouterPage();
     else if (p === "create-agent") App.openAgentEditor(s.item);
     else if (p === "talk-chat") App.openTalkChat(s.item);
+    else if (p === "codebuddy") App.openCodebuddyPage();
     else showTab("chat");
   }
 
@@ -270,6 +271,7 @@
     else if (page === "router") { showTab("agents"); App.openRouterPage(); }
     else if (page === "create-agent") { showTab("agents"); App.openAgentEditor(saved.editAgentId || null); }
     else if (page === "talk-chat" && saved.talkItem) { showTab("talk"); App.openTalkChat(saved.talkItem); }
+    else if (page === "codebuddy") App.openCodebuddyPage();
     else if (page === "voice") App.openVoicePage();
     else if (page === "voice-detail") {
       if (saved.currentItem) App.openVoiceDetail(saved.currentItem);

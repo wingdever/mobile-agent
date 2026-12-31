@@ -194,6 +194,7 @@
     each(".settings-row", function (node) { App.openSettingsItem(node.dataset.item); });
     $("back-btn").onclick = App.backFromSettingsItem;
     $("agent-back-btn").onclick = App.closePage;
+    $("codebuddy-back-btn").onclick = App.codebuddyBack;
 
     $("save-config-btn").onclick = App.saveConfig;
     $("provider-type-select").onchange = App.fillProviderJson;

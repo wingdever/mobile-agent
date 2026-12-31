@@ -115,6 +115,9 @@ class RuntimeHost(context: Context) {
     /** Paired computers and the connection to them (Settings › Connect › Remote). */
     val remoteHosts = com.wing.mobileagent.remote.RemoteHosts(java.io.File(context.filesDir, "remote/hosts.json"))
     val remote = com.wing.mobileagent.remote.RemoteClient(remoteHosts)
+    /** Remote codebuddy-service console (Settings › CodeBuddy); HTTPS with pinned cert and sealed token. */
+    val codebuddySettings = com.wing.mobileagent.config.CodebuddySettings(context)
+    val codebuddy = com.wing.mobileagent.remote.CodebuddyClient(codebuddySettings)
     /** The user's identity on this phone (Settings › Identity); on the bridge only, never RPC. */
     val identity = com.wing.mobileagent.trust.IdentityStore(context)
     val contacts = com.wing.mobileagent.trust.ContactStore(db.contactDao(), { identity.id })

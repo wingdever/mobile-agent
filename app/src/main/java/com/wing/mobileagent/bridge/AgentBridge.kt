@@ -36,6 +36,7 @@ import com.wing.mobileagent.remote.RemoteErrorCode
 import com.wing.mobileagent.remote.RemoteIdentity
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.add
@@ -232,6 +233,49 @@ class AgentBridge(private val context: Context, private val host: RuntimeHost, p
 
     @JavascriptInterface
     fun remoteCancel(callId: String) = host.remote.cancel(callId)
+
+    /* ---- Settings › CodeBuddy: remote codebuddy-service console ---- */
+
+    @JavascriptInterface
+    fun codebuddyState(): String = host.codebuddy.state().toString()
+
+    @JavascriptInterface
+    fun codebuddyConnect(url: String, token: String, callbackId: String) = codebuddyJob(callbackId) {
+        host.codebuddy.connect(url, token)
+    }
+
+    @JavascriptInterface
+    fun codebuddyForget(callbackId: String) = codebuddyJob(callbackId) {
+        host.codebuddy.forget()
+        buildJsonObject { put("ok", true) }
+    }
+
+    @JavascriptInterface
+    fun codebuddyRequest(path: String, method: String, body: String, callbackId: String) = codebuddyJob(callbackId) {
+        val text = host.codebuddy.request(method.ifBlank { "GET" }, path, body.takeIf { it.isNotBlank() })
+        if (text.isBlank()) JsonNull else JsonCodec.json.parseToJsonElement(text)
+    }
+
+    @JavascriptInterface
+    fun codebuddySubscribe(since: Int) {
+        host.codebuddy.subscribe(since) { frame ->
+            val script = "window.__codebuddyEvent && window.__codebuddyEvent(${org.json.JSONObject.quote(frame.toString())})"
+            webView.post { webView.evaluateJavascript(script, null) }
+        }
+    }
+
+    @JavascriptInterface
+    fun codebuddyUnsubscribe() = host.codebuddy.stopSubscription()
+
+    private fun codebuddyJob(callbackId: String, block: suspend () -> JsonElement) {
+        host.scope.launch {
+            val event = runCatching { withContext(Dispatchers.IO) { block() } }.fold(
+                onSuccess = { RpcEvent("result", buildJsonObject { put("result", it) }) },
+                onFailure = { RpcEvent("error", buildJsonObject { put("error", it.message ?: it::class.java.simpleName) }) },
+            )
+            emit(callbackId, event)
+        }
+    }
 
     /** The fingerprint a computer shows, for the user to compare before pairing by hand. */
     @JavascriptInterface

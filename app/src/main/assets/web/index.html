@@ -469,6 +469,7 @@
             <button class="settings-row" data-item="cloud" data-feature="files" data-ui="nav" data-ui-key="files"><svg class="icon row-icon"><use href="#i-folder"/></svg><span>文件</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="remote" data-feature="remote" data-ui="item" data-ui-key="remote"><svg class="icon row-icon"><use href="#i-desktop"/></svg><span>电脑</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="ssh" data-feature="ssh" data-ui="item" data-ui-key="ssh"><svg class="icon row-icon"><use href="#i-code"/></svg><span>SSH</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
+            <button class="settings-row" data-item="codebuddy" data-ui="item" data-ui-key="codebuddy"><svg class="icon row-icon"><use href="#i-cloud"/></svg><span>CodeBuddy</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="adb" data-feature="adb" data-ui="item" data-ui-key="adb"><svg class="icon row-icon"><use href="#i-phone"/></svg><span>ADB</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
             <button class="settings-row" data-item="serving" data-feature="serving" data-ui="item" data-ui-key="serving"><svg class="icon row-icon"><use href="#i-plug"/></svg><span>对外服务</span><svg class="icon small"><use href="#i-chevron"/></svg></button>
           </div>
@@ -506,6 +507,14 @@
           <div class="agent-tool-group">最近的路由</div>
           <div id="router-history"></div>
         </div>
+      </section>
+
+      <section id="codebuddy-page" class="down-page hidden">
+        <header class="page-topbar">
+          <button id="codebuddy-back-btn" class="icon-btn" aria-label="返回"><svg class="icon"><use href="#i-back"/></svg></button>
+          <span class="topbar-title">CodeBuddy</span>
+        </header>
+        <div id="codebuddy-body" class="codebuddy-body"></div>
       </section>
 
       <section id="create-agent-page" class="down-page hidden">
@@ -745,6 +754,7 @@
 <script src="js/settings.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/ssh.js"></script>
+<script src="js/codebuddy.js"></script>
 <script src="js/identity.js"></script>
 <script src="js/relay.js"></script>
 <script src="js/contacts.js"></script>

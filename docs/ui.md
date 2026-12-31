@@ -884,3 +884,15 @@ app-shell
 - 默认启动无前台通知、无监听端口；退出应用后无残留服务。
 
 界面语言：默认英文，可在 设置 › Language 切换为中文（后端设置 `ui.language`，页面另存 `localStorage` 以便启动时立即生效；切换后重新加载页面）。文案仍以中文写在代码与 HTML 里，中文原文就是词典的键：脚本里显示给用户的中文一律写成 `App.t("中文")`，静态 HTML 不加标记，由 `i18n.js` 在启动时整页翻译文本与 `placeholder`/`aria-label`/`title`。拼接的句子按片段各自翻译（`App.t("确定删除「") + name + App.t("」吗？…")`）。后端也跟随 `ui.language` 说话（见 architecture.md「语言」），内置智能体名称与描述直接按语言返回；显示处仍经 `App.t()`，为的是旧版保存的中文副本；用户自建的不在词典里，原样显示。与后端文本或 HTML 键比较的字符串不翻译（chat.js 识别「设备目录已移除」时两种语言都匹配）。`I18nTest` 检查每条中文都有英文、脚本里没有漏包 `App.t` 的中文。
+
+## CodeBuddy 远端服务（Settings › CodeBuddy）
+
+- 设置页「连接」区有 `data-item="codebuddy"` 行，点击进入独立的 `codebuddy-page`（标题 CodeBuddy，返回按钮 `codebuddy-back-btn` 调 `App.codebuddyBack` 并断开订阅），页面主体 `#codebuddy-body` 由 `js/codebuddy.js` 渲染。
+- 本功能只在 Android 应用内可用（`window.Agent.codebuddyState` 存在时）：尚未连接时展示 `codebuddy-url`、`codebuddy-token` 与 `codebuddy-connect`，调用 `Agent.codebuddyConnect(url, token)`，通过 `/api/auth` 读取并固定在首次连接时看到的服务器证书公钥指纹，再用 token 调 `/api/status` 验证；成功后 token 经 Android Keystore 加密保存，配置在私有 SharedPreferences `codebuddy`。地址只接受 HTTPS；之后证书指纹变化直接报错要求重连。
+- 已连接时顶部展示服务地址、证书指纹缩写、`codebuddy-refresh`（刷新）与 `codebuddy-forget`（忘记，清除配置并断开订阅）；状态行 `cb-status-line` 显示 CodeBuddy CLI 版本、登录态、实例数与 SSE 连接状态。签到行 `cb-checkin-text` 显示今日是否已签、连签天数、积分，`cb-checkin-btn` 调 `POST /api/checkin`。
+- 三个页签 `codebuddy-tab-chat` / `codebuddy-tab-instances` / `codebuddy-tab-reports`：
+  - 对话：`cb-instance-select` 选实例，`codebuddy-open-chat` 调 `POST /sessions` 打开服务端直接对话，`codebuddy-close-chat` 关闭；消息记录渲染在 `#cb-chat-log`，用户消息靠右、assistant 显示文本、推理与工具调用行；`#cb-chat-input` + `codebuddy-chat-send` 调 `/sessions/:id/prompt`，流式片段经原生桥推送到 `window.__codebuddyEvent`（`chat` / `chat_end`）。
+  - 实例：`#cb-instance-list` 列出实例与删除按钮（`DELETE /instances/:workspace_id/:instance`）；`cb-ws-id` / `cb-ws-path` / `cb-ws-name` + `codebuddy-ws-add` 调 `POST /instances`。
+  - 报告：`cb-reports-refresh` 与列表 `#cb-reports-list` 来自 `GET /api/reports?limit=100`；SSE `report` 帧会刷新该列表。
+- 连接后页面通过 `Agent.codebuddySubscribe(since)` 订阅 `/assignments/subscribe` SSE（原生线程、断线 2 秒重连、`report.seq` 作为 next since），离开页面/忘记时 `codebuddyUnsubscribe`；服务端 token 与证书固定只留在原生侧，页面拿不到 token。
+- 原生落点：`config/CodebuddySettings.kt`（配置与 Keystore 加密 token）、`remote/CodebuddyClient.kt`（证书固定 HTTPS 客户端、SSE 订阅）、`bridge/AgentBridge.kt` 的 `codebuddyState` / `codebuddyConnect` / `codebuddyForget` / `codebuddyRequest` / `codebuddySubscribe` / `codebuddyUnsubscribe`。
