@@ -109,6 +109,7 @@
   }
 
   function conversationGroupOf(session) {
+    if (session.device && App.isCodebuddyDevice && App.isCodebuddyDevice(session.device)) return "CodeBuddy";
     // Sessions of the conversation's computer group by its workspaces.
     if (App.browseDevice && App.browseDevice === App.runtime.current) {
       return App.remoteWorkspaceName(session.workspaceId) || App.t("对话");
@@ -146,6 +147,7 @@
       section.appendChild(heading);
       list.appendChild(section);
       group.items.forEach(function (s) {
+      var codebuddySession = !!(s.device && App.isCodebuddyDevice && App.isCodebuddyDevice(s.device));
       var wrap = document.createElement("div");
       wrap.className = "conversation-wrap";
       wrap.dataset.ui = "session";
@@ -178,13 +180,15 @@
       button.dataset.agent = s.agentKind || "chat";
       button.dataset.device = s.device || "";
       // Long-press opens the action sheet; exposed to device-link as an action.
-      button.dataset.uiActions = "longPress";
-      button.__uiActions = {
-        longPress: function () {
-          var rect = button.getBoundingClientRect();
-          openSessionActions(Number(button.dataset.id), button.dataset.title, rect.left + 40, rect.bottom);
-        },
-      };
+      if (!codebuddySession) {
+        button.dataset.uiActions = "longPress";
+        button.__uiActions = {
+          longPress: function () {
+            var rect = button.getBoundingClientRect();
+            openSessionActions(Number(button.dataset.id), button.dataset.title, rect.left + 40, rect.bottom);
+          },
+        };
+      }
       var name = document.createElement("span");
       name.className = "conversation-title";
       name.textContent = s.title || App.t("未命名会话");
@@ -200,11 +204,13 @@
           state.suppressClickUntil = Date.now() + 300;
           return;
         }
+        if (codebuddySession) { App.openCodebuddySession(String(s.sessionId)); return; }
         openSession(Number(button.dataset.id), button.dataset.title, button.dataset.workspace, button.dataset.agent, button.dataset.device);
       };
       var pressTimer = null;
       var startX = 0, startY = 0;
       function beginPress(x, y) {
+        if (codebuddySession) return;
         startX = x; startY = y;
         pressTimer = setTimeout(function () {
           pressTimer = null;
@@ -268,6 +274,7 @@
       button.addEventListener("mouseleave", cancelPress);
       button.addEventListener("contextmenu", function (e) {
         e.preventDefault();
+        if (codebuddySession) return;
         state.suppressClickUntil = Date.now() + 600;
         openSessionActions(Number(button.dataset.id), button.dataset.title, e.clientX, e.clientY);
       });
@@ -304,6 +311,9 @@
 
   function listSessions(params, device) {
     var target = device === undefined ? App.browseDevice : device;
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(target)) {
+      return App.loadCodebuddySessions();
+    }
     return App.callOnDevice("session.list", params || {}, target).then(function (rows) {
       if (target === App.browseDevice) App.sessionListRows = rows || [];
       return (rows || []).map(function (row) { return sessionView(row, target); });

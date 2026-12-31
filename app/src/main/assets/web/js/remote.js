@@ -71,6 +71,7 @@
   function deviceOf(fingerprint) {
     var fp = fingerprint || "";
     if (!fp) return { fingerprint: "", name: App.t("本机"), local: true };
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fp)) return { fingerprint: fp, name: "CodeBuddy", local: false, codebuddy: true };
     var hosts = (App.runtime && App.runtime.hosts) || [];
     var host = hosts.filter(function (h) { return h.fingerprint === fp; })[0];
     return { fingerprint: fp, name: host ? host.name : fp, local: false };
@@ -144,7 +145,7 @@
     var device = deviceOf(App.browseDevice);
     chip.classList.toggle("remote", !device.local);
     chip.classList.toggle("offline", App.browseOffline);
-    chip.querySelector("use").setAttribute("href", device.local ? "#i-phone" : "#i-desktop");
+    chip.querySelector("use").setAttribute("href", device.local ? "#i-phone" : device.codebuddy ? "#i-cloud" : "#i-desktop");
     var label = device.name + (App.browseOffline ? " " + App.t("未连接") : "");
     chip.setAttribute("aria-label", label);
     chip.title = label;
@@ -153,9 +154,10 @@
 
   function browseDevice(fingerprint) {
     fingerprint = fingerprint || "";
+    var codebuddy = App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint);
     App.browseDevice = fingerprint;
     App.browseOffline = false;
-    if (App.remoteSync) App.remoteSync.setBrowseDevice(fingerprint);
+    if (App.remoteSync && !codebuddy) App.remoteSync.setBrowseDevice(fingerprint);
     saveBrowseDevice();
     syncSidebarDevice();
     App.clearSessions();
@@ -173,13 +175,22 @@
   App.selectBrowseDevice = browseDevice;
 
   function openSidebarDeviceSheet() {
-    openDeviceSheet(App.t("选择会话所在设备"), App.browseDevice, browseDevice);
+    openDeviceSheet(App.t("选择会话所在设备"), App.browseDevice, function (fingerprint) {
+      if (App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint)) {
+        return browseDevice(fingerprint).then(function () { App.openCodebuddyPage(); });
+      }
+      return browseDevice(fingerprint);
+    });
   }
 
   // ---- composer strip device chip (conversation device + pending) ----
 
   function setPendingDevice(fingerprint) {
     fingerprint = fingerprint || "";
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint)) {
+      App.openCodebuddyPage();
+      return Promise.resolve();
+    }
     if (state.sessionId || state.messages.length) {
       if (!state.sessionAgent) state.sessionAgent = state.agentKind;
       state.pendingDeviceSwitch = fingerprint === state.sessionDevice ? null : fingerprint;
@@ -224,17 +235,20 @@
     var list = $("agent-picker-list");
     list.textContent = "";
     var options = [{ fingerprint: "", name: App.t("本机"), local: true }].concat(App.runtime.hosts);
+    if (App.codebuddyDeviceAvailable && App.codebuddyDeviceAvailable()) {
+      options.push({ fingerprint: App.CODEBUDDY_DEVICE, name: "CodeBuddy", codebuddy: true });
+    }
     options.forEach(function (h) {
       var row = button("", "runtime-option", "runtime-option", function () {
         closeRuntimeSheet();
         onPick(h.fingerprint || "");
       });
-      row.dataset.uiKey = h.local ? "local" : h.name;
+      row.dataset.uiKey = h.local ? "local" : h.codebuddy ? "codebuddy" : h.name;
       if ((h.fingerprint || "") === (selected || "")) row.classList.add("active");
       var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("class", "icon small");
       var use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-      use.setAttribute("href", h.local ? "#i-phone" : "#i-desktop");
+      use.setAttribute("href", h.local ? "#i-phone" : h.codebuddy ? "#i-cloud" : "#i-desktop");
       icon.appendChild(use);
       row.appendChild(icon);
       row.appendChild(el("span", "runtime-option-name", h.name));

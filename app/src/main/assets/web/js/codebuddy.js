@@ -18,7 +18,9 @@
     sse: "offline",
     chat: { workspace_id: null, instance: null, sessionId: null, busy: false, messages: [] },
     submitting: false,
+    pendingSessionId: null,
   };
+  var CODEBUDDY_DEVICE = "__codebuddy__";
 
   function hasBridge() {
     return !!(window.Agent && window.Agent.codebuddyState);
@@ -394,6 +396,7 @@
       state.chat.sessionId = null;
       state.chat.messages.push({ role: "system", text: App.t("对话已关闭") });
       renderChat();
+      if (App.browseDevice === CODEBUDDY_DEVICE) App.loadSessions().catch(function () {});
     }).catch(showError);
   }
 
@@ -416,6 +419,7 @@
       }
       state.chat.busy = false;
       renderChat();
+      if (App.browseDevice === CODEBUDDY_DEVICE) App.loadSessions().catch(function () {});
     }).catch(function (e) {
       showError(e);
       state.chat.busy = false;
@@ -495,18 +499,70 @@
     }
   }
 
+  function resumeChat(sessionId) {
+    return cb("/sessions/" + encodeURIComponent(sessionId) + "/resume", "POST").then(function (info) {
+      return cb("/sessions/" + encodeURIComponent(sessionId) + "/messages").then(function (rows) {
+        state.tab = "chat";
+        state.chat = {
+          workspace_id: info.workspace_id, instance: info.instance,
+          sessionId: sessionId, busy: false,
+          messages: [{ role: "system", text: App.t("会话") + " " + sessionId }].concat((rows || []).map(function (m) {
+            if (m.role === "user") return { role: "user", text: m.content };
+            return { role: "assistant", text: m.content, reasoning: "", tools: [], done: true };
+          })),
+        };
+        render();
+      });
+    }).catch(function (e) { showError(e); });
+  }
+
   function openCodebuddyPage() {
     App.openPage("codebuddy");
-    if (!hasBridge()) { render(); return; }
-    loadState().then(function () {
+    if (!hasBridge()) { render(); return Promise.resolve(); }
+    return loadState().then(function () {
       render();
-      if (state.configured) {
-        try { window.Agent.codebuddyUnsubscribe(); } catch (_) {}
-        window.Agent.codebuddySubscribe(state.lastSeq || 0);
-        refresh();
+      if (!state.configured) return;
+      try { window.Agent.codebuddyUnsubscribe(); } catch (_) {}
+      window.Agent.codebuddySubscribe(state.lastSeq || 0);
+      refresh();
+      if (state.pendingSessionId) {
+        var id = state.pendingSessionId;
+        state.pendingSessionId = null;
+        return resumeChat(id);
       }
     });
   }
+  App.CODEBUDDY_DEVICE = CODEBUDDY_DEVICE;
+  App.isCodebuddyDevice = function (fingerprint) { return fingerprint === CODEBUDDY_DEVICE; };
+  App.codebuddyDeviceAvailable = function () {
+    if (!hasBridge()) return false;
+    try {
+      var saved = JSON.parse(window.Agent.codebuddyState());
+      return !!(saved && saved.configured);
+    } catch (e) { return false; }
+  };
+  App.loadCodebuddySessions = function () {
+    if (!hasBridge()) return Promise.resolve([]);
+    return cb("/sessions").then(function (rows) {
+      return (rows || []).map(function (row) {
+        return {
+          sessionId: row.sessionId,
+          title: row.title || row.instanceName || "CodeBuddy",
+          agentId: "codebuddy",
+          agentKind: "codebuddy",
+          workspacePath: row.cwd || "",
+          workspaceId: null,
+          updatedAt: Date.parse(row.updatedAt) || 0,
+          device: CODEBUDDY_DEVICE,
+          instanceName: row.instanceName || "",
+        };
+      });
+    });
+  };
+  App.openCodebuddySession = function (sessionId) {
+    state.pendingSessionId = String(sessionId);
+    return openCodebuddyPage();
+  };
 
   window.__codebuddyEvent = function (raw) {
     var frame;
