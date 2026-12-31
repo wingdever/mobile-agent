@@ -47,6 +47,22 @@
     return node;
   }
 
+  function fmtTime(ms) {
+    if (!ms) return "";
+    try {
+      var d = new Date(ms);
+      var pad = function (n) { return String(n).padStart(2, "0"); };
+      return (d.getMonth() + 1) + "/" + d.getDate() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function shortFp(fp) {
+    var s = String(fp || "");
+    return s.length > 24 ? s.slice(0, 16) + "…" + s.slice(-6) : s;
+  }
+
   function loadState() {
     return new Promise(function (resolve) {
       try {
@@ -59,35 +75,11 @@
     });
   }
 
-  function render() {
-    var body = $("sysmgr-body");
-    if (!body) return;
-    body.textContent = "";
-    if (!hasBridge()) {
-      body.appendChild(el("p", "placeholder-note", App.t("SysMgr 只能在手机上的应用里访问。")));
-      return;
-    }
-    if (!state.configured) {
-      body.appendChild(el("p", "placeholder-note", App.t("请先在 设置 › 连接 › CodeBuddy 连接服务器控制台（SysMgr 提议经该服务的 /api/sysmgr 通道访问）。")));
-      return;
-    }
-    var panel = el("div", "codebuddy-panel");
-    var row = el("div", "row");
-    row.appendChild(button(App.t("刷新"), "ghost", "sysmgr-refresh", function () {
-      loadProposals().then(function () {
-        if (state.detail) openProposal(state.detail.id);
-      });
-    }));
-    panel.appendChild(row);
-    var list = el("div", "codebuddy-proposal-list");
-    list.id = "sysmgr-proposals-list";
-    panel.appendChild(list);
-    var detail = el("div", "codebuddy-proposal-detail");
-    detail.id = "sysmgr-proposal-detail";
-    panel.appendChild(detail);
-    body.appendChild(panel);
-    renderProposals();
-    renderProposalDetail();
+  function statusClass(status) {
+    if (status === "pending") return "pending";
+    if (status === "executed" || status === "approved") return "ok";
+    if (status === "failed" || status === "rejected") return "bad";
+    return "muted";
   }
 
   function proposalStatusLabel(status) {
@@ -103,15 +95,73 @@
     return map[status] || status || "?";
   }
 
+  function render() {
+    var body = $("sysmgr-body");
+    if (!body) return;
+    body.textContent = "";
+    if (!hasBridge()) {
+      body.appendChild(el("p", "placeholder-note", App.t("SysMgr 只能在手机上的应用里访问。")));
+      return;
+    }
+    if (!state.configured) {
+      body.appendChild(el("p", "placeholder-note", App.t("请先在 设置 › 连接 › CodeBuddy 连接服务器控制台（SysMgr 提议经该服务的 /api/sysmgr 通道访问）。")));
+      return;
+    }
+    var wrap = el("div", "sysmgr-wrap");
+    var bar = el("div", "sysmgr-toolbar");
+    var summary = el("div", "sysmgr-summary");
+    summary.id = "sysmgr-summary";
+    bar.appendChild(summary);
+    bar.appendChild(button(App.t("刷新"), "ghost sysmgr-refresh", "sysmgr-refresh", function () {
+      loadProposals().then(function () {
+        if (state.detail) openProposal(state.detail.id);
+      });
+    }));
+    wrap.appendChild(bar);
+    var detail = el("div", "sysmgr-detail-slot");
+    detail.id = "sysmgr-proposal-detail";
+    wrap.appendChild(detail);
+    var list = el("div", "sysmgr-list");
+    list.id = "sysmgr-proposals-list";
+    wrap.appendChild(list);
+    body.appendChild(wrap);
+    renderSummary();
+    renderProposals();
+    renderProposalDetail();
+  }
+
+  function renderSummary() {
+    var node = $("sysmgr-summary");
+    if (!node) return;
+    node.textContent = "";
+    var counts = { pending: 0, done: 0, failed: 0 };
+    state.proposals.forEach(function (p) {
+      if (p.status === "pending") counts.pending++;
+      else if (p.status === "executed" || p.status === "approved") counts.done++;
+      else if (p.status === "failed" || p.status === "rejected") counts.failed++;
+    });
+    function chip(label, value, cls) {
+      var c = el("span", "sysmgr-chip " + cls);
+      c.appendChild(el("strong", null, String(value)));
+      c.appendChild(el("span", null, " " + label));
+      return c;
+    }
+    node.appendChild(chip(App.t("待议"), counts.pending, "pending"));
+    node.appendChild(chip(App.t("已执行"), counts.done, "ok"));
+    node.appendChild(chip(App.t("执行失败"), counts.failed, "bad"));
+  }
+
   function loadProposals() {
     if (!state.configured) return Promise.resolve();
     return req("/api/sysmgr/proposals?limit=100").then(function (data) {
       state.proposals = (data && data.items) || [];
       state.error = "";
+      renderSummary();
       renderProposals();
     }).catch(function (e) {
       state.proposals = [];
       state.error = (e && e.message) || App.t("读取提议失败");
+      renderSummary();
       renderProposals();
     });
   }
@@ -129,22 +179,45 @@
       return;
     }
     state.proposals.forEach(function (p) {
-      var item = el("div", "codebuddy-proposal-item");
-      var head = el("div", "codebuddy-report-head");
-      head.appendChild(el("span", "codebuddy-report-status " + (p.status === "pending" ? "" : /fail|reject|expired/.test(p.status) ? "bad" : "good"), proposalStatusLabel(p.status)));
-      head.appendChild(el("span", "codebuddy-report-id", "#" + p.id + " · " + p.action));
-      item.appendChild(head);
-      item.appendChild(el("div", "codebuddy-report-summary", JSON.stringify(p.args || {}) + (p.analysis ? " — " + p.analysis : "")));
-      item.appendChild(button(App.t("查看"), "ghost", "sysmgr-proposal-open", function () { openProposal(p.id); }));
-      list.appendChild(item);
+      var cls = "sysmgr-item status-" + statusClass(p.status);
+      if (state.detail && state.detail.id === p.id) cls += " selected";
+      var card = el("article", cls);
+      card.dataset.ui = "sysmgr-proposal";
+      card.onclick = function () { openProposal(p.id); };
+
+      var top = el("div", "sysmgr-item-top");
+      top.appendChild(el("span", "sysmgr-id", "#" + p.id));
+      top.appendChild(el("span", "sysmgr-action", p.action));
+      top.appendChild(el("span", "sysmgr-pill " + statusClass(p.status), proposalStatusLabel(p.status)));
+      card.appendChild(top);
+
+      var args = JSON.stringify(p.args || {});
+      if (args && args !== "{}") card.appendChild(el("div", "sysmgr-args", args));
+      if (p.analysis) card.appendChild(el("p", "sysmgr-excerpt", p.analysis));
+
+      var foot = el("div", "sysmgr-item-foot");
+      var meta = [];
+      if (p.source) meta.push(p.source);
+      meta.push(fmtTime(p.createdAt));
+      foot.appendChild(el("span", "sysmgr-meta", meta.join(" · ")));
+      foot.appendChild(el("span", "sysmgr-arrow", "›"));
+      card.appendChild(foot);
+      list.appendChild(card);
     });
   }
 
   function openProposal(id) {
     return req("/api/sysmgr/proposals/" + encodeURIComponent(id)).then(function (detail) {
       state.detail = detail;
+      renderProposals();
       renderProposalDetail();
     }).catch(showError);
+  }
+
+  function closeDetail() {
+    state.detail = null;
+    renderProposals();
+    renderProposalDetail();
   }
 
   function signProposal(detail, choice) {
@@ -175,36 +248,90 @@
       .catch(showError);
   }
 
+  function kvRow(label, valueNode) {
+    var row = el("div", "sysmgr-kv-row");
+    row.appendChild(el("dt", null, label));
+    var dd = el("dd");
+    if (typeof valueNode === "string") dd.textContent = valueNode;
+    else if (valueNode) dd.appendChild(valueNode);
+    row.appendChild(dd);
+    return row;
+  }
+
   function renderProposalDetail() {
-    var box = $("sysmgr-proposal-detail");
-    if (!box) return;
-    box.textContent = "";
+    var slot = $("sysmgr-proposal-detail");
+    if (!slot) return;
+    slot.textContent = "";
     var d = state.detail;
     if (!d) return;
-    box.appendChild(el("div", "codebuddy-subtitle", "#" + d.id + " · " + d.action + " · " + proposalStatusLabel(d.status)));
-    box.appendChild(el("div", "codebuddy-proposal-line", App.t("参数") + ": " + JSON.stringify(d.args || {})));
-    if (d.analysis) box.appendChild(el("div", "codebuddy-proposal-line", App.t("分析") + ": " + d.analysis));
-    if (d.rollback) box.appendChild(el("div", "codebuddy-proposal-line", App.t("回滚") + ": " + d.rollback));
-    if (d.result) box.appendChild(el("div", "codebuddy-proposal-line", App.t("结果") + ": " + JSON.stringify(d.result).slice(0, 500)));
-    if (d.decisionChoice) box.appendChild(el("div", "codebuddy-proposal-line", App.t("决定") + ": " + d.decisionChoice + " · " + (d.decisionDevice || "")));
+
+    var card = el("section", "sysmgr-detail status-" + statusClass(d.status));
+    var head = el("div", "sysmgr-detail-head");
+    var title = el("div", "sysmgr-detail-title");
+    title.appendChild(el("span", "sysmgr-id", "#" + d.id));
+    title.appendChild(el("span", "sysmgr-action", d.action));
+    head.appendChild(title);
+    head.appendChild(el("span", "sysmgr-pill " + statusClass(d.status), proposalStatusLabel(d.status)));
+    head.appendChild(button(App.t("收起"), "ghost sysmgr-close", "sysmgr-proposal-close", closeDetail));
+    card.appendChild(head);
+
+    var kv = el("dl", "sysmgr-kv");
+    var argsCode = el("code", "sysmgr-code", JSON.stringify(d.args || {}));
+    kv.appendChild(kvRow(App.t("参数"), argsCode));
+    if (d.analysis) kv.appendChild(kvRow(App.t("分析"), d.analysis));
+    if (d.rollback) kv.appendChild(kvRow(App.t("回滚"), d.rollback));
+    if (d.result) {
+      var res = el("pre", "sysmgr-pre", (d.result.ok ? "OK" : "FAILED") +
+        (d.result.error ? " — " + d.result.error : "") +
+        (d.result.stderr ? "\n" + d.result.stderr : "") +
+        (d.result.stdout ? "\n" + d.result.stdout : ""));
+      kv.appendChild(kvRow(App.t("结果"), res));
+    }
+    if (d.decisionChoice) {
+      kv.appendChild(kvRow(App.t("决定"), d.decisionChoice + " · " + shortFp(d.decisionDevice)));
+    }
+    var meta = [];
+    if (d.source) meta.push(d.source);
+    meta.push(App.t("创建") + " " + fmtTime(d.createdAt));
+    meta.push(App.t("过期") + " " + fmtTime(d.expiresAt));
+    kv.appendChild(kvRow(App.t("来源"), meta.join(" · ")));
+    card.appendChild(kv);
+
+    if (d.status === "pending") {
+      var actions = el("div", "sysmgr-actions");
+      actions.appendChild(button(App.t("批准并签名"), "primary sysmgr-approve", "sysmgr-proposal-approve", function () { signProposal(d, "approve"); }));
+      actions.appendChild(button(App.t("拒绝并签名"), "ghost danger sysmgr-reject", "sysmgr-proposal-reject", function () { signProposal(d, "reject"); }));
+      card.appendChild(actions);
+    }
+
     var comments = d.comments || [];
+    var section = el("div", "sysmgr-comments");
+    section.appendChild(el("div", "sysmgr-section-title", App.t("意见") + " (" + comments.length + ")"));
+    if (!comments.length) section.appendChild(el("p", "sysmgr-empty", App.t("暂无意见")));
     comments.forEach(function (c) {
-      box.appendChild(el("div", "codebuddy-proposal-comment", c.author + ": " + c.body));
+      var bubble = el("div", "sysmgr-comment");
+      var chead = el("div", "sysmgr-comment-head");
+      chead.appendChild(el("strong", null, c.author));
+      chead.appendChild(el("span", "sysmgr-comment-time", fmtTime(c.createdAt)));
+      bubble.appendChild(chead);
+      bubble.appendChild(el("div", "sysmgr-comment-body", c.body));
+      section.appendChild(bubble);
     });
     if (d.status === "pending") {
-      var row = el("div", "row");
-      row.appendChild(button(App.t("批准并签名"), "primary", "sysmgr-proposal-approve", function () { signProposal(d, "approve"); }));
-      row.appendChild(button(App.t("拒绝并签名"), "ghost danger", "sysmgr-proposal-reject", function () { signProposal(d, "reject"); }));
-      box.appendChild(row);
-      var input = el("textarea", "codebuddy-proposal-input");
+      var input = el("textarea", "sysmgr-input");
       input.placeholder = App.t("追加意见…");
       input.rows = 2;
-      var send = button(App.t("发意见"), "ghost", "sysmgr-proposal-comment", function () {
+      var send = button(App.t("发意见"), "ghost sysmgr-send", "sysmgr-proposal-comment", function () {
         commentProposal(d, input.value).then(function () { input.value = ""; });
       });
-      box.appendChild(input);
-      box.appendChild(send);
+      var form = el("div", "sysmgr-comment-form");
+      form.appendChild(input);
+      form.appendChild(send);
+      section.appendChild(form);
     }
+    card.appendChild(section);
+    slot.appendChild(card);
+    try { slot.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {}
   }
 
   function openSysmgrPage() {
