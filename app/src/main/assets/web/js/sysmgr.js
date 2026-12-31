@@ -243,24 +243,90 @@
     renderProposalDetail();
   }
 
+  function executorLabel(detail) {
+    return detail.executor === "codebuddy" ? "CodeBuddy" : App.t("SysMgr 助手");
+  }
+
+  /** 自定义确认弹层：展示被签名的提议摘要，确认后 resolve(true)。 */
+  function confirmDecision(detail, choice) {
+    return new Promise(function (resolve) {
+      var approve = choice === "approve";
+      var backdrop = el("div", "sysmgr-modal-backdrop");
+      backdrop.dataset.ui = "sysmgr-confirm";
+      var sheet = el("div", "sysmgr-modal " + (approve ? "approve" : "reject"));
+      sheet.setAttribute("role", "dialog");
+      sheet.setAttribute("aria-modal", "true");
+
+      var grip = el("div", "sysmgr-modal-grip");
+      sheet.appendChild(grip);
+
+      var head = el("div", "sysmgr-modal-head");
+      head.appendChild(el("span", "sysmgr-modal-dot " + (approve ? "ok" : "bad")));
+      var titles = el("div", "sysmgr-modal-titles");
+      titles.appendChild(el("div", "sysmgr-modal-title", approve ? App.t("批准并签名") : App.t("拒绝并签名")));
+      titles.appendChild(el("div", "sysmgr-modal-sub", App.t("用本机设备密钥签名并把决定提交给 sysmgr")));
+      head.appendChild(titles);
+      sheet.appendChild(head);
+
+      var card = el("div", "sysmgr-modal-card");
+      function row(label, valueNode, mono) {
+        var line = el("div", "sysmgr-modal-row");
+        line.appendChild(el("span", "sysmgr-modal-label", label));
+        if (typeof valueNode === "string") line.appendChild(el("span", mono ? "sysmgr-modal-value mono" : "sysmgr-modal-value", valueNode));
+        else line.appendChild(valueNode);
+        card.appendChild(line);
+      }
+      row(App.t("提议"), "#" + detail.id + " · " + detail.action, false);
+      row(App.t("参数"), JSON.stringify(detail.args || {}), true);
+      row(App.t("执行者"), executorLabel(detail), false);
+      sheet.appendChild(card);
+
+      sheet.appendChild(el("p", "sysmgr-modal-note", App.t("签名有效期 10 分钟；批准后按执行者移交执行，拒绝则直接结束该提议。")));
+
+      var actions = el("div", "sysmgr-modal-actions");
+      var cancelBtn = button(App.t("取消"), "ghost sysmgr-modal-cancel", "sysmgr-confirm-cancel", function () { close(false); });
+      var confirmBtn = button(approve ? App.t("确认批准") : App.t("确认拒绝"), (approve ? "primary" : "danger-fill") + " sysmgr-modal-confirm", "sysmgr-confirm-ok", function () { close(true); });
+      actions.appendChild(cancelBtn);
+      actions.appendChild(confirmBtn);
+      sheet.appendChild(actions);
+
+      function close(result) {
+        document.removeEventListener("keydown", onKey);
+        if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+        resolve(!!result);
+      }
+      function onKey(event) {
+        if (event.key === "Escape") close(false);
+      }
+      backdrop.onclick = function (event) {
+        if (event.target === backdrop) close(false);
+      };
+      document.addEventListener("keydown", onKey);
+      backdrop.appendChild(sheet);
+      document.body.appendChild(backdrop);
+      try { confirmBtn.focus(); } catch (e) {}
+    });
+  }
+
   function signProposal(detail, choice) {
-    var label = choice === "approve" ? App.t("批准") : App.t("拒绝");
-    if (!window.confirm(App.t("确认用本机设备密钥签名并提交「") + label + App.t("」？"))) return;
     if (!window.Agent || !window.Agent.approvalSign) {
       showError(new Error(App.t("当前客户端不支持设备签名")));
       return;
     }
-    var expires = String(Date.now() + 10 * 60 * 1000);
-    bridge("approvalSign", [String(detail.id), detail.action, JSON.stringify(detail.args || {}), choice, expires])
-      .then(function (approval) {
-        return req("/api/sysmgr/proposals/" + detail.id + "/decide", "POST", { approval: approval });
-      })
-      .then(function (updated) {
-        state.detail = updated;
-        renderProposalDetail();
-        return loadProposals();
-      })
-      .catch(showError);
+    confirmDecision(detail, choice).then(function (ok) {
+      if (!ok) return null;
+      var expires = String(Date.now() + 10 * 60 * 1000);
+      return bridge("approvalSign", [String(detail.id), detail.action, JSON.stringify(detail.args || {}), choice, expires])
+        .then(function (approval) {
+          return req("/api/sysmgr/proposals/" + detail.id + "/decide", "POST", { approval: approval });
+        })
+        .then(function (updated) {
+          state.detail = updated;
+          renderProposalDetail();
+          return loadProposals();
+        })
+        .catch(showError);
+    });
   }
 
   function commentProposal(detail, text) {
@@ -301,6 +367,7 @@
     var kv = el("dl", "sysmgr-kv");
     var argsCode = el("code", "sysmgr-code", JSON.stringify(d.args || {}));
     kv.appendChild(kvRow(App.t("参数"), argsCode));
+    kv.appendChild(kvRow(App.t("执行者"), executorLabel(d)));
     if (d.analysis) kv.appendChild(kvRow(App.t("分析"), d.analysis));
     if (d.rollback) kv.appendChild(kvRow(App.t("回滚"), d.rollback));
     if (d.result) {

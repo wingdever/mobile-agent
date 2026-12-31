@@ -1328,3 +1328,40 @@ body.feature-off-files [data-feature="files"] { display: none !important; }
   font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line);
 }
 .sysmgr-empty-center { margin: 2px 0 4px; text-align: center; font-size: 12px; color: var(--muted); }
+
+/* SysMgr confirm sheet (custom dialog, replaces native confirm) */
+.sysmgr-modal-backdrop {
+  position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(12, 16, 22, .45); backdrop-filter: blur(2px);
+  animation: sysmgr-fade-in .16s ease-out;
+}
+.sysmgr-modal {
+  width: min(560px, 100%); max-height: 86vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 10px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg); color: var(--text);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, .22);
+  animation: sysmgr-slide-up .22s cubic-bezier(.2, .8, .2, 1);
+}
+.sysmgr-modal-grip { align-self: center; width: 38px; height: 4px; border-radius: 999px; background: var(--line); margin-bottom: 2px; }
+.sysmgr-modal-head { display: flex; align-items: center; gap: 12px; }
+.sysmgr-modal-dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.sysmgr-modal-dot.ok { background: #f0a020; box-shadow: 0 0 0 4px rgba(240, 160, 32, .16); }
+.sysmgr-modal-dot.bad { background: var(--danger); box-shadow: 0 0 0 4px rgba(217, 48, 37, .14); }
+.sysmgr-modal-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sysmgr-modal-title { font-size: 17px; font-weight: 700; letter-spacing: .1px; }
+.sysmgr-modal-sub { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.sysmgr-modal-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); }
+.sysmgr-modal-row { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.sysmgr-modal-label { font-size: 12px; color: var(--muted); }
+.sysmgr-modal-value { font-size: 13px; line-height: 1.45; word-break: break-word; }
+.sysmgr-modal-value.mono { font-family: ui-monospace, monospace; font-size: 12px; }
+.sysmgr-modal-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.sysmgr-modal-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 10px; margin-top: 2px; }
+.sysmgr-modal-actions button { min-height: 46px; border-radius: 14px; font-size: 15px; font-weight: 600; padding: 8px 12px; }
+.sysmgr-modal .danger-fill {
+  border: 0; background: var(--danger); color: #fff; padding: 10px 16px; min-height: 44px; cursor: pointer;
+}
+@keyframes sysmgr-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sysmgr-slide-up { from { transform: translateY(24px); opacity: .6; } to { transform: translateY(0); opacity: 1; } }
