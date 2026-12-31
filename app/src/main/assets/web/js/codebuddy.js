@@ -11,6 +11,7 @@
     fingerprint: "",
     status: null,
     checkin: null,
+    quota: null,
     instances: [],
     reports: [],
     tab: "chat",
@@ -165,6 +166,7 @@
         state.checkin = result;
         renderCheckin();
         if (result && result.report) App.setStatus(result.report, true);
+        return cb("/api/quota").then(function (q) { state.quota = q; renderCheckin(); }).catch(function () {});
       }).catch(showError).then(function () { checkinBtn.disabled = false; });
     });
     checkinBtn.id = "cb-checkin-btn";
@@ -207,9 +209,19 @@
   function renderCheckin() {
     var node = $("cb-checkin-text");
     if (!node) return;
+    var q = state.quota;
     var c = state.checkin || (state.status && state.status.checkin);
+    var snap = c && c.snapshot;
+    if (q && q.ok) {
+      var text = App.t("剩余积分") + " " + q.remaining + (q.plan ? "（" + q.plan + "）" : "");
+      if (snap) {
+        text += " · " + (snap.checked_in ? App.t("今日已签") : App.t("今日未签"))
+          + " · " + App.t("连签") + " " + (snap.streak_days != null ? snap.streak_days : "?") + " " + App.t("天");
+      }
+      node.textContent = text;
+      return;
+    }
     if (!c) { node.textContent = App.t("签到状态未知"); return; }
-    var snap = c.snapshot;
     if (snap) {
       node.textContent = (snap.checked_in ? App.t("今日已签") : App.t("今日未签"))
         + " · " + App.t("连签") + " " + (snap.streak_days != null ? snap.streak_days : "?") + " " + App.t("天")
@@ -467,6 +479,7 @@
     return Promise.all([
       cb("/api/status").then(function (s) { state.status = s; renderStatus(); }),
       cb("/api/checkin").then(function (c) { state.checkin = c; renderCheckin(); }).catch(function () {}),
+      cb("/api/quota").then(function (q) { state.quota = q; renderCheckin(); }).catch(function () {}),
       cb("/instances").then(function (list) { state.instances = Array.isArray(list) ? list : []; renderInstances(); ensureTargets(); }),
       loadReports(),
     ]).catch(function (e) { showError(e); });

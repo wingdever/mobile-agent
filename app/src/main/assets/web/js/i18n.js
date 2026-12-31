@@ -952,6 +952,7 @@
     "已取消": "Cancelled",
     "没有可用的智能体，请检查与电脑的连接": "No agents available; check the connection to the computer",
     // CodeBuddy remote service
+    "剩余积分": "Remaining credits",
     "请先选择 CodeBuddy 实例": "Select a CodeBuddy instance first",
     "https://服务器IP:8443": "https://server-ip:8443",
     "CodeBuddy 只能在手机上的应用里连接。": "CodeBuddy can only connect from the phone app.",

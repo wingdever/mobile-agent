@@ -290,8 +290,9 @@
     if (localFolder) folderStatus.textContent = App.t("目录 · ") + App.workspaceNameForPath(localFolder);
 
     var workspaceBtn = $("strip-workspace-btn");
-    workspaceBtn.classList.toggle("hidden", !remote);
-    if (remote) {
+    var codebuddyRuntime = remote && App.isCodebuddyDevice && App.isCodebuddyDevice(shownDevice);
+    workspaceBtn.classList.toggle("hidden", !remote || codebuddyRuntime);
+    if (remote && !codebuddyRuntime) {
       $("strip-workspace-label").textContent =
         App.remoteWorkspaceName(App.remoteWorkspaceId()) || App.t("电脑上还没有工作区");
       workspaceBtn.disabled = !!state.sessionId;
@@ -302,8 +303,8 @@
     var banner = $("runtime-banner");
     var offline = !!banner && !banner.classList.contains("hidden");
     deviceChip.classList.toggle("offline", offline);
-    deviceChip.querySelector("use").setAttribute("href", remote ? "#i-desktop" : "#i-phone");
-    $("strip-device-label").textContent = (remote ? App.t("远程") : App.t("本机")) +
+    deviceChip.querySelector("use").setAttribute("href", shown.codebuddy ? "#i-cloud" : remote ? "#i-desktop" : "#i-phone");
+    $("strip-device-label").textContent = (shown.codebuddy ? "CodeBuddy" : remote ? App.t("远程") : App.t("本机")) +
       (offline ? " " + App.t("未连接") : "");
 
     var collapsed = !!state.composerStripCollapsed;
