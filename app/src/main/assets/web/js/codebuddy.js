@@ -608,11 +608,11 @@
     var d = state.proposalDetail;
     if (!d) return;
     box.appendChild(el("div", "codebuddy-subtitle", "#" + d.id + " · " + d.action + " · " + proposalStatusLabel(d.status)));
-    box.appendChild(el("div", "codebuddy-proposal-line", App.t("参数") + "：" + JSON.stringify(d.args || {})));
-    if (d.analysis) box.appendChild(el("div", "codebuddy-proposal-line", App.t("分析") + "：" + d.analysis));
-    if (d.rollback) box.appendChild(el("div", "codebuddy-proposal-line", App.t("回滚") + "：" + d.rollback));
-    if (d.result) box.appendChild(el("div", "codebuddy-proposal-line", App.t("结果") + "：" + JSON.stringify(d.result).slice(0, 500)));
-    if (d.decisionChoice) box.appendChild(el("div", "codebuddy-proposal-line", App.t("决定") + "：" + d.decisionChoice + " · " + (d.decisionDevice || "")));
+    box.appendChild(el("div", "codebuddy-proposal-line", App.t("参数") + ": " + JSON.stringify(d.args || {})));
+    if (d.analysis) box.appendChild(el("div", "codebuddy-proposal-line", App.t("分析") + ": " + d.analysis));
+    if (d.rollback) box.appendChild(el("div", "codebuddy-proposal-line", App.t("回滚") + ": " + d.rollback));
+    if (d.result) box.appendChild(el("div", "codebuddy-proposal-line", App.t("结果") + ": " + JSON.stringify(d.result).slice(0, 500)));
+    if (d.decisionChoice) box.appendChild(el("div", "codebuddy-proposal-line", App.t("决定") + ": " + d.decisionChoice + " · " + (d.decisionDevice || "")));
     var comments = d.comments || [];
     comments.forEach(function (c) {
       box.appendChild(el("div", "codebuddy-proposal-comment", c.author + ": " + c.body));
