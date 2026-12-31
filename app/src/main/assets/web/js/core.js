@@ -269,9 +269,14 @@
   }
 
   function invoke(request, onEvent, target, silent) {
-    var promise = target
-      ? remoteCall(request, onEvent, target, silent === true)
-      : App.transport.call(request, onEvent);
+    var promise;
+    if (target && App.isCodebuddyDevice && App.isCodebuddyDevice(target)) {
+      promise = App.codebuddyCall(request, onEvent, target);
+    } else {
+      promise = target
+        ? remoteCall(request, onEvent, target, silent === true)
+        : App.transport.call(request, onEvent);
+    }
     promise.callId = request.callId;
     return promise;
   }

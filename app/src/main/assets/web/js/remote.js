@@ -71,7 +71,10 @@
   function deviceOf(fingerprint) {
     var fp = fingerprint || "";
     if (!fp) return { fingerprint: "", name: App.t("本机"), local: true };
-    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fp)) return { fingerprint: fp, name: "CodeBuddy", local: false, codebuddy: true };
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fp)) {
+      var target = App.codebuddyTargetsFor ? App.codebuddyTargetsFor(fp) : null;
+      return { fingerprint: fp, name: target ? target.name : "CodeBuddy", local: false, codebuddy: true };
+    }
     var hosts = (App.runtime && App.runtime.hosts) || [];
     var host = hosts.filter(function (h) { return h.fingerprint === fp; })[0];
     return { fingerprint: fp, name: host ? host.name : fp, local: false };
@@ -81,6 +84,7 @@
   function syncComposer() {
     if (App.syncComposer) App.syncComposer();
   }
+  App.refreshDevicePickers = function () { syncSidebarDevice(); syncComposer(); };
 
   function applyState(s) {
     var hosts = (s && s.hosts) || [];
@@ -110,6 +114,24 @@
   function activateDevice(fingerprint) {
     fingerprint = fingerprint || "";
     if (fingerprint === App.runtime.current) return Promise.resolve();
+    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint)) {
+      var info = deviceOf(fingerprint);
+      App.runtime.current = fingerprint;
+      App.runtime.name = info.name;
+      state.sessionDevice = fingerprint;
+      hideBanner();
+      if (App.remoteSync) App.remoteSync.setDevice("");
+      App.catalog = null;
+      App.remoteWorkspaces = [];
+      state.agents = [];
+      state.agentsDevice = "";
+      if (App.codebuddySubscribe) App.codebuddySubscribe();
+      return App.loadCatalog().then(function () {
+        return Promise.all([App.loadAgents(), null]);
+      }).then(function (loaded) {
+        if (loaded[0]) App.ensureDeviceAgent(fingerprint);
+      });
+    }
     return bridge("remoteUse", [fingerprint]).then(function (s) {
       applyState(s);
       state.sessionDevice = fingerprint;
@@ -175,22 +197,13 @@
   App.selectBrowseDevice = browseDevice;
 
   function openSidebarDeviceSheet() {
-    openDeviceSheet(App.t("选择会话所在设备"), App.browseDevice, function (fingerprint) {
-      if (App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint)) {
-        return browseDevice(fingerprint).then(function () { App.openCodebuddyPage(); });
-      }
-      return browseDevice(fingerprint);
-    });
+    openDeviceSheet(App.t("选择会话所在设备"), App.browseDevice, browseDevice);
   }
 
   // ---- composer strip device chip (conversation device + pending) ----
 
   function setPendingDevice(fingerprint) {
     fingerprint = fingerprint || "";
-    if (App.isCodebuddyDevice && App.isCodebuddyDevice(fingerprint)) {
-      App.openCodebuddyPage();
-      return Promise.resolve();
-    }
     if (state.sessionId || state.messages.length) {
       if (!state.sessionAgent) state.sessionAgent = state.agentKind;
       state.pendingDeviceSwitch = fingerprint === state.sessionDevice ? null : fingerprint;
@@ -236,14 +249,16 @@
     list.textContent = "";
     var options = [{ fingerprint: "", name: App.t("本机"), local: true }].concat(App.runtime.hosts);
     if (App.codebuddyDeviceAvailable && App.codebuddyDeviceAvailable()) {
-      options.push({ fingerprint: App.CODEBUDDY_DEVICE, name: "CodeBuddy", codebuddy: true });
+      (App.codebuddyTargets || []).forEach(function (t) {
+        options.push({ fingerprint: t.fingerprint, name: t.name, codebuddy: true });
+      });
     }
     options.forEach(function (h) {
       var row = button("", "runtime-option", "runtime-option", function () {
         closeRuntimeSheet();
         onPick(h.fingerprint || "");
       });
-      row.dataset.uiKey = h.local ? "local" : h.codebuddy ? "codebuddy" : h.name;
+      row.dataset.uiKey = h.local ? "local" : h.codebuddy ? "codebuddy-" + h.fingerprint.split(":").slice(2).join("-") : h.name;
       if ((h.fingerprint || "") === (selected || "")) row.classList.add("active");
       var icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       icon.setAttribute("class", "icon small");

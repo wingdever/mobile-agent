@@ -19,8 +19,12 @@
     chat: { workspace_id: null, instance: null, sessionId: null, busy: false, messages: [] },
     submitting: false,
     pendingSessionId: null,
+    subscribed: false,
   };
   var CODEBUDDY_DEVICE = "__codebuddy__";
+  App.codebuddyTargets = [];
+  var adapter = { prompt: null, chatIdByNum: {}, numByChatId: {} };
+  var backupHistory = null;
 
   function hasBridge() {
     return !!(window.Agent && window.Agent.codebuddyState);
@@ -113,10 +117,11 @@
         return loadState();
       }).then(function () {
         tokenInput.value = "";
+        state.subscribed = false;
         render();
-        try { window.Agent.codebuddyUnsubscribe(); } catch (_) {}
-        window.Agent.codebuddySubscribe(state.lastSeq || 0);
+        subscribeIfNeeded();
         refresh();
+        ensureTargets();
       }).catch(function (e) {
         err.textContent = e.message;
       }).then(function () { connect.disabled = false; });
@@ -462,7 +467,7 @@
     return Promise.all([
       cb("/api/status").then(function (s) { state.status = s; renderStatus(); }),
       cb("/api/checkin").then(function (c) { state.checkin = c; renderCheckin(); }).catch(function () {}),
-      cb("/instances").then(function (list) { state.instances = Array.isArray(list) ? list : []; renderInstances(); }),
+      cb("/instances").then(function (list) { state.instances = Array.isArray(list) ? list : []; renderInstances(); ensureTargets(); }),
       loadReports(),
     ]).catch(function (e) { showError(e); });
   }
@@ -522,9 +527,9 @@
     return loadState().then(function () {
       render();
       if (!state.configured) return;
-      try { window.Agent.codebuddyUnsubscribe(); } catch (_) {}
-      window.Agent.codebuddySubscribe(state.lastSeq || 0);
+      subscribeIfNeeded();
       refresh();
+      ensureTargets();
       if (state.pendingSessionId) {
         var id = state.pendingSessionId;
         state.pendingSessionId = null;
@@ -532,8 +537,38 @@
       }
     });
   }
+  function parseTarget(fp) {
+    var m = /^__codebuddy__:(\d+):(\d+)$/.exec(String(fp || ""));
+    return m ? { workspace_id: Number(m[1]), instance: Number(m[2]) } : null;
+  }
+  function targetOfInstance(worker) {
+    return "__codebuddy__:" + worker.workspace_id + ":" + worker.instance;
+  }
+  function ensureTargets() {
+    if (!hasBridge()) return Promise.resolve([]);
+    return cb("/instances").then(function (rows) {
+      var list = (rows || []).map(function (w) {
+        return {
+          fingerprint: targetOfInstance(w),
+          name: "CodeBuddy · " + (w.name || w.id || (w.workspace_id + ":" + w.instance)),
+          workspace_id: w.workspace_id,
+          instance: w.instance,
+          instanceName: w.name || w.id || "",
+        };
+      });
+      App.codebuddyTargets = list;
+      if (App.refreshDevicePickers) App.refreshDevicePickers();
+      return list;
+    }).catch(function () { return App.codebuddyTargets; });
+  }
+  App.codebuddyTargetsFor = function (fingerprint) {
+    return App.codebuddyTargets.filter(function (t) { return t.fingerprint === fingerprint; })[0] || null;
+  };
+  App.codebuddyParseTarget = parseTarget;
   App.CODEBUDDY_DEVICE = CODEBUDDY_DEVICE;
-  App.isCodebuddyDevice = function (fingerprint) { return fingerprint === CODEBUDDY_DEVICE; };
+  App.isCodebuddyDevice = function (fingerprint) {
+    return fingerprint === CODEBUDDY_DEVICE || /^__codebuddy__:\d+:\d+$/.test(String(fingerprint || ""));
+  };
   App.codebuddyDeviceAvailable = function () {
     if (!hasBridge()) return false;
     try {
@@ -541,38 +576,172 @@
       return !!(saved && saved.configured);
     } catch (e) { return false; }
   };
-  App.loadCodebuddySessions = function () {
-    if (!hasBridge()) return Promise.resolve([]);
-    return cb("/sessions").then(function (rows) {
-      return (rows || []).map(function (row) {
-        return {
-          sessionId: row.sessionId,
-          title: row.title || row.instanceName || "CodeBuddy",
-          agentId: "codebuddy",
-          agentKind: "codebuddy",
-          workspacePath: row.cwd || "",
-          workspaceId: null,
-          updatedAt: Date.parse(row.updatedAt) || 0,
-          device: CODEBUDDY_DEVICE,
-          instanceName: row.instanceName || "",
-        };
+  function subscribeIfNeeded() {
+    if (!hasBridge() || state.subscribed) return;
+    if (!state.configured) return;
+    state.subscribed = true;
+    try { window.Agent.codebuddySubscribe(state.lastSeq || 0); } catch (_) { state.subscribed = false; }
+  }
+  App.codebuddySubscribe = subscribeIfNeeded;
+
+  function numForChat(chatId) {
+    if (adapter.numByChatId[chatId]) return adapter.numByChatId[chatId];
+    var h = 2166136261;
+    for (var i = 0; i < chatId.length; i++) {
+      h ^= chatId.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    var num = (h >>> 0) % 2000000000 + 1;
+    while (adapter.chatIdByNum[num] && adapter.chatIdByNum[num] !== chatId) num = num < 1999999999 ? num + 1 : 1;
+    adapter.chatIdByNum[num] = chatId;
+    adapter.numByChatId[chatId] = num;
+    return num;
+  }
+  function chatForNum(num) {
+    return adapter.chatIdByNum[Number(num)] || null;
+  }
+  function isoToAgentTime(iso) {
+    var ms = Date.parse(iso || "");
+    if (!ms) return "";
+    return new Date(ms).toISOString().slice(0, 23).replace("T", " ");
+  }
+  function reject(message) {
+    var err = new Error(message || App.t("操作失败"));
+    return Promise.reject(err);
+  }
+
+  function codebuddyCall(request, onEvent, target) {
+    var fn = request.fn;
+    var params = request.params || {};
+    var targetParsed = parseTarget(target) || parseTarget(App.runtime.current);
+    var p;
+    if (fn === "control.catalog") {
+      p = Promise.resolve([
+        { name: "session.list", streaming: false, params: { type: "object", properties: {} } },
+        { name: "session.create", streaming: false, params: { type: "object", properties: { payload: {} } } },
+        { name: "session.trajectory", streaming: false, params: { type: "object", properties: { session_id: {} } } },
+        { name: "session.delete", streaming: false, params: { type: "object", properties: { payload: {} } } },
+        { name: "chat.send", streaming: true, params: { type: "object", properties: { messages: {}, sessionId: {} } } },
+        { name: "chat.stop", streaming: false, params: { type: "object", properties: { payload: {} } } },
+        { name: "agent.list", streaming: false, params: { type: "object", properties: {} } },
+        { name: "workspace.list", streaming: false, params: { type: "object", properties: {} } },
+      ]);
+    } else if (fn === "agent.list" || fn === "workspace.list") {
+      p = Promise.resolve([]);
+    } else if (fn === "session.list") {
+      subscribeIfNeeded();
+      p = cb("/sessions").then(function (rows) {
+        return (rows || []).filter(function (row) {
+          return !targetParsed || (row.workspace_id === targetParsed.workspace_id && row.instance === targetParsed.instance);
+        }).map(function (row) {
+          return {
+            id: numForChat(row.sessionId),
+            name: row.title || row.instanceName || "CodeBuddy",
+            profile_id: "main",
+            workspace_path: row.cwd || "",
+            workspace_id: null,
+            updated_at: isoToAgentTime(row.updatedAt),
+          };
+        });
       });
-    });
-  };
+    } else if (fn === "session.create") {
+      var payload = params.payload || {};
+      if (!targetParsed) return reject(App.t("请先选择 CodeBuddy 实例"));
+      p = cb("/sessions", "POST", { workspace_id: targetParsed.workspace_id, instance: targetParsed.instance }).then(function (opened) {
+        var num = numForChat(opened.sessionId);
+        return { id: num, name: payload.name || "" };
+      });
+    } else if (fn === "session.trajectory") {
+      var chatId = chatForNum(params.session_id);
+      if (!chatId) return reject(App.t("该对话已不存在"));
+      p = cb("/sessions/" + encodeURIComponent(chatId) + "/messages").then(function (rows) {
+        var turns = [];
+        var current = null;
+        (rows || []).forEach(function (m) {
+          if (m.role === "user") {
+            if (current) turns.push(current);
+            current = { steps: [{ messages: [{ role: "user", content: m.content || "", source: "user" }] }] };
+          } else if (m.role === "assistant") {
+            if (!current) current = { steps: [{ messages: [] }] };
+            current.steps[0].messages.push({ role: "assistant", content: m.content || "" });
+          }
+        });
+        if (current) turns.push(current);
+        return turns;
+      });
+    } else if (fn === "session.delete") {
+      var id = params.payload && params.payload.id;
+      var delChatId = chatForNum(id);
+      p = delChatId ? cb("/sessions/" + encodeURIComponent(delChatId) + "?forget=1", "DELETE") : Promise.resolve({ ok: true });
+    } else if (fn === "chat.send") {
+      var sendChatId = chatForNum(params.sessionId);
+      if (!sendChatId) return reject(App.t("该对话已不存在"));
+      subscribeIfNeeded();
+      var msgs = params.messages || [];
+      var text = "";
+      msgs.forEach(function (m) { if (m.role === "user") text = m.content || ""; });
+      adapter.prompt = { chatId: sendChatId, onEvent: onEvent || function () {} };
+      p = cb("/sessions/" + encodeURIComponent(sendChatId) + "/prompt", "POST", { text: text }).then(function (answer) {
+        if (adapter.prompt && adapter.prompt.chatId === sendChatId) adapter.prompt = null;
+        if (answer && answer.stopped) return {};
+        var result = {};
+        if (answer && typeof answer.text === "string" && answer.text) result.content = answer.text;
+        return result;
+      }).catch(function (err) {
+        if (adapter.prompt && adapter.prompt.chatId === sendChatId) adapter.prompt = null;
+        throw err;
+      });
+    } else if (fn === "chat.stop") {
+      var stopId = chatForNum(params.payload && params.payload.session_id);
+      p = stopId ? cb("/sessions/" + encodeURIComponent(stopId) + "/cancel", "POST") : Promise.resolve({ ok: true });
+    } else {
+      return reject("unknown_command: " + fn);
+    }
+    var promise = p.then(function (result) { return result; });
+    promise.callId = request.callId;
+    return promise;
+  }
+  App.codebuddyCall = codebuddyCall;
+
   App.openCodebuddySession = function (sessionId) {
     state.pendingSessionId = String(sessionId);
     return openCodebuddyPage();
   };
+  function adapterOnFrame(frame) {
+    if (!adapter.prompt) return;
+    if (frame.type === "sse_state") return;
+    if (frame.sessionId !== adapter.prompt.chatId) return;
+    if (frame.type === "chat") {
+      var update = frame.update || {};
+      if (update.kind === "text") adapter.prompt.onEvent({ type: "delta", delta: update.text || "" });
+      else if (update.kind === "reasoning") adapter.prompt.onEvent({ type: "reasoning", delta: update.text || "" });
+      else if (update.kind === "tool_call") {
+        if (update.status === "completed" || update.status === "failed") {
+          adapter.prompt.onEvent({ type: "tool_result", id: update.toolCallId, content: "" });
+        } else {
+          adapter.prompt.onEvent({ type: "tool_call", id: update.toolCallId, name: update.name || "", arguments: "" });
+        }
+      }
+    } else if (frame.type === "chat_end") {
+      adapter.prompt.onEvent({ type: "turn-end" });
+    }
+  }
 
   window.__codebuddyEvent = function (raw) {
     var frame;
     try { frame = JSON.parse(raw); } catch (_) { return; }
+    if (frame.type === "sse_state") state.sse = frame.state || "offline";
+    adapterOnFrame(frame);
     handleEvent(frame);
   };
   App.openCodebuddyPage = openCodebuddyPage;
   App.refreshCodebuddy = function () { return refresh(); };
   App.codebuddyBack = function () {
-    try { if (window.Agent && window.Agent.codebuddyUnsubscribe) window.Agent.codebuddyUnsubscribe(); } catch (_) {}
     App.closePage();
   };
+  if (hasBridge()) {
+    loadState().then(function () {
+      if (state.configured) ensureTargets();
+    });
+  }
 })(window.App = window.App || {});
