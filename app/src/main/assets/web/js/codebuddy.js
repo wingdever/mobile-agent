@@ -112,6 +112,8 @@
       }).then(function () {
         tokenInput.value = "";
         render();
+        try { window.Agent.codebuddyUnsubscribe(); } catch (_) {}
+        window.Agent.codebuddySubscribe(state.lastSeq || 0);
         refresh();
       }).catch(function (e) {
         err.textContent = e.message;

@@ -35,7 +35,7 @@ private class CodebuddyTrustManager(private val expected: String?) : X509TrustMa
     override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String?) {
         val fp = fingerprintOf(chain.first().publicKey.encoded)
         seen = fp
-        if (fp != expected) throw CertificateException("server key $fp is not the pinned one")
+        if (expected != null && fp != expected) throw CertificateException("server key $fp is not the pinned one")
     }
 
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
