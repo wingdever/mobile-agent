@@ -70,6 +70,16 @@
 
 附件导入按对话设备选择 `transport.importFile` 的实现：本机调 `window.Agent.importFile`，远程以 `POST /api/import` 上传到电脑；由附件入口决定，不混入命令分流。
 
+## 7.5 CodeBuddy 远端 runtime
+
+除本机与已配对电脑外，配置了 `codebuddy-service` 时设备 chip 还多出单个 **CodeBuddy** 目标（`__codebuddy__`，`App.isCodebuddyDevice`）；它与其他电脑一样进入 `App.runtime.current`，`core.js` 的 `invoke` 对 CodeBuddy 目标分流到 `App.codebuddyCall` 适配层（`js/codebuddy.js`），而 `remoteCallOn` 只用于配对电脑。
+
+- **agent chip**：适配层的 `agent.list` 返回 CodeBuddy 的各个实例（id `cb:<workspace_id>:<instance>`，名称取实例名），因此 agent chip 选的是 `kb-answer` / `work #1` / `server-audit` / `codebuddy-manager` 等实例，而不是设备；`session.create` 用当前实例的 `profile_id` 建会话，会话行的 `profile_id` 也映射回实例。
+- **会话与消息**：`session.list` → `GET /sessions`（适配层把字符串会话 id 稳定哈希成数字以复用现有会话状态）；点会话在 `chat-page` 就地打开，`session.trajectory` → `GET /sessions/:id/messages`；`chat.send` → `POST /sessions/:id/prompt`，SSE `chat`/`chat_end` 帧映射为聊天页的 delta/reasoning/tool_call/tool_result/turn-end 事件；`chat.stop` → `POST /sessions/:id/cancel`；`session.delete` → `DELETE /sessions/:id?forget=1`。
+- **不适用项**：CodeBuddy runtime 没有电脑工作区，`strip-workspace-btn` 不显示；agent profile、route、approvals、workspace 等由适配层精简的 `control.catalog` 隐藏或返回空。
+- **管理面**：连接/忘记、签到、剩余积分、实例增删、报告历史仍在 设置 › CodeBuddy（`codebuddy-page`），与作为 runtime 的 CodeBuddy 设备分离；`GET /api/quota` 提供剩余积分。
+- **原生**：`CodebuddySettings` 用 Android Keystore 加密保存 service token，`CodebuddyClient` 固定首次连接时的 HTTPS 服务器证书公钥，`AgentBridge` 提供 `codebuddyState` / `codebuddyConnect` / `codebuddyForget` / `codebuddyRequest` / `codebuddySubscribe` / `codebuddyUnsubscribe`，token 不下发到 H5。
+
 ## 8 与 agent UI 的对齐
 
 agent 的 UI 通过单一 `core.rpc.handle(fn, params, {onEvent, onCancel, actor})` 入口接入 IPC、HTTP 与远程 HTTPS 三个传输（`core/transports/ipc.js`、`http.js`、`remote.js`、`ui/web/api.js`）。手机侧与之同构：`App.call` 对应 `AgentClient.call`，`BridgeTransport` / `RemoteClient` 对应 IPC / HTTP + Remote，`callId` 事件路由、取消与 challenge 确认一致。
@@ -82,6 +92,8 @@ agent 的 UI 通过单一 `core.rpc.handle(fn, params, {onEvent, onCancel, actor
 |---|---|
 | `core.js` | 显式 core 命令归属分组；`App.call` 按当前对话设备选适配器；统一 `callId` 事件路由、取消与 challenge 确认 |
 | `RemoteClient.kt` | 实现与 `BridgeTransport` 一致的 `call` / `cancel` 契约，跨网路径沿用 `docs/remote-tunnel.md` |
+| `remote/CodebuddyClient.kt`、`config/CodebuddySettings.kt` | CodeBuddy 服务的证书固定 HTTPS 客户端、SSE 订阅与 Keystore 加密 token |
+| `assets/web/js/codebuddy.js` | CodeBuddy runtime 适配层（session/chat 映射）与设置页管理控制台 |
 | `remote.js` | 侧栏浏览设备与对话设备状态分开维护；`agent-picker` 的设备面板与工作区面板复用；手动地址与扫码流程 |
 | `sessions.js` | 会话行带归属设备；会话发现读 `App.browseDevice`，打开会话时按归属设备进入持续对话 |
 | `composer.js` / `chat.js` | `strip-device-chip` 显示当前会话设备与 pending 状态；发送时消费 `pendingDeviceSwitch` 并校验待发 agent |
