@@ -202,8 +202,21 @@
     }
   }
 
+  function isRunning(d) {
+    return d.status === "approved" && d.executor === "codebuddy" && !!d.executorRef && !d.pausedAt;
+  }
+  function isPaused(d) {
+    return d.status === "approved" && d.executor === "codebuddy" && !!d.pausedAt;
+  }
+  function displayStatus(d) {
+    if (isRunning(d)) return { label: App.t("执行中"), cls: "running" };
+    if (isPaused(d)) return { label: App.t("已暂停"), cls: "paused" };
+    return { label: proposalStatusLabel(d.status), cls: statusClass(d.status) };
+  }
+
   function renderProposalItem(p) {
-    var cls = "sysmgr-item status-" + statusClass(p.status);
+    var st = displayStatus(p);
+    var cls = "sysmgr-item status-" + st.cls;
     if (state.detail && state.detail.id === p.id) cls += " selected";
     var card = el("article", cls);
     card.dataset.ui = "sysmgr-proposal";
@@ -212,7 +225,7 @@
     var top = el("div", "sysmgr-item-top");
     top.appendChild(el("span", "sysmgr-id", "#" + p.id));
     top.appendChild(el("span", "sysmgr-action", p.action));
-    top.appendChild(el("span", "sysmgr-pill " + statusClass(p.status), proposalStatusLabel(p.status)));
+    top.appendChild(el("span", "sysmgr-pill " + st.cls, st.label));
     card.appendChild(top);
 
     var args = JSON.stringify(p.args || {});
@@ -234,6 +247,34 @@
       state.detail = detail;
       renderProposals();
       renderProposalDetail();
+      if (isRunning(detail)) return refreshProgress(detail);
+    }).catch(showError);
+  }
+
+  function refreshProgress(detail) {
+    return req("/api/sysmgr/proposals/" + detail.id + "/progress").then(function (updated) {
+      state.detail = updated;
+      renderProposalDetail();
+      return loadProposals();
+    }).catch(showError);
+  }
+
+  function interruptProposal(detail) {
+    confirmDecision(detail, "reject", "interrupt").then(function (ok) {
+      if (!ok) return null;
+      return req("/api/sysmgr/proposals/" + detail.id + "/interrupt", "POST", {}).then(function (updated) {
+        state.detail = updated;
+        renderProposalDetail();
+        return loadProposals();
+      }).catch(showError);
+    });
+  }
+
+  function resumeProposal(detail) {
+    return req("/api/sysmgr/proposals/" + detail.id + "/resume", "POST", {}).then(function (updated) {
+      state.detail = updated;
+      renderProposalDetail();
+      return loadProposals();
     }).catch(showError);
   }
 
@@ -248,9 +289,11 @@
   }
 
   /** 自定义确认弹层：展示被签名的提议摘要，确认后 resolve(true)。revoke=true 时为撤销批准文案。 */
-  function confirmDecision(detail, choice, revoke) {
+  function confirmDecision(detail, choice, mode) {
     return new Promise(function (resolve) {
       var approve = choice === "approve";
+      var revoke = mode === "revoke";
+      var interrupt = mode === "interrupt";
       var backdrop = el("div", "sysmgr-modal-backdrop");
       backdrop.dataset.ui = "sysmgr-confirm";
       var sheet = el("div", "sysmgr-modal " + (approve ? "approve" : "reject"));
@@ -264,10 +307,22 @@
       head.appendChild(el("span", "sysmgr-modal-dot " + (approve ? "ok" : "bad")));
       var titles = el("div", "sysmgr-modal-titles");
       titles.appendChild(
-        el("div", "sysmgr-modal-title", revoke ? App.t("撤销批准") : approve ? App.t("批准并签名") : App.t("拒绝并签名"))
+        el(
+          "div",
+          "sysmgr-modal-title",
+          interrupt ? App.t("打断执行") : revoke ? App.t("撤销批准") : approve ? App.t("批准并签名") : App.t("拒绝并签名")
+        )
       );
       titles.appendChild(
-        el("div", "sysmgr-modal-sub", revoke ? App.t("用本机设备密钥签名，撤回刚才的批准") : App.t("用本机设备密钥签名并把决定提交给 sysmgr"))
+        el(
+          "div",
+          "sysmgr-modal-sub",
+          interrupt
+            ? App.t("取消当前 CodeBuddy 执行，保留进度以便恢复")
+            : revoke
+              ? App.t("用本机设备密钥签名，撤回刚才的批准")
+              : App.t("用本机设备密钥签名并把决定提交给 sysmgr")
+        )
       );
       head.appendChild(titles);
       sheet.appendChild(head);
@@ -289,15 +344,23 @@
         el(
           "p",
           "sysmgr-modal-note",
-          revoke
-            ? App.t("撤销后提议将变为已拒绝，不会交给执行者。")
-            : App.t("签名有效期 10 分钟；批准后按执行者移交执行，拒绝则直接结束该提议。")
+          interrupt
+            ? App.t("打断后已做的步骤不会回滚，可在详情里恢复执行。")
+            : revoke
+              ? App.t("撤销后提议将变为已拒绝，不会交给执行者。")
+              : App.t("签名有效期 10 分钟；批准后按执行者移交执行，拒绝则直接结束该提议。")
         )
       );
 
       var actions = el("div", "sysmgr-modal-actions");
       var cancelBtn = button(App.t("取消"), "ghost sysmgr-modal-cancel", "sysmgr-confirm-cancel", function () { close(false); });
-      var confirmLabel = revoke ? App.t("确认撤销") : approve ? App.t("确认批准") : App.t("确认拒绝");
+      var confirmLabel = interrupt
+        ? App.t("确认打断")
+        : revoke
+          ? App.t("确认撤销")
+          : approve
+            ? App.t("确认批准")
+            : App.t("确认拒绝");
       var confirmBtn = button(confirmLabel, (approve ? "primary" : "danger-fill") + " sysmgr-modal-confirm", "sysmgr-confirm-ok", function () { close(true); });
       actions.appendChild(cancelBtn);
       actions.appendChild(confirmBtn);
@@ -347,7 +410,7 @@
       showError(new Error(App.t("当前客户端不支持设备签名")));
       return;
     }
-    confirmDecision(detail, "reject", true).then(function (ok) {
+    confirmDecision(detail, "reject", "revoke").then(function (ok) {
       if (!ok) return null;
       var expires = String(Date.now() + 10 * 60 * 1000);
       // 撤销 = 对同一提议再签一个 reject（绑定同一提议/动作/参数）
@@ -386,6 +449,47 @@
     return row;
   }
 
+  function renderProgressCard(d, paused) {
+    var box = el("div", "sysmgr-progress" + (paused ? " paused" : ""));
+    var head = el("div", "sysmgr-progress-head");
+    head.appendChild(el("span", "sysmgr-progress-title", paused ? App.t("已暂停，可恢复执行") : App.t("执行中（CodeBuddy）")));
+    if (d.progressAt) head.appendChild(el("span", "sysmgr-progress-time", fmtTime(d.progressAt)));
+    box.appendChild(head);
+    if (d.executorRef) box.appendChild(el("div", "sysmgr-progress-ref", App.t("派工") + "：" + d.executorRef));
+
+    var prog = d.progress;
+    if (prog && typeof prog === "object") {
+      if (prog.lastTool && prog.lastTool.name) {
+        box.appendChild(
+          el("div", "sysmgr-progress-tool", App.t("最近工具") + "：" + prog.lastTool.name + (prog.lastTool.status ? " · " + prog.lastTool.status : ""))
+        );
+      }
+      if (prog.text) {
+        var tail = String(prog.text);
+        if (tail.length > 600) tail = "…" + tail.slice(-600);
+        box.appendChild(el("div", "sysmgr-progress-text", tail));
+      } else if (prog.state === "running") {
+        box.appendChild(el("p", "sysmgr-empty", App.t("暂无文本进展")));
+      }
+      if (Array.isArray(prog.tools) && prog.tools.length) {
+        var steps = prog.tools.map(function (t) { return t.name + (t.status ? "(" + t.status + ")" : ""); }).join(" → ");
+        box.appendChild(el("div", "sysmgr-progress-tools", steps));
+      }
+    } else if (!paused) {
+      box.appendChild(el("p", "sysmgr-empty", App.t("暂无进度，点刷新进度查看")));
+    }
+
+    var row = el("div", "sysmgr-progress-actions");
+    if (paused) {
+      row.appendChild(button(App.t("恢复执行"), "primary sysmgr-resume", "sysmgr-proposal-resume", function () { resumeProposal(d); }));
+    } else {
+      row.appendChild(button(App.t("刷新进度"), "ghost sysmgr-refresh-progress", "sysmgr-proposal-progress", function () { refreshProgress(d); }));
+      row.appendChild(button(App.t("打断执行"), "ghost danger sysmgr-interrupt", "sysmgr-proposal-interrupt", function () { interruptProposal(d); }));
+    }
+    box.appendChild(row);
+    return box;
+  }
+
   function renderProposalDetail() {
     var slot = $("sysmgr-proposal-detail");
     if (!slot) return;
@@ -393,13 +497,14 @@
     var d = state.detail;
     if (!d) return;
 
-    var card = el("section", "sysmgr-detail status-" + statusClass(d.status));
+    var dst = displayStatus(d);
+    var card = el("section", "sysmgr-detail status-" + dst.cls);
     var head = el("div", "sysmgr-detail-head");
     var title = el("div", "sysmgr-detail-title");
     title.appendChild(el("span", "sysmgr-id", "#" + d.id));
     title.appendChild(el("span", "sysmgr-action", d.action));
     head.appendChild(title);
-    head.appendChild(el("span", "sysmgr-pill " + statusClass(d.status), proposalStatusLabel(d.status)));
+    head.appendChild(el("span", "sysmgr-pill " + dst.cls, dst.label));
     head.appendChild(button(App.t("收起"), "ghost sysmgr-close", "sysmgr-proposal-close", closeDetail));
     card.appendChild(head);
 
@@ -443,8 +548,10 @@
       );
       grace.appendChild(button(App.t("撤销批准"), "ghost danger sysmgr-revoke", "sysmgr-proposal-revoke", function () { revokeProposal(d); }));
       card.appendChild(grace);
-    } else if (d.status === "approved" && d.executorRef) {
-      card.appendChild(el("div", "sysmgr-grace-text", App.t("已移交执行者") + "：" + d.executorRef));
+    } else if (isRunning(d)) {
+      card.appendChild(renderProgressCard(d, false));
+    } else if (isPaused(d)) {
+      card.appendChild(renderProgressCard(d, true));
     }
 
     var comments = d.comments || [];
